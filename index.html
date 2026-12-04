@@ -232,7 +232,8 @@ tr.anul td{opacity:.45;text-decoration:line-through}
 .lt3 .st{font-size:12px;color:var(--mut)}.lt3 .st i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mut);margin-right:5px}.lt3 .st.on i{background:var(--ok)}.lt3 .st.off i{background:var(--acc)}
 .relogio{font:700 17px "Source Sans 3",sans-serif;color:var(--acc)}
 .ltNav{display:grid;grid-template-columns:1fr 1fr;gap:5px}.ltNav .tb{padding:7px 6px;font-size:13px;overflow:hidden;text-overflow:ellipsis}.ltNav .tb .tl{display:inline!important}
-.ltNav [data-modo="trocar"]{grid-column:1/-1}
+.ltNav [data-modo="trocar"],.ltNav .sairF{grid-column:1/-1}
+.tb.sairF{background:#5a2323;border-color:#8a3434;color:#ffd9d9}
 .ltSet b{font:700 20px "Bricolage Grotesque",serif;color:#f1f4f7}.ltTabs{display:flex;flex-wrap:wrap;gap:5px}.ltTabs .tb{padding:7px 9px;font-size:13px}.ltRes{color:#dfe5ea;font-size:12px}
 .lateral .lb{padding:12px 12px}
 @media (min-width:701px){.top.tMesas,.soMob{display:none!important}.salaW{grid-template-columns:220px minmax(0,1fr)}.salaC{padding:6px}}
@@ -682,7 +683,7 @@ const BOT_PADRAO = ['balcao', 'take', 'consulta', 'pagar', 'parcial', 'transferi
 function botoesAtivos() { const l = Array.isArray(S.cat.botoes) ? S.cat.botoes : BOT_PADRAO; return l.map(id => BOTOES.find(b => b.id === id)).filter(Boolean); }
 function escolherSetor() {
   const sl = sala(), d = $('#dlg'); d.className = '';
-  d.innerHTML = `<h2>🗂️ Setores</h2><p class="muted" style="margin-top:0">Escolha a sala.</p><div class="var">${sl.setores.map(s => { const ms = sl.mesas.filter(m => m.setor === s.id), ab = ms.filter(m => aberta(m.id)); return `<button data-ss="${s.id}" style="${s.id === V.setor ? 'border-color:var(--acc)' : ''}"><span>${esc(s.nome)}</span><span class="muted" style="font-size:14px;font-weight:600">${ms.length} mesas${ab.length ? ' · ' + ab.length + ' abertas · ' + eur(ab.reduce((t, m) => t + totalM(S.mesas[m.id]), 0)) : ''}</span></button>`; }).join('')}</div>
+  d.innerHTML = `<h2>🗂️ Setores</h2><p class="muted" style="margin-top:0">Escolha a sala.</p><div class="var">${sl.setores.map(s => { const ms = sl.mesas.filter(m => m.setor === s.id), ab = ms.filter(m => aberta(m.id)); return `<button data-ss="${s.id}" style="${s.id === V.setor ? 'border-color:var(--acc)' : ''}"><span>${esc(s.nome)}</span><span class="muted" style="font-size:14px;font-weight:600">${ms.length} mesas${ab.length ? ' · ' + ab.length + ' abertas' : ''}</span></button>`; }).join('')}</div>
   ${sl.setores.length < 2 ? `<p class="muted" style="font-size:13px">Só há um setor. ${V.modo === 'back' ? 'Crie outros em ⚙️ Gestão › 🪑 Sala e mesas › ＋ Setor.' : 'O responsável pode criar outros no backoffice (Sala e mesas).'}</p>` : ''}
   <div class="row" style="margin-top:12px;justify-content:space-between">${V.modo === 'back' ? '<button class="btn" id="ssed">🪑 Organizar mesas</button>' : '<span></span>'}<button class="btn" id="ssx">Fechar</button></div>`;
   d.querySelectorAll('[data-ss]').forEach(b => b.onclick = () => { V.setor = b.dataset.ss; d.close(); render(); });
@@ -910,6 +911,15 @@ function depoisDeRegistar() {
   if (V.modo !== 'front' || !V.func || !funcs().length || !sairApos()) return;
   setTimeout(() => { if ($('dialog[open]')) return; V.func = null; V.tela = 'mesas'; V.sel = null; render(); }, 900);
 }
+function sairFunc() {
+  V.acao = null; V.mesa = null; V.sel = null; V.pesq = ''; V.tela = 'mesas';
+  if (funcs().length) { trocarFunc(); return; }
+  V.func = null; localStorage.removeItem('cxi_func'); V.modo = null; render();
+}
+document.addEventListener('keydown', ev => {
+  if (ev.key !== 'Escape' || V.modo !== 'front' || document.querySelector('dialog[open]') || $('#lg')) return;
+  ev.preventDefault(); sairFunc();
+});
 function trocarFunc() { V.func = null; localStorage.removeItem('cxi_func'); V.tela = 'mesas'; render(); }
 
 function render() {
@@ -927,7 +937,7 @@ function topo(naMesas) {
   const tag = V.modo === 'back' ? '<span class="modoTag b">BACKOFFICE</span>' : '<span class="modoTag f">FRONTOFFICE</span>';
   const nav = V.modo === 'back'
     ? `${t('back', '🏠 Backoffice')}${t('vendas', '📊 Vendas')}${t('gestao', '⚙️ Gestão')}${t('mesas', '🍽️ Caixa')}<button class="tb" data-modo="sair" title="Sair do backoffice">🔓<span class="tl"> Sair</span></button>`
-    : `${V.func ? `<button class="tb" data-modo="trocar" title="Trocar de funcionário"><span class="fchip" style="padding:0;background:none">👤 ${esc(V.func.nome)}</span></button>` : ''}${t('mesas', '🍽️ Mesas')}<button class="tb bo" data-modo="back" title="Backoffice (PIN)">🔒<span class="tl"> Backoffice</span></button>`;
+    : `${V.func ? `<button class="tb" data-modo="trocar" title="Trocar de funcionário"><span class="fchip" style="padding:0;background:none">👤 ${esc(V.func.nome)}</span></button>` : ''}${t('mesas', '🍽️ Mesas')}<button class="tb bo" data-modo="back" title="Backoffice (PIN)">🔒<span class="tl"> Backoffice</span></button><button class="tb sairF" data-modo="sairF" title="Sair (tecla Esc)">🚪<span class="tl"> Sair</span></button>`;
   if (naMesas === 'lado') return `<div class="ladoTopo"><div class="lt1"><img src="logo-v3-escuro.png" alt="Cozinha do Ave" onerror="this.remove()" data-modo="inicio"><span class="relogio">${hhmm(Date.now())}</span></div><div class="lt2"><span class="tit">Caixa</span>${tag}</div><div class="lt3">${st}</div><div class="ltNav">${nav}</div></div>`;
   return `<div class="top ${naMesas ? 'tMesas' : ''}"><img class="logo" src="logo-v3-escuro.png" alt="" onerror="this.remove()" data-modo="inicio" style="cursor:pointer"><span class="tit">Caixa</span>${tag}${st}<span class="sp"></span>${nav}<span id="relogio">${hhmm(Date.now())}</span></div>`;
 }
@@ -936,7 +946,7 @@ setInterval(() => { document.querySelectorAll('#relogio,.relogio').forEach(r => 
 function telaMesas() {
   const sl = sala(); if (!V.setor || !sl.setores.find(s => s.id === V.setor)) V.setor = sl.setores[0].id;
   const abertas = Object.values(S.mesas).filter(m => m.linhas.length);
-  const bts = botoesAtivos().map(b => { const esp = (b.id === 'balcao' || b.id === 'take') && aberta(b.id); return `<button class="lb ${V.acao === b.id ? 'on' : ''}" data-bt="${b.id}"><span class="li">${b.ic}</span><span>${esc(b.t)}${esp ? `<small>${eur(totalM(S.mesas[b.id]))}</small>` : ''}</span></button>`; }).join('');
+  const bts = botoesAtivos().map(b => { const esp = (b.id === 'balcao' || b.id === 'take') && aberta(b.id); return `<button class="lb ${V.acao === b.id ? 'on' : ''}" data-bt="${b.id}"><span class="li">${b.ic}</span><span>${esc(b.t)}${esp ? `<small>conta aberta</small>` : ''}</span></button>`; }).join('');
   const setAtual = sl.setores.find(s => s.id === V.setor) || sl.setores[0];
   const st = `<div class="setores"><button class="tb" data-a2="setores" style="background:#f28c28;border-color:#f28c28;color:#1a1208;font-weight:800">🗂️ Setores</button><b style="align-self:center;font:700 20px 'Bricolage Grotesque',serif;margin:0 6px">${esc(setAtual.nome)}</b>${sl.setores.length > 1 ? sl.setores.map(s => { const n = sl.mesas.filter(m => m.setor === s.id && aberta(m.id)).length; return `<button class="tb ${s.id === V.setor ? 'on' : ''}" data-setor="${s.id}">${esc(s.nome)}${n ? ' · ' + n : ''}</button>`; }).join('') : ''}</div>`;
   const ms = sl.mesas.filter(m => m.setor === V.setor);
@@ -947,10 +957,10 @@ function telaMesas() {
   const plano = ms.map(m => { const c = S.mesas[m.id], ab = c && c.linhas.length, nc = ab ? nContas(c) : 1; return `<button class="pm ${m.forma === 'red' ? 'red' : ''} ${ab ? 'aberta' : ''}" data-mesa="${m.id}" style="${px_(m)}"><span class="pn">${esc(m.nome)}</span>${ab ? `<span class="pv">${eur(totalM(c))}</span><span class="pt">${nc > 1 ? nc + ' contas' : hhmm(c.t0)}</span>` : ''}</button>`; }).join('');
   const acao = V.acao && BOTOES.find(b => b.id === V.acao);
   const b = (id, esp) => { const m = S.mesas[id], ab = m && m.linhas.length; return `<button class="mesa ${esp ? 'esp' : ''} ${ab ? 'aberta' : ''}" data-mesa="${id}"><b>${esc(nomeMesa(id))}</b>${ab ? `<small>desde ${hhmm(m.t0)} · ${m.linhas.reduce((s, l) => s + (l.un === 'kg' ? 1 : l.qtd), 0)} art.</small><span class="v">${eur(totalM(m))}</span>` : '<small>livre</small><span></span>'}</button>`; };
-  const stL = `<div class="ltSet"><button class="tb" data-a2="setores" style="background:#f28c28;border-color:#f28c28;color:#1a1208;font-weight:800">🗂️ Setores</button><b>${esc(setAtual.nome)}</b>${sl.setores.length > 1 ? `<div class="ltTabs">${sl.setores.map(s => { const n = sl.mesas.filter(m => m.setor === s.id && aberta(m.id)).length; return `<button class="tb ${s.id === V.setor ? 'on' : ''}" data-setor="${s.id}">${esc(s.nome)}${n ? ' · ' + n : ''}</button>`; }).join('')}</div>` : ''}<div class="ltRes">${abertas.length ? abertas.length + ' conta(s) aberta(s) · ' + eur(abertas.reduce((s, m) => s + totalM(m), 0)) : 'Todas as mesas livres'}</div></div>`;
+  const stL = `<div class="ltSet"><button class="tb" data-a2="setores" style="background:#f28c28;border-color:#f28c28;color:#1a1208;font-weight:800">🗂️ Setores</button><b>${esc(setAtual.nome)}</b>${sl.setores.length > 1 ? `<div class="ltTabs">${sl.setores.map(s => { const n = sl.mesas.filter(m => m.setor === s.id && aberta(m.id)).length; return `<button class="tb ${s.id === V.setor ? 'on' : ''}" data-setor="${s.id}">${esc(s.nome)}${n ? ' · ' + n : ''}</button>`; }).join('')}</div>` : ''}<div class="ltRes">${abertas.length ? abertas.length + ' conta(s) aberta(s)' : 'Todas as mesas livres'}</div></div>`;
   return `<div class="salaW ${acao ? 'escolher' : ''}"><div class="lateral">${topo('lado')}${stL}${bts || '<div class="muted" style="padding:12px;font-size:13px">Sem botões. Acrescente em ⚙️ Gestão › Botões.</div>'}</div><div class="salaC"><div class="soMob">${st}</div>
   ${acao ? `<div class="acaoBar">👉 Toque na mesa para: <b>${esc(acao.t)}</b><button class="btn sm" data-bt="${acao.id}">Cancelar</button></div>` : ''}
-  <div class="resumo soMob">${abertas.length ? abertas.length + ' conta(s) aberta(s) · ' + eur(abertas.reduce((s, m) => s + totalM(m), 0)) : 'Todas as mesas livres'}</div>
+  <div class="resumo soMob">${abertas.length ? abertas.length + ' conta(s) aberta(s)' : 'Todas as mesas livres'}</div>
   <div class="planoW"><div class="plano">${plano || '<div class="vazio">Sem mesas neste setor. Crie-as em ⚙️ Gestão › Sala.</div>'}</div></div>
   <div class="mgrid listaM">${ms.map(m => b(m.id)).join('')}</div></div></div>`;
 }
@@ -1014,6 +1024,7 @@ function ligar() {
     if (m === 'back') { if (await entrarBack(false)) render(); }
     else if (m === 'sair') sairBack(false);
     else if (m === 'trocar') trocarFunc();
+    else if (m === 'sairF') sairFunc();
     else if (m === 'inicio') { if (V.modo === 'back') sairBack(true); else if (localStorage.getItem('cxi_modo') !== 'front') { V.modo = null; render(); } }
   });
   document.querySelectorAll('[data-bk]').forEach(b => b.onclick = () => {
