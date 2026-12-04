@@ -622,8 +622,8 @@ const BOTOES = [
   {id: 'balcao', ic: '🛍️', t: 'Balcão', d: 'Abre a conta do balcão.'},
   {id: 'take', ic: '🥡', t: 'Take-away', d: 'Abre a conta de take-away.'},
   {id: 'consulta', ic: '🧾', t: 'Imprimir conta', d: 'Escolha a mesa e sai a consulta de mesa.', mesa: true},
-  {id: 'pagar', ic: '💶', t: 'Pagar mesa', d: 'Escolha a mesa: abre o ecrã de pagamento (pagar tudo, separar artigos por contas ou dividir por pessoas).', mesa: true},
-  {id: 'parcial', ic: '✂️', t: 'Pagamento parcial', d: 'Paga só alguns artigos da mesa (dividir a conta).', mesa: true},
+  {id: 'pagar', ic: '💶', t: 'Pagar mesa', d: 'Escolha a mesa e passa logo ao pagamento da conta toda.', mesa: true},
+  {id: 'parcial', ic: '✂️', t: 'Pagamento parcial', d: 'Separar a conta por artigos (contas 1 a 8) ou dividir por número de refeições.', mesa: true},
   {id: 'transferir', ic: '⇄', t: 'Transferir', d: 'Passa a conta toda, ou só alguns artigos, para outra mesa.', mesa: true},
   {id: 'cozinha', ic: '📤', t: 'Enviar pedido', d: 'Imprime o que falta enviar dessa mesa: comida na cozinha, bebidas no bar.', mesa: true},
   {id: 'limpar', ic: '🗑️', t: 'Limpar mesa', d: 'Tira todos os artigos da mesa sem registar venda (pede PIN).', mesa: true},
@@ -746,8 +746,8 @@ async function acaoMesa(id, mid) {
   if (!m || !m.linhas.length) { render(); toast(nomeMesa(mid) + ' está livre.'); return; }
   render();
   if (id === 'consulta') imprimir(txtTalao({mesa: mid, linhas: m.linhas, desc: m.desc}, 'consulta'), 'caixa');
-  else if (id === 'pagar') abrirPagto(mid);
-  else if (id === 'parcial') { const sel = await escolherLinhas(m, 'Pagamento parcial · ' + nomeMesa(mid), 'Pagar o escolhido'); if (sel) pagar(mid, sel); }
+  else if (id === 'pagar') pagar(mid);
+  else if (id === 'parcial') abrirPagto(mid);
   else if (id === 'transferir') transferir(mid);
   else if (id === 'cozinha') enviarCozinha(mid);
   else if (id === 'limpar') limparMesa(mid);
@@ -940,7 +940,6 @@ function telaVenda() {
   <div class="tot">${dv ? `<div class="r"><span>Subtotal</span><span>${eur(sub)}</span></div><div class="r"><span>Desconto${m.desc.tipo === '%' ? ' ' + nq(m.desc.v) + '%' : ''}</span><span>−${eur(dv)}</span></div>` : ''}${cAt ? `<div class="r"><span>Mesa (todas as contas)</span><span>${eur(tot)}</span></div><div class="big"><span>CONTA ${cAt}</span><b>${eur(totC(cAt))}</b></div>` : `<div class="big"><span>TOTAL</span><b>${eur(tot)}</b></div>`}</div>
   <div class="acoes"><button class="ab" data-a="editar" ${V.sel ? '' : 'disabled'}>✏️ Linha</button><button class="ab rd" data-a="apagar" ${V.sel ? '' : 'disabled'}>🗑️ Apagar</button><button class="ab" data-a="desc" ${m.linhas.length ? '' : 'disabled'}>％ Desconto</button>
   <button class="ab coz" data-a="cozinha" ${porEnviar ? '' : 'disabled'}>📤 Pedido</button><button class="ab" data-a="consulta" ${m.linhas.length ? '' : 'disabled'}>🧾 Consulta</button><button class="ab" data-a="parcial" ${m.linhas.length ? '' : 'disabled'}>✂️ Parcial</button>
-  <button class="ab" data-a="ecraPagar" style="grid-column:span 3" ${m.linhas.length ? '' : 'disabled'}>🧮 Separar / dividir conta</button>
   <button class="ab pagar" data-a="pagar" ${podePagar ? '' : 'disabled'}>💶 ${cAt ? 'Pagar conta ' + cAt : (nc > 1 ? 'Pagar tudo' : 'Pagar')} ${podePagar ? eur(totPagar) : ''}</button></div></div></div>
   <button class="contaBtn" data-a="verConta">🧾 ${m.linhas.length} · ${eur(tot)}</button>`;
 }
@@ -1132,7 +1131,7 @@ const ACOES = {
     abrirDlg(d);
   },
   cozinha() { enviarCozinha(V.mesa); },
-  async parcial() { const m = mesa(V.mesa); if (!m || !m.linhas.length) return; const sel = await escolherLinhas(m, 'Pagamento parcial · ' + nomeMesa(V.mesa), 'Pagar o escolhido'); if (sel) pagar(V.mesa, sel); },
+  parcial() { abrirPagto(V.mesa); },
   consulta() { const m = mesa(V.mesa); if (!m) return; const nc = nContas(m), c = nc > 1 && V.conta > 0 ? V.conta : 0; const ls = c ? linhasConta(m, c) : m.linhas.slice().sort((a, b) => contaDe(a) - contaDe(b)); imprimir(txtTalao({mesa: V.mesa, mesaNome: nomeMesa(V.mesa) + (c ? ' - Conta ' + c : ''), linhas: ls, desc: m.desc, contas: !c && nc > 1}, 'consulta'), 'caixa'); },
   anularConta() { limparMesa(V.mesa); },
   mudar() { transferir(V.mesa); },
