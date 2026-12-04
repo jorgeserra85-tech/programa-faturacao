@@ -71,6 +71,27 @@ h1,h2,h3{font-family:"Bricolage Grotesque",Georgia,serif;margin:0}
 .ctabs button{flex:0 0 auto;border-radius:8px;border:1px solid #3b4654;background:#2c3541;padding:7px 11px;font-weight:700;font-size:14px}
 .ctabs button.on{background:var(--acc);border-color:var(--acc);color:#1a1208}
 .ctabs button small{font-weight:600;opacity:.8;margin-left:4px}
+.pgW{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 12px;background:#3a414c;gap:8px}
+.pgTop{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pgTop .tot{margin-left:auto;text-align:right;background:none;border:0;padding:0}
+.pgTop .tot b{font:700 32px 'Bricolage Grotesque',serif;color:#fff}
+.pgS{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 64px minmax(0,1fr);gap:6px}
+.pgP{display:flex;flex-direction:column;min-height:0;background:#2b313a;border-radius:12px;overflow:hidden}
+.pgP .h{display:flex;justify-content:space-between;align-items:baseline;padding:10px 14px;background:#232931}
+.pgP .h b{font:700 24px 'Bricolage Grotesque',serif;color:#fff}
+.pgP .l{flex:1;min-height:0;overflow:auto}
+.pgP .ln{grid-template-columns:44px 1fr auto}
+.pgP .f{display:grid;grid-template-columns:1fr auto;gap:6px;padding:8px}
+.pgTabs{display:flex;flex-direction:column;gap:4px;background:#2b313a;border-radius:12px;padding:4px;overflow:auto}
+.pgTabs button{border:0;border-radius:8px;background:#3a4452;padding:12px 0;font-weight:800;font-size:18px;color:#cfd6de}
+.pgTabs button.on{background:var(--acc);color:#1a1208}
+.pgTabs button small{display:block;font-size:10px;font-weight:700;opacity:.85}
+.dvL{display:flex;flex-direction:column;gap:8px;overflow:auto}
+.dvR{display:grid;grid-template-columns:60px minmax(0,1fr) auto auto;gap:10px;align-items:center;background:#2b313a;border-radius:12px;padding:10px 14px}
+.dvR .v{font:700 26px 'Bricolage Grotesque',serif;color:#fff;text-align:right}
+.dvR.pago{opacity:.55}
+.dvR.fixo .v{color:#ffc68a}
+@media (max-width:900px){.pgS{grid-template-columns:minmax(0,1fr) 50px minmax(0,1fr)}.pgP .ln{grid-template-columns:30px 1fr auto;padding:8px}}
 .chead{padding:6px 12px;background:#2a2f37;color:#ffc68a;font-weight:800;font-size:13px;letter-spacing:.4px}
 .ln{display:grid;grid-template-columns:44px 1fr auto;gap:8px;align-items:center;padding:9px 12px;border-bottom:1px solid #2e3640;cursor:pointer}
 .ln.sel{background:#33404f}
@@ -420,7 +441,7 @@ if (migrarCat()) ls.set('cxi_cat', S.cat);
 const funcs = () => (Array.isArray(S.cat.func) ? S.cat.func : []).filter(f => !f.off);
 const sairApos = () => localStorage.getItem('cxi_sairApos') !== 'manter'; // por omissão: pede a password depois de registar
 const opAtual = () => (V.func && V.func.nome) || (V.modo === 'back' ? 'Responsável' : '') || S.op || '';
-const V = {eBtn: null, ePasta: null, aq: '', ag: '', func: null, modo: localStorage.getItem('cxi_modo') === 'front' ? 'front' : null, tela: 'mesas', mesa: null, fam: null, pasta: null, mult: 1, sel: null, verConta: false, gTab: 'art', gFam: null, pesq: '', setor: null, acao: null, eSetor: null, eMesa: null, arrastar: false};
+const V = {pgK: 2, eBtn: null, ePasta: null, aq: '', ag: '', func: null, modo: localStorage.getItem('cxi_modo') === 'front' ? 'front' : null, tela: 'mesas', mesa: null, fam: null, pasta: null, mult: 1, sel: null, verConta: false, gTab: 'art', gFam: null, pesq: '', setor: null, acao: null, eSetor: null, eMesa: null, arrastar: false};
 let DBW = null, F = null, FS = null; // ponte (wrapper) + funções Firestore + instância
 
 // ---------- camada de dados ----------
@@ -601,7 +622,7 @@ const BOTOES = [
   {id: 'balcao', ic: '🛍️', t: 'Balcão', d: 'Abre a conta do balcão.'},
   {id: 'take', ic: '🥡', t: 'Take-away', d: 'Abre a conta de take-away.'},
   {id: 'consulta', ic: '🧾', t: 'Imprimir conta', d: 'Escolha a mesa e sai a consulta de mesa.', mesa: true},
-  {id: 'pagar', ic: '💶', t: 'Pagar mesa', d: 'Escolha a mesa e passa logo ao pagamento.', mesa: true},
+  {id: 'pagar', ic: '💶', t: 'Pagar mesa', d: 'Escolha a mesa: abre o ecrã de pagamento (pagar tudo, separar artigos por contas ou dividir por pessoas).', mesa: true},
   {id: 'parcial', ic: '✂️', t: 'Pagamento parcial', d: 'Paga só alguns artigos da mesa (dividir a conta).', mesa: true},
   {id: 'transferir', ic: '⇄', t: 'Transferir', d: 'Passa a conta toda, ou só alguns artigos, para outra mesa.', mesa: true},
   {id: 'cozinha', ic: '📤', t: 'Enviar pedido', d: 'Imprime o que falta enviar dessa mesa: comida na cozinha, bebidas no bar.', mesa: true},
@@ -625,6 +646,86 @@ function escolherSetor() {
   const ed = d.querySelector('#ssed'); if (ed) ed.onclick = () => { d.close(); V.gTab = 'sala'; V.eSetor = V.setor; irPara('gestao'); };
   abrirDlg(d);
 }
+// ---------- ecrã de pagamento: separar a conta (artigos) ou dividir a conta (valor) ----------
+function abrirPagto(mid) { const m = mesa(mid); if (!m || !m.linhas.length) { toast(nomeMesa(mid) + ' está livre.'); return; } V.mesa = mid; V.pgK = V.pgK && V.pgK > 1 ? V.pgK : 2; V.sel = null; V.tela = 'pagto'; render(); }
+function totalLinhas(m, ls) { const s_ = ls.reduce((t, l) => t + l.qtd * l.preco, 0); return r2(m.desc && m.desc.tipo === '%' ? s_ * (1 - m.desc.v / 100) : s_); }
+// valores de cada parte numa divisão por número de refeições (as fixas ficam, as outras repartem o resto)
+function partesDiv(m) {
+  const d = m.div, tot = totalM(m), pagos = d.pagos || {}, fix = d.fix || {};
+  const vals = new Array(d.n).fill(0);
+  let resto = tot; const livres = [];
+  for (let i = 0; i < d.n; i++) { if (pagos[i]) { vals[i] = pagos[i].v; resto -= pagos[i].v; } else if (fix[i] != null) { vals[i] = fix[i]; resto -= fix[i]; } else livres.push(i); }
+  resto = r2(resto);
+  if (livres.length) { const cada = Math.floor(resto / livres.length * 100) / 100; livres.forEach((i, k) => { vals[i] = k === livres.length - 1 ? r2(resto - cada * (livres.length - 1)) : cada; }); }
+  return {vals, tot, resto};
+}
+// uma parte em valor vira uma "conta" com os artigos na proporção certa (para o IVA e os relatórios)
+function parteComoConta(real, i) {
+  const {vals, tot} = partesDiv(real), v = vals[i], f = tot > 0 ? v / tot : 0;
+  const linhas = real.linhas.map(l => ({...l, qtd: Math.round(l.qtd * f * 1000) / 1000}));
+  const desc = real.desc ? (real.desc.tipo === '%' ? real.desc : {tipo: '€', v: r2(real.desc.v * f)}) : null;
+  const pm = {id: real.id, t0: real.t0, desc, linhas};
+  const dif = r2(v - totalM(pm));
+  if (Math.abs(dif) >= 0.005) linhas.push({id: uid(), pid: null, fam: null, nome: 'Acerto de arredondamento', qtd: 1, preco: dif, iva: (real.linhas[0] || {}).iva || 13, un: 'un', nota: ''});
+  return pm;
+}
+function telaPagto() {
+  const m = mesa(V.mesa); if (!m || !m.linhas.length) { V.tela = 'mesas'; return telaMesas(); }
+  const tot = totalM(m), nc = Math.max(nContas(m), 2);
+  if (m.div) {
+    const {vals, resto} = partesDiv(m), pagos = m.div.pagos || {}, fix = m.div.fix || {}, porPagar = r2(tot - Object.values(pagos).reduce((t, x) => t + x.v, 0));
+    return `<div class="pgW"><div class="pgTop"><button class="btn" data-pg="sair">◀ Sair</button><button class="btn" data-pg="manual">✎ Seleção manual</button>${Object.keys(pagos).length ? '' : '<button class="btn red" data-pg="semDiv">✖ Cancelar divisão</button>'}
+      <div class="tot"><div class="muted">${esc(nomeMesa(V.mesa))} · TOTAL</div><b>${eur(tot)}</b><div class="muted">Por pessoa ${eur(tot / m.div.n)} · falta pagar <b style="font-size:16px;color:#ffc68a">${eur(porPagar)}</b></div></div></div>
+      <div class="sec" style="margin:4px 0 0">Contas 1 a ${m.div.n}${resto < -0.004 ? ' <span class="pill warn">os valores fixos passam o total</span>' : ''}</div>
+      <div class="dvL">${vals.map((v, i) => `<div class="dvR ${pagos[i] ? 'pago' : ''} ${fix[i] != null && !pagos[i] ? 'fixo' : ''}"><b style="font-size:20px">${i + 1}</b><span class="muted">${pagos[i] ? '✓ pago' : fix[i] != null ? 'valor fixo' : 'parte igual'}</span><span class="v">${eur(v)}</span>${pagos[i] ? '<span></span>' : `<div class="row"><button class="btn" data-dvv="${i}">✎ Valor</button><button class="btn ok" data-dvp="${i}">💶 Pagar</button></div>`}</div>`).join('')}</div></div>`;
+  }
+  const k = Math.min(Math.max(V.pgK || 2, 2), 8);
+  const esq = linhasConta(m, 1), dir = linhasConta(m, k);
+  const ln = (l, lado) => `<div class="ln" data-pl="${l.id}" data-lado="${lado}"><span class="q">${nq(l.qtd)}</span><span class="n"><b>${esc(l.nome)}</b></span><span class="t">${eur(l.qtd * l.preco)}</span></div>`;
+  const tabs = Array.from({length: Math.min(8, Math.max(nc, k) + (Math.max(nc, k) < 8 ? 1 : 0))}, (_, i) => i + 1).filter(c => c > 1).map(c => { const t = totalLinhas(m, linhasConta(m, c)); return `<button class="${c === k ? 'on' : ''}" data-pgk="${c}">${c}${t ? `<small>${n2(t)}</small>` : ''}</button>`; }).join('');
+  return `<div class="pgW"><div class="pgTop"><button class="btn" data-pg="sair">◀ Sair</button><button class="btn" data-pg="dividir">➗ Dividir conta</button><button class="btn" data-pg="imprimir">🧾 Imprimir conta</button><button class="btn ok" data-pg="tudo">💶 Pagar tudo</button><button class="btn" data-pg="tudoSD">Pagar tudo s/ detalhe</button>
+    <div class="tot"><div class="muted">${esc(nomeMesa(V.mesa))} · TOTAL</div><b>${eur(tot)}</b></div></div>
+    <p class="muted" style="margin:0;font-size:13px">Toque num artigo da esquerda para o passar para a conta ${k}; toque à direita para o devolver.</p>
+    <div class="pgS">
+      <div class="pgP"><div class="h"><span class="muted">Conta 1</span><b>${eur(totalLinhas(m, esq))}</b></div><div class="l">${esq.map(l => ln(l, 'e')).join('') || '<div class="vazio" style="color:var(--mut)">Vazia</div>'}</div>
+        <div class="f"><button class="btn ok" data-pg="p1" ${esq.length ? '' : 'disabled'}>💶 Pagar conta 1</button><button class="btn" data-pg="p1SD" ${esq.length ? '' : 'disabled'}>s/ detalhe</button></div></div>
+      <div class="pgTabs">${tabs}</div>
+      <div class="pgP"><div class="h"><span class="muted">Conta ${k}</span><b>${eur(totalLinhas(m, dir))}</b></div><div class="l">${dir.map(l => ln(l, 'd')).join('') || '<div class="vazio" style="color:var(--mut)">Toque nos artigos da esquerda</div>'}</div>
+        <div class="f"><button class="btn ok" data-pg="pk" ${dir.length ? '' : 'disabled'}>💶 Pagar conta ${k}</button><button class="btn" data-pg="pkSD" ${dir.length ? '' : 'disabled'}>s/ detalhe</button></div></div>
+    </div></div>`;
+}
+// passa 1 unidade de uma linha para outra conta
+function moverUnidade(m, l, c) {
+  if (l.qtd > 1 && l.un !== 'kg' && !l.dg) {
+    const alvo = m.linhas.find(x => x !== l && x.pid === l.pid && x.nome === l.nome && x.preco === l.preco && (x.nota || '') === (l.nota || '') && contaDe(x) === c && !x.dg);
+    const envP = (l.env || 0) >= l.qtd ? 1 : 0;
+    l.qtd = r2(l.qtd - 1); l.env = Math.min(l.env || 0, l.qtd);
+    if (alvo) { alvo.qtd = r2(alvo.qtd + 1); alvo.env = Math.min((alvo.env || 0) + envP, alvo.qtd); }
+    else m.linhas.splice(m.linhas.indexOf(l) + 1, 0, {...l, id: uid(), qtd: 1, c, env: envP});
+  } else l.c = c;
+  m.nc = Math.max(nContas(m), c);
+}
+function ligarPagto() {
+  const m = mesa(V.mesa); if (!m) return;
+  const k = Math.min(Math.max(V.pgK || 2, 2), 8);
+  document.querySelectorAll('[data-pgk]').forEach(b => b.onclick = () => { V.pgK = +b.dataset.pgk; render(); });
+  document.querySelectorAll('[data-pl]').forEach(b => b.onclick = () => { const l = m.linhas.find(x => x.id === b.dataset.pl); if (!l) return; moverUnidade(m, l, b.dataset.lado === 'e' ? k : 1); Dados.guardarMesa(V.mesa); render(); });
+  const pagaC = (c, sd) => { const ls = linhasConta(m, c); if (ls.length) pagar(V.mesa, ls.map(l => ({id: l.id, qtd: l.qtd})), nContas(m) > 1 ? c : 0, {semDetalhe: sd}); };
+  document.querySelectorAll('[data-dvp]').forEach(b => b.onclick = () => pagar(V.mesa, null, 0, {parte: +b.dataset.dvp, semDetalhe: true}));
+  document.querySelectorAll('[data-dvv]').forEach(b => b.onclick = async () => { const i = +b.dataset.dvv, v = await pedirNumero({titulo: 'Valor da conta ' + (i + 1), sufixo: '€', info: 'As outras contas repartem o resto.'}); if (v == null) return; m.div.fix = m.div.fix || {}; if (v > 0) m.div.fix[i] = r2(v); else delete m.div.fix[i]; Dados.guardarMesa(V.mesa); render(); });
+  document.querySelectorAll('[data-pg]').forEach(b => b.onclick = async () => {
+    const a = b.dataset.pg;
+    if (a === 'sair') { V.tela = 'mesas'; render(); }
+    else if (a === 'tudo') pagar(V.mesa, null, 0, {});
+    else if (a === 'tudoSD') pagar(V.mesa, null, 0, {semDetalhe: true});
+    else if (a === 'p1') pagaC(1, false); else if (a === 'p1SD') pagaC(1, true);
+    else if (a === 'pk') pagaC(k, false); else if (a === 'pkSD') pagaC(k, true);
+    else if (a === 'imprimir') { const nc = nContas(m); imprimir(txtTalao({mesa: V.mesa, linhas: m.linhas.slice().sort((x, y) => contaDe(x) - contaDe(y)), desc: m.desc, contas: nc > 1}, 'consulta'), 'caixa'); }
+    else if (a === 'dividir') { const n = await pedirNumero({titulo: 'Número de refeições', decimal: false, info: 'Em quantas partes iguais se divide a conta (2 a 20).'}); if (!n || n < 2) return; m.div = {n: Math.min(20, Math.round(n)), fix: {}, pagos: {}}; Dados.guardarMesa(V.mesa); render(); }
+    else if (a === 'manual') toast('Carregue em ✎ Valor na conta que paga um valor diferente; as outras repartem o resto.', 4500);
+    else if (a === 'semDiv') { delete m.div; Dados.guardarMesa(V.mesa); render(); }
+  });
+}
 function abrirMesa(id) { V.conta = 1; V.mesa = id; V.pasta = null; V.sel = null; V.mult = 1; V.pesq = ''; V.verConta = false; V.acao = null; V.tela = 'venda'; render(); }
 async function botao(id) {
   const b = BOTOES.find(x => x.id === id); if (!b) return;
@@ -645,7 +746,7 @@ async function acaoMesa(id, mid) {
   if (!m || !m.linhas.length) { render(); toast(nomeMesa(mid) + ' está livre.'); return; }
   render();
   if (id === 'consulta') imprimir(txtTalao({mesa: mid, linhas: m.linhas, desc: m.desc}, 'consulta'), 'caixa');
-  else if (id === 'pagar') pagar(mid);
+  else if (id === 'pagar') abrirPagto(mid);
   else if (id === 'parcial') { const sel = await escolherLinhas(m, 'Pagamento parcial · ' + nomeMesa(mid), 'Pagar o escolhido'); if (sel) pagar(mid, sel); }
   else if (id === 'transferir') transferir(mid);
   else if (id === 'cozinha') enviarCozinha(mid);
@@ -762,7 +863,7 @@ function render() {
   if (!V.modo) { app.innerHTML = telaEntrada(); ligarEntrada(); return; }
   if (V.modo === 'front' && !V.func && funcs().length) { if (!restaurarFunc()) { app.innerHTML = telaLogin(); ligarLogin(); return; } }
   if (V.modo !== 'back' && (V.tela === 'vendas' || V.tela === 'gestao' || V.tela === 'back')) V.tela = 'mesas';
-  app.innerHTML = topo() + ({mesas: telaMesas, venda: telaVenda, vendas: telaVendas, gestao: telaGestao, back: telaBack}[V.tela] || telaMesas)();
+  app.innerHTML = topo() + ({mesas: telaMesas, venda: telaVenda, vendas: telaVendas, gestao: telaGestao, back: telaBack, pagto: telaPagto}[V.tela] || telaMesas)();
   ligar();
 }
 function topo() {
@@ -839,6 +940,7 @@ function telaVenda() {
   <div class="tot">${dv ? `<div class="r"><span>Subtotal</span><span>${eur(sub)}</span></div><div class="r"><span>Desconto${m.desc.tipo === '%' ? ' ' + nq(m.desc.v) + '%' : ''}</span><span>−${eur(dv)}</span></div>` : ''}${cAt ? `<div class="r"><span>Mesa (todas as contas)</span><span>${eur(tot)}</span></div><div class="big"><span>CONTA ${cAt}</span><b>${eur(totC(cAt))}</b></div>` : `<div class="big"><span>TOTAL</span><b>${eur(tot)}</b></div>`}</div>
   <div class="acoes"><button class="ab" data-a="editar" ${V.sel ? '' : 'disabled'}>✏️ Linha</button><button class="ab rd" data-a="apagar" ${V.sel ? '' : 'disabled'}>🗑️ Apagar</button><button class="ab" data-a="desc" ${m.linhas.length ? '' : 'disabled'}>％ Desconto</button>
   <button class="ab coz" data-a="cozinha" ${porEnviar ? '' : 'disabled'}>📤 Pedido</button><button class="ab" data-a="consulta" ${m.linhas.length ? '' : 'disabled'}>🧾 Consulta</button><button class="ab" data-a="parcial" ${m.linhas.length ? '' : 'disabled'}>✂️ Parcial</button>
+  <button class="ab" data-a="ecraPagar" style="grid-column:span 3" ${m.linhas.length ? '' : 'disabled'}>🧮 Separar / dividir conta</button>
   <button class="ab pagar" data-a="pagar" ${podePagar ? '' : 'disabled'}>💶 ${cAt ? 'Pagar conta ' + cAt : (nc > 1 ? 'Pagar tudo' : 'Pagar')} ${podePagar ? eur(totPagar) : ''}</button></div></div></div>
   <button class="contaBtn" data-a="verConta">🧾 ${m.linhas.length} · ${eur(tot)}</button>`;
 }
@@ -876,6 +978,7 @@ function ligar() {
   document.querySelectorAll('[data-a]').forEach(b => b.onclick = ev => { const f = ACOES[b.dataset.a]; if (f) f(b, ev); });
   const p = $('#pesq'); if (p) { p.oninput = () => { V.pesq = p.value; const pos = p.selectionStart; render(); const q = $('#pesq'); q.focus(); try { q.setSelectionRange(pos, pos); } catch (e) {} }; }
   ajustarFams(); ajustarPlano();
+  if (V.tela === 'pagto') ligarPagto();
   if (V.tela === 'gestao') ligarGestao();
   if (V.tela === 'vendas') ligarVendas();
 }
@@ -1034,6 +1137,7 @@ const ACOES = {
   anularConta() { limparMesa(V.mesa); },
   mudar() { transferir(V.mesa); },
   pagar() { const m = mesa(V.mesa); if (!m) return; const nc = nContas(m); if (nc > 1 && V.conta > 0) { const ls = linhasConta(m, V.conta); if (ls.length) pagar(V.mesa, ls.map(l => ({id: l.id, qtd: l.qtd})), V.conta); } else pagar(V.mesa); },
+  ecraPagar() { abrirPagto(V.mesa); },
   novaConta() { const m = mesa(V.mesa, true); const nc = nContas(m); if (nc >= 8) return; m.nc = nc + 1; V.conta = m.nc; V.sel = null; Dados.guardarMesa(V.mesa); render(); toast('Conta ' + m.nc + ' aberta. O que lançar agora vai para esta conta.'); },
   async juntarContas() { const m = mesa(V.mesa); if (!m) return; if (!(await confirmar('Juntar todas as contas?', 'Os artigos de todas as contas passam para a Conta 1.', 'Juntar'))) return; m.linhas.forEach(l => l.c = 1); m.nc = 1; V.conta = 1; Dados.guardarMesa(V.mesa); render(); }
 };
@@ -1184,16 +1288,16 @@ function mudarMesa(mid, sel) {
 
 // ---------- pagamento ----------
 const METODOS = [['dinheiro', '💶 Dinheiro'], ['mb', '💳 Multibanco'], ['mbway', '📱 MB Way']];
-function pagar(mid = V.mesa, sel = null, contaN = 0) {
+function pagar(mid = V.mesa, sel = null, contaN = 0, opts = {}) {
   const real = mesa(mid); if (!real || !real.linhas.length) return;
-  const m = sel ? {id: mid, t0: real.t0, desc: real.desc && real.desc.tipo === '%' ? real.desc : null, linhas: sel.map(s => { const l = real.linhas.find(x => x.id === s.id); return l ? {...l, qtd: s.qtd} : null; }).filter(Boolean)} : real;
+  const m = opts.parte != null ? parteComoConta(real, opts.parte) : sel ? {id: mid, t0: real.t0, desc: real.desc && real.desc.tipo === '%' ? real.desc : null, linhas: sel.map(s => { const l = real.linhas.find(x => x.id === s.id); return l ? {...l, qtd: s.qtd} : null; }).filter(Boolean)} : real;
   const tot = totalM(m);
   const st = {m: 'dinheiro', entregue: '', nif: '', nome: '', imp: ls.get('cxi_impTalao', true)};
   const d = $('#dlg'); d.className = 'lg';
   const pinta = () => {
     const ent = parseFloat(String(st.entregue).replace(',', '.')) || 0, troco = st.m === 'dinheiro' && ent > tot ? r2(ent - tot) : 0;
     const notas = [...new Set([Math.ceil(tot / 5) * 5, Math.ceil(tot / 10) * 10, 5, 10, 20, 50, 100, 150, 200, 300, 500])].filter(n => n > tot + 0.004).sort((a, b) => a - b).slice(0, 4);
-    d.innerHTML = `<h2>${contaN ? 'Pagamento · Conta ' + contaN : sel ? 'Pagamento parcial' : 'Pagamento'} · ${esc(nomeMesa(mid))}</h2>
+    d.innerHTML = `<h2>${opts.parte != null ? 'Pagamento · Parte ' + (opts.parte + 1) + ' de ' + real.div.n : contaN ? 'Pagamento · Conta ' + contaN : sel ? 'Pagamento parcial' : 'Pagamento'} · ${esc(nomeMesa(mid))}</h2>
     <div class="pg"><div><div class="muted">Total a pagar</div><div style="font:700 44px 'Bricolage Grotesque',serif;color:#fff">${eur(tot)}</div>
       <div class="met">${METODOS.map(([k, l]) => `<button data-m="${k}" class="${st.m === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       ${st.m === 'dinheiro' ? `<button class="btn" id="en" style="width:100%;text-align:left;font-size:18px">Entregue: <b>${ent ? eur(ent) : '—'}</b></button><div class="rap"><button data-e="${tot}">Certo</button>${notas.map(n => `<button data-e="${n}">${n} €</button>`).join('')}</div><div class="troco"><span>Troco</span><b>${eur(troco)}</b></div>` : '<p class="muted">Confirme o pagamento no terminal antes de fechar.</p>'}
@@ -1217,27 +1321,31 @@ function pagar(mid = V.mesa, sel = null, contaN = 0) {
       if (st.nif && (st.nif.length !== 9 || !chkNif(st.nif)) && !(await confirmar('NIF inválido', 'O NIF ' + st.nif + ' não é válido. Fechar a conta sem NIF?', 'Fechar sem NIF'))) return;
       if (st.nif && !chkNif(st.nif)) st.nif = '';
       if (st.m === 'dinheiro' && ent && ent < tot - 0.004) { toast('O valor entregue é menor que o total.'); return; }
-      d.close(); fecharVenda(mid, m, st, ent, troco, sel, contaN);
+      d.close(); fecharVenda(mid, m, st, ent, troco, sel, contaN, opts);
     };
   };
   pinta(); abrirDlg(d);
 }
-async function fecharVenda(mid, m, st, ent, troco, sel, contaN) {
+async function fecharVenda(mid, m, st, ent, troco, sel, contaN, opts = {}) {
   const sub = subtotal(m), dv = descontoV(m), tot = r2(sub - dv), agora = Date.now();
   const id = uid();
-  const v = {id, num: 0, dia: hojeISO(), t: agora, mesa: mid, mesaNome: nomeMesa(mid) + (contaN ? ' - Conta ' + contaN : ''), conta: contaN || 0, parcial: !!sel, linhas: m.linhas.map(l => ({pid: l.pid, fam: l.fam, nome: l.nome, qtd: l.qtd, preco: l.preco, iva: l.iva, un: l.un, nota: l.nota || ''})),
+  const v = {id, num: 0, dia: hojeISO(), t: agora, mesa: mid, mesaNome: nomeMesa(mid) + (contaN ? ' - Conta ' + contaN : '') + (opts.parte != null ? ' - Parte ' + (opts.parte + 1) + '/' + ((mesa(mid) || {}).div || {}).n : ''), conta: contaN || 0, parcial: !!sel || opts.parte != null, semDetalhe: !!opts.semDetalhe, linhas: m.linhas.map(l => ({pid: l.pid, fam: l.fam, nome: l.nome, qtd: l.qtd, preco: l.preco, iva: l.iva, un: l.un, nota: l.nota || ''})),
     sub, desc: dv, total: tot, ivas: resumoIva(m.linhas, dv, sub), pag: {m: st.m, entregue: st.m === 'dinheiro' ? (ent || tot) : tot, troco}, nif: st.nif || '', nomeCli: st.nome || '', op: opAtual(), aberta: m.t0 || agora, anulada: false};
-  if (sel) {
+  if (opts.parte != null) {
+    const real = mesa(mid);
+    if (real && real.div) { real.div.pagos = real.div.pagos || {}; real.div.pagos[opts.parte] = {v: tot, id}; if (Object.keys(real.div.pagos).length >= real.div.n) delete S.mesas[mid]; }
+  } else if (sel) {
     const real = mesa(mid);
     if (real) { sel.forEach(s => { const l = real.linhas.find(x => x.id === s.id); if (!l) return; l.qtd = r2(l.qtd - s.qtd); l.env = Math.min(l.env || 0, l.qtd); }); real.linhas = real.linhas.filter(l => l.qtd > 0.0001); if (!real.linhas.length) delete S.mesas[mid]; }
   } else delete S.mesas[mid];
   Dados.guardarMesa(mid);
-  if (!S.mesas[mid] && V.tela === 'venda') V.tela = 'mesas';
+  if (!S.mesas[mid] && (V.tela === 'venda' || V.tela === 'pagto')) V.tela = 'mesas';
   V.sel = null; render();
   if (st.m === 'dinheiro' && ls.get('cxi_gaveta', true)) abrirGaveta(true);
   v.num = await Dados.proxNum();
   Dados.guardarVenda(v);
   if (st.imp) imprimir(txtTalao(v, 'talao'), 'caixa');
+  if (opts.parte != null && S.mesas[mid]) Dados.guardarMesa(mid);
   toast('✔ Conta fechada · N.º ' + v.num + (troco ? ' · troco ' + eur(troco) : ''), 4000);
   depoisDeRegistar();
 }
@@ -1263,8 +1371,12 @@ function txtTalao(v, tipo) {
   L(P + 'Qtd'.padEnd(wq) + 'Artigo'.padEnd(wa) + ' ' + 'P.Un'.padStart(wp) + ' ' + 'Total'.padStart(wt));
   L(P + pts);
   const subt = r2(v.linhas.reduce((s, l) => s + l.qtd * l.preco, 0));
+  if (v.semDetalhe) {
+    const iv0 = resumoIva(v.linhas, 0, 1);
+    iv0.forEach(x => L(P + '1'.padEnd(wq) + ('Consumo' + (iv0.length > 1 ? ' (IVA ' + x.taxa + '%)' : '')).padEnd(wa).slice(0, wa) + ' ' + n2(x.total).padStart(wp) + ' ' + n2(x.total).padStart(wt)));
+  }
   let ultCt = 0;
-  v.linhas.forEach(l => {
+  if (!v.semDetalhe) v.linhas.forEach(l => {
     if (v.contas && contaDe(l) !== ultCt) { ultCt = contaDe(l); L(P + '-- Conta ' + ultCt + ' --'); }
     const q = (l.un === 'kg' ? nq(l.qtd) : nq(l.qtd)).slice(0, wq - 1), ns = wrapT(l.nome + (l.un === 'kg' && !/kg/i.test(l.nome) ? ' (kg)' : ''), wa);
     ns.forEach((x, k) => L(P + (k ? ' '.repeat(wq) : q.padEnd(wq)) + x.padEnd(wa) + (k ? '' : ' ' + n2(l.preco).padStart(wp) + ' ' + n2(l.qtd * l.preco).padStart(wt))));
