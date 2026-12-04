@@ -225,6 +225,18 @@ tr.anul td{opacity:.45;text-decoration:line-through}
 .pill.warn{background:#7a4a12;color:#ffd9a8}
 .muted{color:var(--mut)}
 
+.ladoTopo,.ltSet{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-bottom:1px solid #3a424d;flex:0 0 auto}
+.ladoTopo{background:var(--bar);border-bottom:2px solid #000}
+.lt1{display:flex;align-items:center;justify-content:space-between;gap:6px}.lt1 img{height:34px;width:auto;max-width:130px;cursor:pointer}
+.lt2{display:flex;align-items:center;gap:8px}.lt2 .tit{font:700 18px "Bricolage Grotesque",serif}
+.lt3 .st{font-size:12px;color:var(--mut)}.lt3 .st i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mut);margin-right:5px}.lt3 .st.on i{background:var(--ok)}.lt3 .st.off i{background:var(--acc)}
+.relogio{font:700 17px "Source Sans 3",sans-serif;color:var(--acc)}
+.ltNav{display:grid;grid-template-columns:1fr 1fr;gap:5px}.ltNav .tb{padding:7px 6px;font-size:13px;overflow:hidden;text-overflow:ellipsis}.ltNav .tb .tl{display:inline!important}
+.ltNav [data-modo="trocar"]{grid-column:1/-1}
+.ltSet b{font:700 20px "Bricolage Grotesque",serif;color:#f1f4f7}.ltTabs{display:flex;flex-wrap:wrap;gap:5px}.ltTabs .tb{padding:7px 9px;font-size:13px}.ltRes{color:#dfe5ea;font-size:12px}
+.lateral .lb{padding:12px 12px}
+@media (min-width:701px){.top.tMesas,.soMob{display:none!important}.salaW{grid-template-columns:220px minmax(0,1fr)}.salaC{padding:6px}}
+@media (max-width:700px){.ladoTopo,.ltSet{display:none!important}}
 /* ---------- diálogos ---------- */
 dialog{border:0;border-radius:16px;padding:18px;background:#20262e;color:var(--txt);width:min(460px,94vw);max-height:92vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.6)}
 dialog.lg{width:min(720px,96vw)}
@@ -440,6 +452,37 @@ const S = {
 if (migrarCat()) ls.set('cxi_cat', S.cat);
 // ---------- funcionários (password própria de cada um, só para o frontoffice) ----------
 const funcs = () => (Array.isArray(S.cat.func) ? S.cat.func : []).filter(f => !f.off);
+const PERMS = [
+  ['pedido', 'Enviar pedidos (cozinha / bar)', true],
+  ['consulta', 'Imprimir consulta de mesa', true],
+  ['pagar', 'Pagar / fechar contas', true],
+  ['parcial', 'Pagamento parcial (separar / dividir)', true],
+  ['transferir', 'Transferir mesas e artigos', true],
+  ['apagar', 'Apagar artigos já enviados à cozinha', true],
+  ['desconto', 'Fazer descontos', false],
+  ['preco', 'Mudar preço e fazer ofertas', false],
+  ['gaveta', 'Abrir a gaveta', true],
+  ['limpar', 'Limpar mesa (sem registar venda)', false],
+  ['vendas', 'Ver as vendas do dia', false],
+  ['anular', 'Anular e reabrir talões', false],
+  ['fecho', 'Imprimir o fecho do dia', false]
+];
+const permPadrao = () => Object.fromEntries(PERMS.map(([k, , d]) => [k, d]));
+function pode(k) {
+  if (V.modo === 'back' || !V.func || !funcs().length) return true;
+  const f = funcs().find(x => x.id === V.func.id); if (!f) return true;
+  const p = f.perm || permPadrao(); return p[k] != null ? !!p[k] : !!(PERMS.find(x => x[0] === k) || [])[2];
+}
+// sem permissão: o responsável pode autorizar com o PIN do backoffice
+async function exige(k) {
+  if (pode(k)) return true;
+  const nome = (PERMS.find(x => x[0] === k) || [, k])[1];
+  if (!S.cat.pin) { toast('🔒 ' + (V.func ? V.func.nome : 'Este funcionário') + ' não tem permissão: ' + nome + '.', 4500); return false; }
+  const v = await pedirNumero({titulo: '🔒 Sem permissão', info: (V.func ? V.func.nome : '') + ' não pode: ' + nome + '. O responsável pode autorizar com o PIN do backoffice.', codigo: true, max: 12});
+  if (v == null) return false;
+  if (await pinConfere(v)) return true;
+  toast('PIN errado.'); return false;
+}
 const sairApos = () => localStorage.getItem('cxi_sairApos') !== 'manter'; // por omissão: pede a password depois de registar
 const opAtual = () => (V.func && V.func.nome) || (V.modo === 'back' ? 'Responsável' : '') || S.op || '';
 const V = {pgF: 1, pgK: 2, eBtn: null, ePasta: null, aq: '', ag: '', func: null, modo: localStorage.getItem('cxi_modo') === 'front' ? 'front' : null, tela: 'mesas', mesa: null, fam: null, pasta: null, mult: 1, sel: null, verConta: false, gTab: 'art', gFam: null, pesq: '', setor: null, acao: null, eSetor: null, eMesa: null, arrastar: false};
@@ -648,7 +691,7 @@ function escolherSetor() {
   abrirDlg(d);
 }
 // ---------- ecrã de pagamento: separar a conta (artigos) ou dividir a conta (valor) ----------
-function abrirPagto(mid) { const m = mesa(mid); if (!m || !m.linhas.length) { toast(nomeMesa(mid) + ' está livre.'); return; } V.mesa = mid; V.pgK = V.pgK && V.pgK > 1 ? V.pgK : 2; V.sel = null; V.tela = 'pagto'; render(); }
+async function abrirPagto(mid) { if (!(await exige('parcial'))) return; const m = mesa(mid); if (!m || !m.linhas.length) { toast(nomeMesa(mid) + ' está livre.'); return; } V.mesa = mid; V.pgK = V.pgK && V.pgK > 1 ? V.pgK : 2; V.sel = null; V.tela = 'pagto'; render(); }
 function totalLinhas(m, ls) { const s_ = ls.reduce((t, l) => t + l.qtd * l.preco, 0); return r2(m.desc && m.desc.tipo === '%' ? s_ * (1 - m.desc.v / 100) : s_); }
 // valores de cada parte numa divisão por número de refeições (as fixas ficam, as outras repartem o resto)
 function partesDiv(m) {
@@ -730,7 +773,7 @@ function ligarPagto() {
     else if (a === 'tudoSD') pagar(V.mesa, null, 0, {semDetalhe: true});
     else if (a === 'p1') pagaC(1, false); else if (a === 'p1SD') pagaC(1, true);
     else if (a === 'pk') pagaC(k, false); else if (a === 'pkSD') pagaC(k, true);
-    else if (a === 'imprimir') { const nc = nContas(m); imprimir(txtTalao({mesa: V.mesa, linhas: m.linhas.slice().sort((x, y) => contaDe(x) - contaDe(y)), desc: m.desc, contas: nc > 1}, 'consulta'), 'caixa'); }
+    else if (a === 'imprimir') { if (!(await exige('consulta'))) return; const nc = nContas(m); imprimir(txtTalao({mesa: V.mesa, linhas: m.linhas.slice().sort((x, y) => contaDe(x) - contaDe(y)), desc: m.desc, contas: nc > 1}, 'consulta'), 'caixa'); }
     else if (a === 'dividir') { const n = await pedirNumero({titulo: 'Número de refeições', decimal: false, info: 'Em quantas partes iguais se divide a conta (2 a 20).'}); if (!n || n < 2) return; m.div = {n: Math.min(20, Math.round(n)), fix: {}, pagos: {}}; Dados.guardarMesa(V.mesa); render(); }
     else if (a === 'manual') toast('Carregue em ✎ Valor na conta que paga um valor diferente; as outras repartem o resto.', 4500);
     else if (a === 'semDiv') { delete m.div; Dados.guardarMesa(V.mesa); render(); }
@@ -742,9 +785,9 @@ async function botao(id) {
   if (b.mesa) { V.acao = V.acao === id ? null : id; render(); return; }
   V.acao = null;
   if (id === 'balcao' || id === 'take') return abrirMesa(id);
-  if (id === 'gaveta') return abrirGaveta(false);
+  if (id === 'gaveta') { if (!(await exige('gaveta'))) return; return abrirGaveta(false); }
   if (id === 'painel') return irPara('vendas');
-  if (id === 'fecho' && V.modo !== 'back' && !(await entrarBack(true))) return;
+  if (id === 'fecho' && !(await exige('fecho'))) return;
   if (id === 'gestao') return irPara('gestao');
   if (id === 'ultimo') { const hj = S.vendas.filter(v => v.dia === hojeISO() && !v.anulada); if (!hj.length) { toast('Ainda não há talões hoje.'); return; } const v = hj[hj.length - 1]; imprimir(txtTalao(v, 'segunda'), 'caixa'); return; }
   if (id === 'fecho') { if (S.dia !== hojeISO()) { V.diaFixo = false; Dados.verVendas(hojeISO()); } imprimir(txtFecho(), 'caixa'); return; }
@@ -755,7 +798,7 @@ async function acaoMesa(id, mid) {
   const m = mesa(mid);
   if (!m || !m.linhas.length) { render(); toast(nomeMesa(mid) + ' está livre.'); return; }
   render();
-  if (id === 'consulta') imprimir(txtTalao({mesa: mid, linhas: m.linhas, desc: m.desc}, 'consulta'), 'caixa');
+  if (id === 'consulta') { if (await exige('consulta')) imprimir(txtTalao({mesa: mid, linhas: m.linhas, desc: m.desc}, 'consulta'), 'caixa'); }
   else if (id === 'pagar') pagar(mid);
   else if (id === 'parcial') abrirPagto(mid);
   else if (id === 'transferir') transferir(mid);
@@ -785,14 +828,14 @@ function ligarEntrada() {
 async function entrarBack(manterTela) {
   if (!S.cat.pin) {
     toast('Primeiro acesso ao backoffice: crie o PIN do responsável.', 4500);
-    const a = await pedirNumero({titulo: '🔒 Criar PIN do backoffice (4 a 8 algarismos)', decimal: false}); if (a == null) return false;
+    const a = await pedirNumero({titulo: '🔒 Criar PIN do backoffice (4 a 12 algarismos)', codigo: true, max: 12}); if (a == null) return false;
     const sA = String(a); if (sA.length < 4) { toast('O PIN tem de ter pelo menos 4 algarismos.'); return false; }
-    const b = await pedirNumero({titulo: 'Repita o PIN', decimal: false}); if (String(b) !== sA) { toast('Os PIN não coincidem.'); return false; }
+    const b = await pedirNumero({titulo: 'Repita o PIN', codigo: true, max: 12}); if (String(b) !== sA) { toast('Os PIN não coincidem.'); return false; }
     S.cat.pin = await hashPin(sA); Dados.guardarCat();
   } else {
-    const v = await pedirNumero({titulo: '🔒 PIN do backoffice', decimal: false, info: 'Só para o responsável.'});
+    const v = await pedirNumero({titulo: '🔒 PIN do backoffice', codigo: true, max: 12, info: 'Só para o responsável.'});
     if (v == null) return false;
-    if (await hashPin(String(v)) !== S.cat.pin) { toast('PIN errado.'); return false; }
+    if (!(await pinConfere(v))) { toast('PIN errado.'); return false; }
   }
   V.modo = 'back'; V.acao = null; mexeu();
   if (!manterTela) V.tela = 'back';
@@ -855,7 +898,7 @@ function ligarLogin() {
     if (c === 'OK') return tenta();
     if (c === 'voltar') { V.modo = null; render(); return; }
     if (c === 'back') { if (await entrarBack(false)) render(); return; }
-    if (c === 'C') cod = ''; else if (c === '⌫') cod = cod.slice(0, -1); else if (cod.length < 8) cod += c;
+    if (c === 'C') cod = ''; else if (c === '⌫') cod = cod.slice(0, -1); else if (cod.length < 12) cod += c;
     vis();
   };
   document.querySelectorAll('[data-lk]').forEach(b => b.onclick = () => k(b.dataset.lk));
@@ -873,20 +916,22 @@ function render() {
   const app = $('#app');
   if (!V.modo) { app.innerHTML = telaEntrada(); ligarEntrada(); return; }
   if (V.modo === 'front' && !V.func && funcs().length) { if (!restaurarFunc()) { app.innerHTML = telaLogin(); ligarLogin(); return; } }
-  if (V.modo !== 'back' && (V.tela === 'vendas' || V.tela === 'gestao' || V.tela === 'back')) V.tela = 'mesas';
-  app.innerHTML = topo() + ({mesas: telaMesas, venda: telaVenda, vendas: telaVendas, gestao: telaGestao, back: telaBack, pagto: telaPagto}[V.tela] || telaMesas)();
+  if (V.modo !== 'back' && ((V.tela === 'vendas' && !(V.vendasOk && pode('vendas'))) || V.tela === 'gestao' || V.tela === 'back')) V.tela = 'mesas';
+  const tl = (V.tela === 'mesas' || !V.tela || !{venda: 1, vendas: 1, gestao: 1, back: 1, pagto: 1}[V.tela]);
+  app.innerHTML = topo(tl) + ({mesas: telaMesas, venda: telaVenda, vendas: telaVendas, gestao: telaGestao, back: telaBack, pagto: telaPagto}[V.tela] || telaMesas)();
   ligar();
 }
-function topo() {
+function topo(naMesas) {
   const st = S.modo === 'nuvem' ? '<span class="st on"><i></i><span>Ligado' + (S.op ? ' · ' + esc(S.op) : '') + '</span></span>' : S.modo === 'local' ? '<span class="st off"><i></i><span>Só neste aparelho</span></span>' : '<span class="st"><i></i><span>A ligar…</span></span>';
   const t = (k, l) => { const [ic, ...tx] = l.split(' '); return `<button class="tb ${V.tela === k || (k === 'mesas' && V.tela === 'venda') ? 'on' : ''}" data-tela="${k}">${ic}<span class="tl"> ${tx.join(' ')}</span></button>`; };
   const tag = V.modo === 'back' ? '<span class="modoTag b">BACKOFFICE</span>' : '<span class="modoTag f">FRONTOFFICE</span>';
   const nav = V.modo === 'back'
     ? `${t('back', '🏠 Backoffice')}${t('vendas', '📊 Vendas')}${t('gestao', '⚙️ Gestão')}${t('mesas', '🍽️ Caixa')}<button class="tb" data-modo="sair" title="Sair do backoffice">🔓<span class="tl"> Sair</span></button>`
     : `${V.func ? `<button class="tb" data-modo="trocar" title="Trocar de funcionário"><span class="fchip" style="padding:0;background:none">👤 ${esc(V.func.nome)}</span></button>` : ''}${t('mesas', '🍽️ Mesas')}<button class="tb bo" data-modo="back" title="Backoffice (PIN)">🔒<span class="tl"> Backoffice</span></button>`;
-  return `<div class="top"><img class="logo" src="logo-v3-escuro.png" alt="" onerror="this.remove()" data-modo="inicio" style="cursor:pointer"><span class="tit">Caixa</span>${tag}${st}<span class="sp"></span>${nav}<span id="relogio">${hhmm(Date.now())}</span></div>`;
+  if (naMesas === 'lado') return `<div class="ladoTopo"><div class="lt1"><img src="logo-v3-escuro.png" alt="Cozinha do Ave" onerror="this.remove()" data-modo="inicio"><span class="relogio">${hhmm(Date.now())}</span></div><div class="lt2"><span class="tit">Caixa</span>${tag}</div><div class="lt3">${st}</div><div class="ltNav">${nav}</div></div>`;
+  return `<div class="top ${naMesas ? 'tMesas' : ''}"><img class="logo" src="logo-v3-escuro.png" alt="" onerror="this.remove()" data-modo="inicio" style="cursor:pointer"><span class="tit">Caixa</span>${tag}${st}<span class="sp"></span>${nav}<span id="relogio">${hhmm(Date.now())}</span></div>`;
 }
-setInterval(() => { const r = $('#relogio'); if (r) r.textContent = hhmm(Date.now()); }, 15000);
+setInterval(() => { document.querySelectorAll('#relogio,.relogio').forEach(r => r.textContent = hhmm(Date.now())); }, 15000);
 
 function telaMesas() {
   const sl = sala(); if (!V.setor || !sl.setores.find(s => s.id === V.setor)) V.setor = sl.setores[0].id;
@@ -895,12 +940,17 @@ function telaMesas() {
   const setAtual = sl.setores.find(s => s.id === V.setor) || sl.setores[0];
   const st = `<div class="setores"><button class="tb" data-a2="setores" style="background:#f28c28;border-color:#f28c28;color:#1a1208;font-weight:800">🗂️ Setores</button><b style="align-self:center;font:700 20px 'Bricolage Grotesque',serif;margin:0 6px">${esc(setAtual.nome)}</b>${sl.setores.length > 1 ? sl.setores.map(s => { const n = sl.mesas.filter(m => m.setor === s.id && aberta(m.id)).length; return `<button class="tb ${s.id === V.setor ? 'on' : ''}" data-setor="${s.id}">${esc(s.nome)}${n ? ' · ' + n : ''}</button>`; }).join('') : ''}</div>`;
   const ms = sl.mesas.filter(m => m.setor === V.setor);
-  const plano = ms.map(m => { const c = S.mesas[m.id], ab = c && c.linhas.length, nc = ab ? nContas(c) : 1; return `<button class="pm ${m.forma === 'red' ? 'red' : ''} ${ab ? 'aberta' : ''}" data-mesa="${m.id}" style="left:${m.x}%;top:${m.y}%;width:${m.w}%;height:${m.h}%"><span class="pn">${esc(m.nome)}</span>${ab ? `<span class="pv">${eur(totalM(c))}</span><span class="pt">${nc > 1 ? nc + ' contas' : hhmm(c.t0)}</span>` : ''}</button>`; }).join('');
+  // esticar: o conjunto das mesas ocupa a área toda (margem pequena à volta)
+  const bx0 = Math.min(...ms.map(m => m.x)), by0 = Math.min(...ms.map(m => m.y)), bx1 = Math.max(...ms.map(m => m.x + m.w)), by1 = Math.max(...ms.map(m => m.y + m.h));
+  const MG = 2.5, sx = ms.length ? (100 - 2 * MG) / Math.max(1, bx1 - bx0) : 1, sy = ms.length ? (100 - 2 * MG) / Math.max(1, by1 - by0) : 1;
+  const px_ = m => `left:${MG + (m.x - bx0) * sx}%;top:${MG + (m.y - by0) * sy}%;width:${m.w * sx}%;height:${m.h * sy}%`;
+  const plano = ms.map(m => { const c = S.mesas[m.id], ab = c && c.linhas.length, nc = ab ? nContas(c) : 1; return `<button class="pm ${m.forma === 'red' ? 'red' : ''} ${ab ? 'aberta' : ''}" data-mesa="${m.id}" style="${px_(m)}"><span class="pn">${esc(m.nome)}</span>${ab ? `<span class="pv">${eur(totalM(c))}</span><span class="pt">${nc > 1 ? nc + ' contas' : hhmm(c.t0)}</span>` : ''}</button>`; }).join('');
   const acao = V.acao && BOTOES.find(b => b.id === V.acao);
   const b = (id, esp) => { const m = S.mesas[id], ab = m && m.linhas.length; return `<button class="mesa ${esp ? 'esp' : ''} ${ab ? 'aberta' : ''}" data-mesa="${id}"><b>${esc(nomeMesa(id))}</b>${ab ? `<small>desde ${hhmm(m.t0)} · ${m.linhas.reduce((s, l) => s + (l.un === 'kg' ? 1 : l.qtd), 0)} art.</small><span class="v">${eur(totalM(m))}</span>` : '<small>livre</small><span></span>'}</button>`; };
-  return `<div class="salaW ${acao ? 'escolher' : ''}"><div class="lateral">${bts || '<div class="muted" style="padding:12px;font-size:13px">Sem botões. Acrescente em ⚙️ Gestão › Botões.</div>'}</div><div class="salaC">${st}
+  const stL = `<div class="ltSet"><button class="tb" data-a2="setores" style="background:#f28c28;border-color:#f28c28;color:#1a1208;font-weight:800">🗂️ Setores</button><b>${esc(setAtual.nome)}</b>${sl.setores.length > 1 ? `<div class="ltTabs">${sl.setores.map(s => { const n = sl.mesas.filter(m => m.setor === s.id && aberta(m.id)).length; return `<button class="tb ${s.id === V.setor ? 'on' : ''}" data-setor="${s.id}">${esc(s.nome)}${n ? ' · ' + n : ''}</button>`; }).join('')}</div>` : ''}<div class="ltRes">${abertas.length ? abertas.length + ' conta(s) aberta(s) · ' + eur(abertas.reduce((s, m) => s + totalM(m), 0)) : 'Todas as mesas livres'}</div></div>`;
+  return `<div class="salaW ${acao ? 'escolher' : ''}"><div class="lateral">${topo('lado')}${stL}${bts || '<div class="muted" style="padding:12px;font-size:13px">Sem botões. Acrescente em ⚙️ Gestão › Botões.</div>'}</div><div class="salaC"><div class="soMob">${st}</div>
   ${acao ? `<div class="acaoBar">👉 Toque na mesa para: <b>${esc(acao.t)}</b><button class="btn sm" data-bt="${acao.id}">Cancelar</button></div>` : ''}
-  <div class="resumo">${abertas.length ? abertas.length + ' conta(s) aberta(s) · ' + eur(abertas.reduce((s, m) => s + totalM(m), 0)) : 'Todas as mesas livres'}</div>
+  <div class="resumo soMob">${abertas.length ? abertas.length + ' conta(s) aberta(s) · ' + eur(abertas.reduce((s, m) => s + totalM(m), 0)) : 'Todas as mesas livres'}</div>
   <div class="planoW"><div class="plano">${plano || '<div class="vazio">Sem mesas neste setor. Crie-as em ⚙️ Gestão › Sala.</div>'}</div></div>
   <div class="mgrid listaM">${ms.map(m => b(m.id)).join('')}</div></div></div>`;
 }
@@ -909,6 +959,7 @@ function ajustarPlano() {
     const p = w.querySelector('.plano'); if (!p) return;
     const W = w.clientWidth - 12, H = w.clientHeight - 12; if (W <= 0 || H <= 0) return;
     let pw = W, ph = W / PLANO_R; if (ph > H) { ph = H; pw = H * PLANO_R; }
+    if (!p.classList.contains('ed')) { const u = Math.min(W / 100, H * PLANO_R / 100) * 1.15; p.style.width = (W + 6) + 'px'; p.style.height = (H + 6) + 'px'; p.style.setProperty('--u', u + 'px'); return; }
     p.style.width = pw + 'px'; p.style.height = ph + 'px'; p.style.setProperty('--u', (pw / 100) + 'px');
   });
 }
@@ -999,7 +1050,8 @@ let _rz; addEventListener('resize', () => { clearTimeout(_rz); _rz = setTimeout(
 async function irPara(t) {
   V.acao = null;
   if (V.tela === 'gestao' && V.gTab === 'ecra' && t !== 'gestao' && !(await ecPodeSair())) return;
-  if ((t === 'gestao' || t === 'vendas' || t === 'back') && V.modo !== 'back' && !(await entrarBack(true))) return;
+  if (t === 'vendas' && V.modo !== 'back' && V.func && funcs().length) { if (!(await exige('vendas'))) return; V.vendasOk = true; }
+  else if ((t === 'gestao' || t === 'vendas' || t === 'back') && V.modo !== 'back' && !(await entrarBack(true))) return;
   if (t === 'vendas' && S.dia !== hojeISO() && !V.diaFixo) Dados.verVendas(hojeISO());
   V.tela = t; V.verConta = false; render();
 }
@@ -1020,7 +1072,7 @@ async function tocarProd(pid, el) {
   const t = tipoDe(p);
   if (t === 'pasta') { V.pasta = p.id; V.pesq = ''; render(); return; }
   if (t === 'msg') { V.pasta = '__msg'; V.pesq = ''; render(); return; }
-  if (t === 'desc') { ACOES.desc(); return; }
+  if (t === 'desc') { if (await exige('desconto')) ACOES.desc(); return; }
   let nome = A(p).nome || nomeBtn(p), qtd = V.mult, preco = 0;
   const ps = precosDe(p), usa = Array.isArray(p.usa) && p.usa.length ? p.usa : null;
   const vars = ps.map((v, i) => [i, v]).filter(v => v[1] > 0 && (!usa || usa.includes(v[0])));
@@ -1064,23 +1116,24 @@ function escolherPreco(p, vars) {
 }
 
 // ---------- teclado numérico ----------
-function pedirNumero({titulo, valor, sufixo = '', decimal = true, info = '', rapidos = null, min = 0}) {
+function pedirNumero({titulo, valor, sufixo = '', decimal = true, info = '', rapidos = null, min = 0, codigo = false, max = 9}) {
+  if (codigo) decimal = false;
   return new Promise(res => {
     const d = $('#dlg2'); d.className = '';
     let s = valor != null && valor !== '' ? String(valor).replace('.', ',') : '', novo = true;
     d.innerHTML = `<h2>${esc(titulo)}</h2>${info ? `<p class="muted" style="margin:0 0 8px">${esc(info)}</p>` : ''}<div class="kv" id="kv"></div>${rapidos ? `<div class="rap">${rapidos.map(r => `<button data-r="${r[1]}">${esc(r[0])}</button>`).join('')}</div>` : ''}
     <div class="kp">${['7', '8', '9', '4', '5', '6', '1', '2', '3', decimal ? ',' : 'C', '0', '⌫'].map(k => `<button data-k="${k}">${k}</button>`).join('')}<button data-k="X" style="grid-column:span 1">Cancelar</button><button data-k="C">Limpar</button><button data-k="OK" class="ok">OK</button></div>`;
-    const kv = d.querySelector('#kv'), pinta = () => { kv.innerHTML = esc(s || '0') + (sufixo ? `<small>${esc(sufixo)}</small>` : ''); };
+    const kv = d.querySelector('#kv'), pinta = () => { kv.innerHTML = codigo ? (s ? '•'.repeat(s.length) : '&nbsp;') : esc(s || '0') + (sufixo ? `<small>${esc(sufixo)}</small>` : ''); };
     let feito = false;
     const fim = v => { feito = true; document.removeEventListener('keydown', tecla, true); d.close(); res(v); };
     const k = c => {
       if (c === 'X') return fim(null);
-      if (c === 'OK') { const v = parseFloat((s || '0').replace(',', '.')); return fim(isNaN(v) || v < min ? null : Math.round(v * 1000) / 1000); }
+      if (c === 'OK') { if (codigo) return fim(s ? s : null); const v = parseFloat((s || '0').replace(',', '.')); return fim(isNaN(v) || v < min ? null : Math.round(v * 1000) / 1000); }
       if (novo && /[0-9,]/.test(c)) { s = ''; }
       novo = false;
       if (c === 'C') s = ''; else if (c === '⌫') s = s.slice(0, -1);
       else if (c === ',') { if (!s.includes(',')) s = (s || '0') + ','; }
-      else if (s.length < 9) { const dec = s.split(',')[1]; if (!(dec && dec.length >= 3)) s = (s === '0' ? '' : s) + c; }
+      else if (s.length < (codigo ? max : 9)) { const dec = s.split(',')[1]; if (!(dec && dec.length >= 3)) s = (s === '0' && !codigo ? '' : s) + c; }
       pinta();
     };
     const tecla = ev => { const m = ev.key; if (/^[0-9]$/.test(m)) k(m); else if ((m === ',' || m === '.') && decimal) k(','); else if (m === 'Backspace') k('⌫'); else if (m === 'Enter') k('OK'); else if (m === 'Escape') k('X'); else return; ev.preventDefault(); ev.stopPropagation(); };
@@ -1093,14 +1146,30 @@ function pedirNumero({titulo, valor, sufixo = '', decimal = true, info = '', rap
 }
 
 // ---------- PIN da gestão ----------
+function editarPermissoes(f) {
+  const p = {...permPadrao(), ...(f.perm || {})}, d = $('#dlg'); d.className = '';
+  const pinta = () => {
+    d.innerHTML = `<h2>🔑 Permissões · ${esc(f.nome)}</h2><p class="muted" style="margin-top:0">O que este funcionário pode fazer no frontoffice. O que não puder, a caixa pede o PIN do responsável.</p>
+    ${PERMS.map(([k, t]) => `<label style="display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #333c48"><input type="checkbox" data-pk="${k}" ${p[k] ? 'checked' : ''} style="width:24px;height:24px"> <span style="font-size:16px">${esc(t)}</span></label>`).join('')}
+    <div class="row" style="margin-top:12px;justify-content:space-between"><div class="row"><button class="btn sm" id="pt">Tudo</button><button class="btn sm" id="pn">Nada</button><button class="btn sm" id="pd">Normal</button></div><div class="row"><button class="btn" id="px">Cancelar</button><button class="btn pri" id="ps">Guardar</button></div></div>`;
+    d.querySelectorAll('[data-pk]').forEach(c => c.onchange = () => { p[c.dataset.pk] = c.checked; });
+    d.querySelector('#pt').onclick = () => { PERMS.forEach(([k]) => p[k] = true); pinta(); };
+    d.querySelector('#pn').onclick = () => { PERMS.forEach(([k]) => p[k] = false); pinta(); };
+    d.querySelector('#pd').onclick = () => { Object.assign(p, permPadrao()); pinta(); };
+    d.querySelector('#px').onclick = () => d.close();
+    d.querySelector('#ps').onclick = () => { f.perm = {...p}; Dados.guardarCat(); d.close(); render(); toast('Permissões de ' + f.nome + ' guardadas.'); };
+  };
+  pinta(); abrirDlg(d);
+}
 async function novaPassFunc(idAtual) {
-  const a = await pedirNumero({titulo: 'Password do funcionário (4 a 8 algarismos)', decimal: false}); if (a == null) return null;
-  const sA = String(a); if (sA.length < 4) { toast('A password tem de ter pelo menos 4 algarismos.'); return null; }
-  const b = await pedirNumero({titulo: 'Repita a password', decimal: false}); if (String(b) !== sA) { toast('As passwords não coincidem.'); return null; }
+  const a = await pedirNumero({titulo: 'Password do funcionário (1 a 12 algarismos)', codigo: true, max: 12}); if (a == null) return null;
+  const sA = String(a); if (!/^\d{1,12}$/.test(sA)) { toast('A password tem de ter de 1 a 12 algarismos.'); return null; }
+  const b = await pedirNumero({titulo: 'Repita a password', codigo: true, max: 12}); if (String(b) !== sA) { toast('As passwords não coincidem.'); return null; }
   const h = await hashPin('func:' + sA);
   if ((S.cat.func || []).some(x => x.pin === h && x.id !== idAtual)) { toast('Essa password já é de outro funcionário. Escolha outra.', 4000); return null; }
   return h;
 }
+async function pinConfere(v) { const t = String(v); return (await hashPin(t)) === S.cat.pin || (/^0\d/.test(t) && (await hashPin(String(+t))) === S.cat.pin); }
 async function hashPin(p) {
   try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('cda-caixa:' + p)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
   catch (e) { let h = 5381; for (const c of 'cda-caixa:' + p) h = ((h << 5) + h + c.charCodeAt(0)) | 0; return 'h' + (h >>> 0).toString(16); }
@@ -1108,9 +1177,9 @@ async function hashPin(p) {
 let pinOkAte = 0;
 async function pedirPin() {
   if (V.modo === 'back' || !S.cat.pin || Date.now() < pinOkAte) return true;
-  const v = await pedirNumero({titulo: '🔒 PIN do backoffice', decimal: false, info: 'Peça o PIN ao responsável.'});
+  const v = await pedirNumero({titulo: '🔒 PIN do backoffice', codigo: true, max: 12, info: 'Peça o PIN ao responsável.'});
   if (v == null) return false;
-  if (await hashPin(String(v)) === S.cat.pin) { pinOkAte = Date.now() + 5 * 60000; return true; }
+  if (await pinConfere(v)) { pinOkAte = Date.now() + 5 * 60000; return true; }
   toast('PIN errado.'); return false;
 }
 
@@ -1122,13 +1191,15 @@ const ACOES = {
   fecharConta() { if (V.verConta && innerWidth <= 900) { V.verConta = false; render(); return; } V.tela = 'mesas'; V.sel = null; render(); },
   async qtd() { const v = await pedirNumero({titulo: 'Quantidade do próximo artigo', decimal: false, valor: V.mult}); if (v && v > 0) { V.mult = Math.min(999, Math.round(v)); render(); } },
   editar() { editarLinha(); },
-  apagar() {
+  async apagar() {
     const m = mesa(V.mesa), l = linhaSel(); if (!l) return;
+    if ((l.env || 0) > 0 && !(await exige('apagar'))) return;
     if (l.qtd > 1 && l.un !== 'kg') l.qtd = r2(l.qtd - 1), l.env = Math.min(l.env || 0, l.qtd);
     else { m.linhas = m.linhas.filter(x => x !== l); V.sel = null; }
     Dados.guardarMesa(V.mesa); render();
   },
   async desc() {
+    if (!(await exige('desconto'))) return;
     const m = mesa(V.mesa); if (!m) return;
     const d = $('#dlg'); d.className = '';
     d.innerHTML = `<h2>Desconto</h2><p class="muted" style="margin:0">Subtotal ${eur(subtotal(m))}</p><div class="var"><button data-t="%">Percentagem (%)</button><button data-t="€">Valor (€)</button>${m.desc && m.desc.v ? '<button data-t="0">Tirar desconto</button>' : ''}</div><div class="row" style="margin-top:12px"><button class="btn" id="dx">Cancelar</button></div>`;
@@ -1143,7 +1214,7 @@ const ACOES = {
   },
   cozinha() { enviarCozinha(V.mesa); },
   parcial() { abrirPagto(V.mesa); },
-  consulta() { const m = mesa(V.mesa); if (!m) return; const nc = nContas(m), c = nc > 1 && V.conta > 0 ? V.conta : 0; const ls = c ? linhasConta(m, c) : m.linhas.slice().sort((a, b) => contaDe(a) - contaDe(b)); imprimir(txtTalao({mesa: V.mesa, mesaNome: nomeMesa(V.mesa) + (c ? ' - Conta ' + c : ''), linhas: ls, desc: m.desc, contas: !c && nc > 1}, 'consulta'), 'caixa'); },
+  async consulta() { const m = mesa(V.mesa); if (!m) return; if (!(await exige('consulta'))) return; const nc = nContas(m), c = nc > 1 && V.conta > 0 ? V.conta : 0; const ls = c ? linhasConta(m, c) : m.linhas.slice().sort((a, b) => contaDe(a) - contaDe(b)); imprimir(txtTalao({mesa: V.mesa, mesaNome: nomeMesa(V.mesa) + (c ? ' - Conta ' + c : ''), linhas: ls, desc: m.desc, contas: !c && nc > 1}, 'consulta'), 'caixa'); },
   anularConta() { limparMesa(V.mesa); },
   mudar() { transferir(V.mesa); },
   pagar() { const m = mesa(V.mesa); if (!m) return; const nc = nContas(m); if (nc > 1 && V.conta > 0) { const ls = linhasConta(m, V.conta); if (ls.length) pagar(V.mesa, ls.map(l => ({id: l.id, qtd: l.qtd})), V.conta); } else pagar(V.mesa); },
@@ -1203,14 +1274,14 @@ function editarLinha() {
     ${nContas(m) > 1 ? `<div class="fld" style="margin-top:12px">Está na conta</div><div class="chips">${Array.from({length: nContas(m)}, (_, k) => k + 1).map(c => `<button data-lc="${c}" style="${contaDe(l) === c ? 'background:var(--acc);color:#1a1208;border-color:var(--acc)' : ''}">Conta ${c}</button>`).join('')}</div>` : ''}
     <button class="btn" id="dv" style="width:100%;margin-top:12px">➗ Dividir por contas</button>
     <div class="row" style="margin-top:14px;justify-content:space-between"><button class="btn red" id="rm">🗑️ Retirar</button><button class="btn pri" id="ok">Feito</button></div>`;
-    d.querySelector('#qm').onclick = () => { const p = l.un === 'kg' ? 0.1 : 1; if (l.qtd - p > 0) { l.qtd = r2(l.qtd - p); l.env = Math.min(l.env || 0, l.qtd); pinta(); } };
+    d.querySelector('#qm').onclick = async () => { if ((l.env || 0) >= l.qtd && !(await exige('apagar'))) return; const p = l.un === 'kg' ? 0.1 : 1; if (l.qtd - p > 0) { l.qtd = r2(l.qtd - p); l.env = Math.min(l.env || 0, l.qtd); pinta(); } };
     d.querySelector('#qp').onclick = () => { l.qtd = r2(l.qtd + (l.un === 'kg' ? 0.1 : 1)); pinta(); };
     d.querySelector('#qk').onclick = async () => { const v = await pedirNumero({titulo: 'Quantidade', valor: l.qtd, decimal: l.un === 'kg', sufixo: l.un === 'kg' ? 'kg' : ''}); if (v > 0) { l.qtd = v; l.env = Math.min(l.env || 0, v); } pinta(); };
-    d.querySelector('#pr').onclick = async () => { const v = await pedirNumero({titulo: 'Preço unitário', valor: l.preco, sufixo: '€'}); if (v != null) l.preco = r2(v); pinta(); };
-    d.querySelector('#of').onclick = () => { l.preco = 0; l.nota = (l.nota ? l.nota + ' · ' : '') + 'Oferta'; pinta(); };
+    d.querySelector('#pr').onclick = async () => { if (!(await exige('preco'))) return; const v = await pedirNumero({titulo: 'Preço unitário', valor: l.preco, sufixo: '€'}); if (v != null) l.preco = r2(v); pinta(); };
+    d.querySelector('#of').onclick = async () => { if (!(await exige('preco'))) return; l.preco = 0; l.nota = (l.nota ? l.nota + ' · ' : '') + 'Oferta'; pinta(); };
     d.querySelector('#nt').oninput = e => { l.nota = e.target.value; };
     d.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { l.nota = l.nota ? l.nota + ', ' + b.dataset.n : b.dataset.n; pinta(); });
-    d.querySelector('#rm').onclick = () => { m.linhas = m.linhas.filter(x => x !== l); V.sel = null; d.close(); };
+    d.querySelector('#rm').onclick = async () => { if ((l.env || 0) > 0 && !(await exige('apagar'))) return; m.linhas = m.linhas.filter(x => x !== l); V.sel = null; d.close(); };
     d.querySelectorAll('[data-lc]').forEach(b => b.onclick = () => { l.c = +b.dataset.lc; pinta(); });
     d.querySelector('#dv').onclick = () => { d.onclose = null; d.close(); Dados.guardarMesa(V.mesa); dividirLinha(m, l); };
     d.querySelector('#ok').onclick = () => d.close();
@@ -1219,7 +1290,8 @@ function editarLinha() {
   pinta(); abrirDlg(d);
 }
 const destLinha = l => l.imp || impDe(S.cat.prod.find(p => p.id === l.pid) || {fam: l.fam, ref: l.aid});
-function enviarCozinha(mid) {
+async function enviarCozinha(mid) {
+  if (!(await exige('pedido'))) return;
   const m = mesa(mid); if (!m) return;
   const novas = m.linhas.filter(l => l.qtd > (l.env || 0));
   if (!novas.length) { toast('Não há nada novo para enviar.'); return; }
@@ -1233,9 +1305,10 @@ function enviarCozinha(mid) {
   depoisDeRegistar();
 }
 async function limparMesa(mid) {
+  if (!(await exige('limpar'))) return;
   if (!aberta(mid)) return;
   if (!(await confirmar('Limpar a conta de ' + nomeMesa(mid) + '?', 'Todos os artigos desta conta são retirados. Não fica registada nenhuma venda.', 'Limpar conta'))) return;
-  if (!(await pedirPin())) return;
+  if (V.modo !== 'front' || !V.func) { if (!(await pedirPin())) return; }
   delete S.mesas[mid]; Dados.guardarMesa(mid); V.sel = null; if (V.tela === 'venda') V.tela = 'mesas'; render();
 }
 // Escolher quantidades de cada linha (pagamento parcial / transferir só alguns artigos)
@@ -1259,6 +1332,7 @@ function escolherLinhas(m, titulo, okTxt) {
   });
 }
 async function transferir(mid) {
+  if (!(await exige('transferir'))) return;
   const m = mesa(mid); if (!m || !m.linhas.length) { toast('A conta está vazia.'); return; }
   let sel = null;
   if (m.linhas.length > 1 || m.linhas[0].qtd > 1) {
@@ -1298,7 +1372,8 @@ function mudarMesa(mid, sel) {
 
 // ---------- pagamento ----------
 const METODOS = [['dinheiro', '💶 Dinheiro'], ['mb', '💳 Multibanco'], ['mbway', '📱 MB Way']];
-function pagar(mid = V.mesa, sel = null, contaN = 0, opts = {}) {
+async function pagar(mid = V.mesa, sel = null, contaN = 0, opts = {}) {
+  if (!(await exige('pagar'))) return;
   const real = mesa(mid); if (!real || !real.linhas.length) return;
   const m = opts.parte != null ? parteComoConta(real, opts.parte) : sel ? {id: mid, t0: real.t0, desc: real.desc && real.desc.tipo === '%' ? real.desc : null, linhas: sel.map(s => { const l = real.linhas.find(x => x.id === s.id); return l ? {...l, qtd: s.qtd} : null; }).filter(Boolean)} : real;
   const tot = totalM(m);
@@ -1539,14 +1614,14 @@ function verVenda(id) {
   const an = d.querySelector('#an');
   if (an) an.onclick = async () => {
     d.close();
-    if (!(await pedirPin())) return;
+    if (!(await exige('anular'))) return;
     if (!(await confirmar('Anular o talão n.º ' + v.num + '?', 'O valor deixa de contar nas vendas. O talão fica na lista, riscado.', 'Anular'))) return;
     v.anulada = true; v.anuladaEm = Date.now(); v.anuladaPor = opAtual(); Dados.guardarVenda(v); render(); toast('Talão anulado.');
   };
   const re = d.querySelector('#re');
   if (re) re.onclick = async () => {
     d.close();
-    if (!(await pedirPin())) return;
+    if (!(await exige('anular'))) return;
     if (!(await confirmar('Reabrir o talão n.º ' + v.num + '?', 'O talão é anulado e os artigos voltam para ' + v.mesaNome + ' para corrigir e voltar a fechar.', 'Reabrir'))) return;
     v.anulada = true; v.anuladaEm = Date.now(); v.anuladaPor = opAtual(); Dados.guardarVenda(v);
     const m = mesa(v.mesa, true); m.linhas = m.linhas.concat(v.linhas.map(l => ({...l, id: uid(), env: l.qtd}))); m.t0 = v.aberta || v.t; Dados.guardarMesa(v.mesa);
@@ -1606,7 +1681,7 @@ function telaGestao() {
   } else if (V.gTab === 'func') {
     const fl = Array.isArray(S.cat.func) ? S.cat.func : [], sa = sairApos();
     corpo = `<div class="card"><h3>Funcionários</h3><p class="muted" style="margin-top:0">No frontoffice, cada funcionário entra com a sua password (só algarismos, para o teclado do ecrã). O nome fica nos talões, nos pedidos e nas vendas. ${fl.length ? '' : '<b>Enquanto não houver funcionários, o frontoffice abre sem password.</b>'}</p>
-    ${fl.map(f => `<div class="blin" style="${f.off ? 'opacity:.5' : ''}"><span style="font-size:22px">👤</span><b style="flex:1">${esc(f.nome)}${f.off ? ' <span class="pill">desativado</span>' : ''}</b><button class="btn sm" data-fu="nome:${f.id}">Nome</button><button class="btn sm" data-fu="pin:${f.id}">Password</button><button class="btn sm" data-fu="off:${f.id}">${f.off ? 'Ativar' : 'Desativar'}</button><button class="btn sm red" data-fu="del:${f.id}">Apagar</button></div>`).join('') || '<p class="muted">Ainda não há funcionários.</p>'}
+    ${fl.map(f => `<div class="blin" style="${f.off ? 'opacity:.5' : ''}"><span style="font-size:22px">👤</span><b style="flex:1">${esc(f.nome)}${f.off ? ' <span class="pill">desativado</span>' : ''} <small class="muted" style="font-weight:400">· ${PERMS.filter(([k, , dft]) => ((f.perm || {})[k] != null ? f.perm[k] : dft)).length}/${PERMS.length} permissões</small></b><button class="btn sm" data-fu="nome:${f.id}">Nome</button><button class="btn sm" data-fu="pin:${f.id}">Password</button><button class="btn sm" data-fu="perm:${f.id}">🔑 Permissões</button><button class="btn sm" data-fu="off:${f.id}">${f.off ? 'Ativar' : 'Desativar'}</button><button class="btn sm red" data-fu="del:${f.id}">Apagar</button></div>`).join('') || '<p class="muted">Ainda não há funcionários.</p>'}
     <div class="row" style="margin-top:12px"><button class="btn pri" data-g="novoFunc">＋ Novo funcionário</button></div></div>
     <div class="card"><h3>Neste aparelho, depois de registar</h3><p class="muted" style="margin-top:0">"Registar" = enviar o pedido ou fechar a conta.</p>
     <label style="display:flex;gap:10px;align-items:center;padding:8px 0"><input type="radio" name="sa" value="sair" ${sa ? 'checked' : ''} style="width:22px;height:22px"> <span><b>Pede a password outra vez</b><br><small class="muted">O funcionário sai e o seguinte entra com a sua password (bom para a caixa partilhada).</small></span></label>
@@ -1663,6 +1738,7 @@ function ligarGestao() {
   document.querySelectorAll('[data-fu]').forEach(b => b.onclick = async () => {
     const [ac, id] = b.dataset.fu.split(':'), f = (S.cat.func || []).find(x => x.id === id); if (!f) return;
     if (ac === 'nome') { const n = await pedirTexto('Nome do funcionário', f.nome); if (!n) return; f.nome = n; }
+    else if (ac === 'perm') { return editarPermissoes(f); }
     else if (ac === 'pin') { const h = await novaPassFunc(f.id); if (!h) return; f.pin = h; toast('Password mudada.'); }
     else if (ac === 'off') f.off = !f.off;
     else if (ac === 'del') { if (!(await confirmar('Apagar ' + f.nome + '?', 'Deixa de conseguir entrar. As vendas dele não mudam.', 'Apagar'))) return; S.cat.func = S.cat.func.filter(x => x !== f); }
@@ -1697,7 +1773,7 @@ function ligarGestao() {
       S.cat.loja = {nome: $('#lnome').value.trim(), nif: $('#lnif').value.trim(), morada: $('#lmor').value.trim(), rodape: $('#lrod').value.trim()};
       Dados.guardarCat(); toast('Definições guardadas.'); render();
     },
-    async pin() { const a = await pedirNumero({titulo: 'Novo PIN (4 a 8 algarismos)', decimal: false}); if (a == null) return; const s = String(a); if (s.length < 4) { toast('O PIN tem de ter pelo menos 4 algarismos.'); return; } const b = await pedirNumero({titulo: 'Repita o PIN', decimal: false}); if (String(b) !== s) { toast('Os PIN não coincidem.'); return; } S.cat.pin = await hashPin(s); pinOkAte = Date.now() + 5 * 60000; Dados.guardarCat(); toast('PIN definido.'); render(); },
+    async pin() { const a = await pedirNumero({titulo: 'Novo PIN (4 a 12 algarismos)', codigo: true, max: 12}); if (a == null) return; const s = String(a); if (s.length < 4) { toast('O PIN tem de ter pelo menos 4 algarismos.'); return; } const b = await pedirNumero({titulo: 'Repita o PIN', codigo: true, max: 12}); if (String(b) !== s) { toast('Os PIN não coincidem.'); return; } S.cat.pin = await hashPin(s); pinOkAte = Date.now() + 5 * 60000; Dados.guardarCat(); toast('PIN definido.'); render(); },
     semPin() { S.cat.pin = ''; Dados.guardarCat(); render(); },
     async novaImp() {
       const n = await pedirTexto('Nome da impressora (ex.: Esplanada)', ''); if (!n) return;
