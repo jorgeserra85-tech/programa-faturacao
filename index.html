@@ -158,6 +158,16 @@ h1,h2,h3{font-family:"Bricolage Grotesque",Georgia,serif;margin:0}
 .modoTag{font-size:12px;font-weight:800;padding:3px 8px;border-radius:99px;letter-spacing:.4px}
 .modoTag.f{background:#1f3a2a;color:#7ee2a2}.modoTag.b{background:#3d2c18;color:#ffc68a}
 
+/* ---------- login do funcionário ---------- */
+.login{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;background:radial-gradient(circle at 50% 30%,#2a323d,#14181d)}
+.login img{height:44px}
+.login .cx{width:min(380px,100%)}
+.login .kv{letter-spacing:10px;text-align:center}
+.login .kp button{height:70px;font-size:28px}
+.login.erro .kv{animation:abana .35s}
+@keyframes abana{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+.fchip{display:inline-flex;align-items:center;gap:6px;background:#1f3a2a;color:#bff0cf;border-radius:99px;padding:6px 12px;font-weight:700;white-space:nowrap}
+
 /* ---------- páginas (vendas / gestão) ---------- */
 .pag{flex:1;overflow:auto;padding:14px;background:var(--bg)}
 .pag .wrap{max-width:1100px;margin:0 auto}
@@ -380,7 +390,11 @@ const S = {
   op: ''
 };
 if (migrarCat()) ls.set('cxi_cat', S.cat);
-const V = {modo: localStorage.getItem('cxi_modo') === 'front' ? 'front' : null, tela: 'mesas', mesa: null, fam: null, pasta: null, mult: 1, sel: null, verConta: false, gTab: 'art', gFam: null, pesq: '', setor: null, acao: null, eSetor: null, eMesa: null, arrastar: false};
+// ---------- funcionários (password própria de cada um, só para o frontoffice) ----------
+const funcs = () => (Array.isArray(S.cat.func) ? S.cat.func : []).filter(f => !f.off);
+const sairApos = () => localStorage.getItem('cxi_sairApos') !== 'manter'; // por omissão: pede a password depois de registar
+const opAtual = () => (V.func && V.func.nome) || (V.modo === 'back' ? 'Responsável' : '') || S.op || '';
+const V = {func: null, modo: localStorage.getItem('cxi_modo') === 'front' ? 'front' : null, tela: 'mesas', mesa: null, fam: null, pasta: null, mult: 1, sel: null, verConta: false, gTab: 'art', gFam: null, pesq: '', setor: null, acao: null, eSetor: null, eMesa: null, arrastar: false};
 let DBW = null, F = null, FS = null; // ponte (wrapper) + funções Firestore + instância
 
 // ---------- camada de dados ----------
@@ -617,7 +631,7 @@ async function entrarBack(manterTela) {
   if (!manterTela) V.tela = 'back';
   return true;
 }
-function sairBack(paraInicio) { V.modo = paraInicio ? null : 'front'; V.tela = 'mesas'; V.acao = null; render(); }
+function sairBack(paraInicio) { V.func = null; V.modo = paraInicio ? null : 'front'; V.tela = 'mesas'; V.acao = null; render(); }
 // sai sozinho do backoffice ao fim de 10 minutos sem mexer
 let ultimoToque = Date.now(); const mexeu = () => { ultimoToque = Date.now(); };
 ['pointerdown', 'keydown'].forEach(e => document.addEventListener(e, mexeu, true));
@@ -636,15 +650,60 @@ function telaBack() {
    ${t('fam', '🎨', 'Famílias', 'Separadores, cores, ordem e botões por linha.')}
    ${t('sala', '🪑', 'Sala e mesas', 'Planta das mesas e setores.')}
    ${t('bot', '🔘', 'Botões laterais', 'O que aparece na barra do ecrã das mesas.')}
+   ${t('func', '👥', 'Funcionários', 'Nome e password de cada funcionário; sair ou manter depois de registar.')}
    ${t('def', '🔧', 'Definições', 'Dados da loja, impressão, PIN e cópias de segurança.')}
    ${t('caixa', '🍽️', 'Ir para a caixa', 'Abrir mesas e vender sem sair do backoffice.')}
    ${t('sair', '🔓', 'Sair do backoffice', 'Volta ao frontoffice dos funcionários.')}
   </div></div></div>`;
 }
 
+function restaurarFunc() {
+  if (sairApos()) return false;
+  const id = localStorage.getItem('cxi_func'), f = id && funcs().find(x => x.id === id);
+  if (f) { V.func = {id: f.id, nome: f.nome}; return true; }
+  return false;
+}
+function telaLogin() {
+  return `<div class="login" id="lg"><img src="logo-v3-escuro.png" alt="" onerror="this.remove()"><div class="cx">
+  <div style="text-align:center;font:700 22px 'Bricolage Grotesque',serif;margin-bottom:8px">Password do funcionário</div>
+  <div class="kv" id="lgv">&nbsp;</div>
+  <div class="kp">${['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '⌫'].map(k => `<button data-lk="${k}">${k}</button>`).join('')}</div>
+  <button class="btn ok" data-lk="OK" style="width:100%;margin-top:10px;font-size:20px;padding:14px">Entrar</button>
+  <div class="row" style="justify-content:space-between;margin-top:14px">${localStorage.getItem('cxi_modo') === 'front' ? '<span></span>' : '<button class="btn" data-lk="voltar">◀ Voltar</button>'}<button class="btn" data-lk="back" style="border-color:var(--acc);color:var(--acc)">🔒 Backoffice</button></div>
+  </div></div>`;
+}
+function ligarLogin() {
+  let cod = '';
+  const vis = () => { $('#lgv').innerHTML = cod ? '•'.repeat(cod.length) : '&nbsp;'; };
+  const tenta = async () => {
+    if (!cod) return;
+    const h = await hashPin('func:' + cod), f = funcs().find(x => x.pin === h);
+    if (!f) { cod = ''; vis(); const l = $('#lg'); l.classList.remove('erro'); void l.offsetWidth; l.classList.add('erro'); toast('Password errada.'); return; }
+    V.func = {id: f.id, nome: f.nome}; if (!sairApos()) localStorage.setItem('cxi_func', f.id);
+    V.tela = 'mesas'; render(); toast('Olá, ' + f.nome + '!');
+  };
+  const k = async c => {
+    if (c === 'OK') return tenta();
+    if (c === 'voltar') { V.modo = null; render(); return; }
+    if (c === 'back') { if (await entrarBack(false)) render(); return; }
+    if (c === 'C') cod = ''; else if (c === '⌫') cod = cod.slice(0, -1); else if (cod.length < 8) cod += c;
+    vis();
+  };
+  document.querySelectorAll('[data-lk]').forEach(b => b.onclick = () => k(b.dataset.lk));
+  const tecla = ev => { if (!$('#lg')) { document.removeEventListener('keydown', tecla); return; } if (/^[0-9]$/.test(ev.key)) k(ev.key); else if (ev.key === 'Backspace') k('⌫'); else if (ev.key === 'Enter') k('OK'); };
+  document.addEventListener('keydown', tecla);
+}
+// depois de registar (enviar pedido ou fechar conta): volta à password, se este aparelho estiver assim configurado
+function depoisDeRegistar() {
+  if (V.modo !== 'front' || !V.func || !funcs().length || !sairApos()) return;
+  setTimeout(() => { if ($('dialog[open]')) return; V.func = null; V.tela = 'mesas'; V.sel = null; render(); }, 900);
+}
+function trocarFunc() { V.func = null; localStorage.removeItem('cxi_func'); V.tela = 'mesas'; render(); }
+
 function render() {
   const app = $('#app');
   if (!V.modo) { app.innerHTML = telaEntrada(); ligarEntrada(); return; }
+  if (V.modo === 'front' && !V.func && funcs().length) { if (!restaurarFunc()) { app.innerHTML = telaLogin(); ligarLogin(); return; } }
   if (V.modo !== 'back' && (V.tela === 'vendas' || V.tela === 'gestao' || V.tela === 'back')) V.tela = 'mesas';
   app.innerHTML = topo() + ({mesas: telaMesas, venda: telaVenda, vendas: telaVendas, gestao: telaGestao, back: telaBack}[V.tela] || telaMesas)();
   ligar();
@@ -655,7 +714,7 @@ function topo() {
   const tag = V.modo === 'back' ? '<span class="modoTag b">BACKOFFICE</span>' : '<span class="modoTag f">FRONTOFFICE</span>';
   const nav = V.modo === 'back'
     ? `${t('back', '🏠 Backoffice')}${t('vendas', '📊 Vendas')}${t('gestao', '⚙️ Gestão')}${t('mesas', '🍽️ Caixa')}<button class="tb" data-modo="sair" title="Sair do backoffice">🔓<span class="tl"> Sair</span></button>`
-    : `${t('mesas', '🍽️ Mesas')}<button class="tb bo" data-modo="back" title="Backoffice (PIN)">🔒<span class="tl"> Backoffice</span></button>`;
+    : `${V.func ? `<button class="tb" data-modo="trocar" title="Trocar de funcionário"><span class="fchip" style="padding:0;background:none">👤 ${esc(V.func.nome)}</span></button>` : ''}${t('mesas', '🍽️ Mesas')}<button class="tb bo" data-modo="back" title="Backoffice (PIN)">🔒<span class="tl"> Backoffice</span></button>`;
   return `<div class="top"><img class="logo" src="logo-v3-escuro.png" alt="" onerror="this.remove()" data-modo="inicio" style="cursor:pointer"><span class="tit">Caixa</span>${tag}${st}<span class="sp"></span>${nav}<span id="relogio">${hhmm(Date.now())}</span></div>`;
 }
 setInterval(() => { const r = $('#relogio'); if (r) r.textContent = hhmm(Date.now()); }, 15000);
@@ -726,6 +785,7 @@ function ligar() {
     const m = b.dataset.modo;
     if (m === 'back') { if (await entrarBack(false)) render(); }
     else if (m === 'sair') sairBack(false);
+    else if (m === 'trocar') trocarFunc();
     else if (m === 'inicio') { if (V.modo === 'back') sairBack(true); else if (localStorage.getItem('cxi_modo') !== 'front') { V.modo = null; render(); } }
   });
   document.querySelectorAll('[data-bk]').forEach(b => b.onclick = () => {
@@ -848,6 +908,14 @@ function pedirNumero({titulo, valor, sufixo = '', decimal = true, info = '', rap
 }
 
 // ---------- PIN da gestão ----------
+async function novaPassFunc(idAtual) {
+  const a = await pedirNumero({titulo: 'Password do funcionário (4 a 8 algarismos)', decimal: false}); if (a == null) return null;
+  const sA = String(a); if (sA.length < 4) { toast('A password tem de ter pelo menos 4 algarismos.'); return null; }
+  const b = await pedirNumero({titulo: 'Repita a password', decimal: false}); if (String(b) !== sA) { toast('As passwords não coincidem.'); return null; }
+  const h = await hashPin('func:' + sA);
+  if ((S.cat.func || []).some(x => x.pin === h && x.id !== idAtual)) { toast('Essa password já é de outro funcionário. Escolha outra.', 4000); return null; }
+  return h;
+}
 async function hashPin(p) {
   try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('cda-caixa:' + p)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
   catch (e) { let h = 5381; for (const c of 'cda-caixa:' + p) h = ((h << 5) + h + c.charCodeAt(0)) | 0; return 'h' + (h >>> 0).toString(16); }
@@ -942,6 +1010,7 @@ function enviarCozinha(mid) {
   novas.forEach(l => l.env = l.qtd);
   Dados.guardarMesa(mid); render();
   toast(foram.length ? '📤 Pedido enviado: ' + foram.join(' + ') : 'Marcado como enviado (artigos sem impressora).');
+  depoisDeRegistar();
 }
 async function limparMesa(mid) {
   if (!aberta(mid)) return;
@@ -1051,7 +1120,7 @@ async function fecharVenda(mid, m, st, ent, troco, sel) {
   const sub = subtotal(m), dv = descontoV(m), tot = r2(sub - dv), agora = Date.now();
   const id = uid();
   const v = {id, num: 0, dia: hojeISO(), t: agora, mesa: mid, mesaNome: nomeMesa(mid), parcial: !!sel, linhas: m.linhas.map(l => ({pid: l.pid, fam: l.fam, nome: l.nome, qtd: l.qtd, preco: l.preco, iva: l.iva, un: l.un, nota: l.nota || ''})),
-    sub, desc: dv, total: tot, ivas: resumoIva(m.linhas, dv, sub), pag: {m: st.m, entregue: st.m === 'dinheiro' ? (ent || tot) : tot, troco}, nif: st.nif || '', nomeCli: st.nome || '', op: S.op || '', aberta: m.t0 || agora, anulada: false};
+    sub, desc: dv, total: tot, ivas: resumoIva(m.linhas, dv, sub), pag: {m: st.m, entregue: st.m === 'dinheiro' ? (ent || tot) : tot, troco}, nif: st.nif || '', nomeCli: st.nome || '', op: opAtual(), aberta: m.t0 || agora, anulada: false};
   if (sel) {
     const real = mesa(mid);
     if (real) { sel.forEach(s => { const l = real.linhas.find(x => x.id === s.id); if (!l) return; l.qtd = r2(l.qtd - s.qtd); l.env = Math.min(l.env || 0, l.qtd); }); real.linhas = real.linhas.filter(l => l.qtd > 0.0001); if (!real.linhas.length) delete S.mesas[mid]; }
@@ -1064,6 +1133,7 @@ async function fecharVenda(mid, m, st, ent, troco, sel) {
   Dados.guardarVenda(v);
   if (st.imp) imprimir(txtTalao(v, 'talao'), 'caixa');
   toast('✔ Conta fechada · N.º ' + v.num + (troco ? ' · troco ' + eur(troco) : ''), 4000);
+  depoisDeRegistar();
 }
 
 // ---------- texto dos talões (mesmo formato da app de encomendas) ----------
@@ -1119,7 +1189,7 @@ function txtCozinha(m, novas, dest) {
   const C = COLS(), B = '\x01', P = '\x02', h = Math.floor(C / 2), out = [], L = t => out.push(t);
   if (dest) L(P + '*** ' + ascii(nomeImp(dest).toUpperCase()) + ' ***');
   L(B + ascii(nomeMesa(m.id || V.mesa)).slice(0, h));
-  L(P + 'Pedido ' + hhmm(Date.now()) + (S.op ? ' - ' + ascii(S.op) : '')); L(P + '-'.repeat(C));
+  L(P + 'Pedido ' + hhmm(Date.now()) + (opAtual() ? ' - ' + ascii(opAtual()) : '')); L(P + '-'.repeat(C));
   // agrupado por família, pela ordem dos separadores
   fams().concat([{id: null}]).forEach(f => {
     const ls_ = novas.filter(l => f.id ? l.fam === f.id : !famPorId(l.fam)); if (!ls_.length) return;
@@ -1152,7 +1222,7 @@ function imprimir(txt, dest, grande, calado) {
   if (m === 'nao') { toast('Impressão desligada neste aparelho.'); return; }
   if (m === 'fila' && S.modo === 'nuvem') {
     const id = 'fila-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
-    F.setDoc(F.doc(FS, 'fila', id), {txt: String(txt), dest: dest || 'caixa', t: Date.now(), de: S.op || ''}).then(() => {}, erroNuvem);
+    F.setDoc(F.doc(FS, 'fila', id), {txt: String(txt), dest: dest || 'caixa', t: Date.now(), de: opAtual()}).then(() => {}, erroNuvem);
     if (!calado) toast('🖨️ Enviado para ' + nomeImp(dest || 'caixa') + ' (pelo PC da caixa).');
     return;
   }
@@ -1209,6 +1279,7 @@ function telaVendas() {
   ${abertas.length && S.dia === hojeISO() ? `<div class="card" style="border-color:#7a4a12"><b>${abertas.length} conta(s) ainda aberta(s)</b> · ${eur(abertas.reduce((s, m) => s + totalM(m), 0))} — ${abertas.map(m => esc(nomeMesa(m.id))).join(', ')}</div>` : ''}
   <div class="g2" style="align-items:start">
    <div class="card"><h3>Por família</h3>${Object.keys(porF).length ? `<table>${fams().filter(f => porF[f.id]).concat(Object.keys(porF).filter(k => !famPorId(k)).map(k => ({id: k, nome: 'Outros', cor: '#888'}))).map(f => `<tr><td><span class="sw" style="background:${esc(f.cor)}"></span> ${esc(f.nome)}</td><td style="width:40%"><div class="bar" style="width:${Math.round(porF[f.id] / fmax * 100)}%;background:${esc(f.cor)}"></div></td><td class="n">${eur(porF[f.id])}</td></tr>`).join('')}</table>` : '<p class="muted">Sem vendas.</p>'}</div>
+   <div class="card"><h3>Por funcionário</h3>${(() => { const pf = {}; vs.forEach(v => { const k = v.op || '—'; pf[k] = pf[k] || {n: 0, t: 0}; pf[k].n++; pf[k].t += v.total; }); const l = Object.entries(pf).sort((a, b) => b[1].t - a[1].t); return l.length ? `<table><tr><th>Funcionário</th><th class="n">Talões</th><th class="n">Valor</th></tr>${l.map(([k, x]) => `<tr><td>${esc(k)}</td><td class="n">${x.n}</td><td class="n">${eur(x.t)}</td></tr>`).join('')}</table>` : '<p class="muted">Sem vendas.</p>'; })()}</div>
    <div class="card"><h3>Artigos mais vendidos</h3>${top.length ? `<table><tr><th>Artigo</th><th class="n">Qtd</th><th class="n">Valor</th></tr>${top.slice(0, 15).map(([n, x]) => `<tr><td>${esc(n)}</td><td class="n">${nq(r2(x.q))}${x.un === 'kg' ? ' kg' : ''}</td><td class="n">${eur(x.t)}</td></tr>`).join('')}</table>` : '<p class="muted">Sem vendas.</p>'}</div>
   </div>
   <div class="card"><h3>Talões (${S.vendas.length}${an.length ? ', ' + an.length + ' anulado(s)' : ''})</h3>${S.vendas.length ? `<table><tr><th>N.º</th><th>Hora</th><th>Mesa</th><th>Pagamento</th><th>NIF</th><th class="n">Total</th><th></th></tr>${S.vendas.slice().reverse().map(v => `<tr class="${v.anulada ? 'anul' : ''}"><td>${v.num}</td><td>${hhmm(v.t)}</td><td>${esc(v.mesaNome)}</td><td>${esc((METODOS.find(x => x[0] === v.pag.m) || ['', v.pag.m])[1])}</td><td>${esc(v.nif || '')}</td><td class="n">${eur(v.total)}</td><td class="n" style="white-space:nowrap"><button class="btn sm" data-ver="${v.id}">Ver</button></td></tr>`).join('')}</table>` : '<p class="muted">Ainda não há vendas neste dia.</p>'}</div>
@@ -1238,14 +1309,14 @@ function verVenda(id) {
     d.close();
     if (!(await pedirPin())) return;
     if (!(await confirmar('Anular o talão n.º ' + v.num + '?', 'O valor deixa de contar nas vendas. O talão fica na lista, riscado.', 'Anular'))) return;
-    v.anulada = true; v.anuladaEm = Date.now(); v.anuladaPor = S.op || ''; Dados.guardarVenda(v); render(); toast('Talão anulado.');
+    v.anulada = true; v.anuladaEm = Date.now(); v.anuladaPor = opAtual(); Dados.guardarVenda(v); render(); toast('Talão anulado.');
   };
   const re = d.querySelector('#re');
   if (re) re.onclick = async () => {
     d.close();
     if (!(await pedirPin())) return;
     if (!(await confirmar('Reabrir o talão n.º ' + v.num + '?', 'O talão é anulado e os artigos voltam para ' + v.mesaNome + ' para corrigir e voltar a fechar.', 'Reabrir'))) return;
-    v.anulada = true; v.anuladaEm = Date.now(); v.anuladaPor = S.op || ''; Dados.guardarVenda(v);
+    v.anulada = true; v.anuladaEm = Date.now(); v.anuladaPor = opAtual(); Dados.guardarVenda(v);
     const m = mesa(v.mesa, true); m.linhas = m.linhas.concat(v.linhas.map(l => ({...l, id: uid(), env: l.qtd}))); m.t0 = v.aberta || v.t; Dados.guardarMesa(v.mesa);
     V.mesa = v.mesa; V.tela = 'venda'; V.sel = null; render();
   };
@@ -1295,6 +1366,14 @@ function telaGestao() {
     <p class="muted">A ordem aqui é a ordem dos separadores no ecrã de venda. O IVA da família aplica-se aos artigos que não tenham IVA próprio.</p>`;
   } else if (V.gTab === 'sala') {
     corpo = telaEditorSala();
+  } else if (V.gTab === 'func') {
+    const fl = Array.isArray(S.cat.func) ? S.cat.func : [], sa = sairApos();
+    corpo = `<div class="card"><h3>Funcionários</h3><p class="muted" style="margin-top:0">No frontoffice, cada funcionário entra com a sua password (só algarismos, para o teclado do ecrã). O nome fica nos talões, nos pedidos e nas vendas. ${fl.length ? '' : '<b>Enquanto não houver funcionários, o frontoffice abre sem password.</b>'}</p>
+    ${fl.map(f => `<div class="blin" style="${f.off ? 'opacity:.5' : ''}"><span style="font-size:22px">👤</span><b style="flex:1">${esc(f.nome)}${f.off ? ' <span class="pill">desativado</span>' : ''}</b><button class="btn sm" data-fu="nome:${f.id}">Nome</button><button class="btn sm" data-fu="pin:${f.id}">Password</button><button class="btn sm" data-fu="off:${f.id}">${f.off ? 'Ativar' : 'Desativar'}</button><button class="btn sm red" data-fu="del:${f.id}">Apagar</button></div>`).join('') || '<p class="muted">Ainda não há funcionários.</p>'}
+    <div class="row" style="margin-top:12px"><button class="btn pri" data-g="novoFunc">＋ Novo funcionário</button></div></div>
+    <div class="card"><h3>Neste aparelho, depois de registar</h3><p class="muted" style="margin-top:0">"Registar" = enviar o pedido ou fechar a conta.</p>
+    <label style="display:flex;gap:10px;align-items:center;padding:8px 0"><input type="radio" name="sa" value="sair" ${sa ? 'checked' : ''} style="width:22px;height:22px"> <span><b>Pede a password outra vez</b><br><small class="muted">O funcionário sai e o seguinte entra com a sua password (bom para a caixa partilhada).</small></span></label>
+    <label style="display:flex;gap:10px;align-items:center;padding:8px 0"><input type="radio" name="sa" value="manter" ${sa ? '' : 'checked'} style="width:22px;height:22px"> <span><b>Mantém o funcionário aberto</b><br><small class="muted">Fica com o mesmo funcionário até carregar no nome dele no topo (bom para o telemóvel de cada empregado).</small></span></label></div>`;
   } else if (V.gTab === 'bot') {
     const at = botoesAtivos(), resto = BOTOES.filter(b => !at.includes(b));
     corpo = `<div class="g2" style="align-items:start"><div class="card"><h3>Na barra lateral (por esta ordem)</h3>${at.map((b, i) => `<div class="blin"><span style="font-size:22px;width:32px;text-align:center">${b.ic}</span><b style="flex:1">${esc(b.t)}</b><button class="btn sm" data-bu="${b.id}" ${i ? '' : 'disabled'}>▲</button><button class="btn sm" data-bd="${b.id}" ${i < at.length - 1 ? '' : 'disabled'}>▼</button><button class="btn sm red" data-br="${b.id}">Retirar</button></div>`).join('') || '<p class="muted">Nenhum botão. Acrescente da lista ao lado.</p>'}</div>
@@ -1324,7 +1403,7 @@ function telaGestao() {
     <div class="card"><h3>PIN do backoffice</h3><p class="muted" style="margin-top:0">Pedido para entrar no backoffice e, no frontoffice, para limpar mesas, anular e reabrir talões. ${S.cat.pin ? '<b style="color:#7ee2a2">PIN ativo.</b>' : 'Sem PIN.'}</p><div class="row"><button class="btn" data-g="pin">${S.cat.pin ? 'Mudar PIN' : 'Definir PIN'}</button>${S.cat.pin ? '<button class="btn red" data-g="semPin">Tirar PIN</button>' : ''}</div></div>
     <div class="card"><h3>Cópia de segurança dos artigos</h3><div class="row"><button class="btn" data-g="exp">⬇️ Guardar cópia (JSON)</button><label class="btn">⤒ Restaurar cópia (ou dados-*.json das encomendas)<input type="file" id="impj" accept=".json,application/json" hidden></label><button class="btn red" data-g="reset">Repor artigos de origem</button></div></div>`;
   }
-  return `<div class="pag"><div class="wrap" style="${V.gTab === 'sala' ? 'max-width:1400px' : ''}"><div class="tabs">${t('art', '🍽️ Artigos')}${t('fam', '🎨 Famílias')}${t('sala', '🪑 Sala e mesas')}${t('bot', '🔘 Botões')}${t('def', '🔧 Definições')}</div>${corpo}</div></div>`;
+  return `<div class="pag"><div class="wrap" style="${V.gTab === 'sala' ? 'max-width:1400px' : ''}"><div class="tabs">${t('art', '🍽️ Artigos')}${t('fam', '🎨 Famílias')}${t('sala', '🪑 Sala e mesas')}${t('bot', '🔘 Botões')}${t('func', '👥 Funcionários')}${t('def', '🔧 Definições')}</div>${corpo}</div></div>`;
 }
 function ligarGestao() {
   document.querySelectorAll('[data-gt]').forEach(b => b.onclick = () => { V.gTab = b.dataset.gt; render(); });
@@ -1340,6 +1419,15 @@ function ligarGestao() {
   document.querySelectorAll('[data-fup]').forEach(b => b.onclick = () => mover(fams(), b.dataset.fup, -1));
   document.querySelectorAll('[data-fdn]').forEach(b => b.onclick = () => mover(fams(), b.dataset.fdn, 1));
   const imp = $('#limp'); if (imp) imp.onchange = () => { if (imp.value) localStorage.setItem('cxi_imp', imp.value); else localStorage.removeItem('cxi_imp'); vigiarFila(); toast('Guardado neste aparelho.'); render(); };
+  document.querySelectorAll('input[name="sa"]').forEach(r => r.onchange = () => { localStorage.setItem('cxi_sairApos', r.value); if (r.value === 'sair') localStorage.removeItem('cxi_func'); toast('Guardado neste aparelho.'); });
+  document.querySelectorAll('[data-fu]').forEach(b => b.onclick = async () => {
+    const [ac, id] = b.dataset.fu.split(':'), f = (S.cat.func || []).find(x => x.id === id); if (!f) return;
+    if (ac === 'nome') { const n = await pedirTexto('Nome do funcionário', f.nome); if (!n) return; f.nome = n; }
+    else if (ac === 'pin') { const h = await novaPassFunc(f.id); if (!h) return; f.pin = h; toast('Password mudada.'); }
+    else if (ac === 'off') f.off = !f.off;
+    else if (ac === 'del') { if (!(await confirmar('Apagar ' + f.nome + '?', 'Deixa de conseguir entrar. As vendas dele não mudam.', 'Apagar'))) return; S.cat.func = S.cat.func.filter(x => x !== f); }
+    Dados.guardarCat(); render();
+  });
   document.querySelectorAll('[data-impdel]').forEach(b => b.onclick = async () => { const id = b.dataset.impdel; if (!(await confirmar('Tirar a impressora ' + nomeImp(id) + '?', 'Os artigos que imprimiam nela passam a imprimir na primeira impressora da lista.', 'Tirar'))) return; S.cat.impressoras = impressoras().filter(x => x.id !== id); S.cat.fam.forEach(f => { if (f.imp === id) f.imp = null; }); S.cat.prod.forEach(p => { if (p.imp === id) p.imp = null; }); Dados.guardarCat(); render(); });
   document.querySelectorAll('[data-np]').forEach(b => b.onclick = () => { const l = nomesPreco().slice(); l.splice(+b.dataset.np, 1); S.cat.nomesPreco = l; Dados.guardarCat(); render(); });
   const lg = $('#lgav'); if (lg) lg.onchange = () => { ls.set('cxi_gaveta', lg.checked); toast('Guardado neste aparelho.'); };
@@ -1367,6 +1455,11 @@ function ligarGestao() {
       if (id === 'caixa' || impressoras().some(x => x.id === id)) { toast('Já existe uma impressora com esse nome.'); return; }
       S.cat.impressoras = impressoras().concat([{id, nome: n}]); Dados.guardarCat(); render();
       toast('No imprimir-talao.bat do PC da caixa, a partilha do Windows tem de se chamar "' + id + '".', 6000);
+    },
+    async novoFunc() {
+      const nome = await pedirTexto('Nome do funcionário', ''); if (!nome) return;
+      const pin = await novaPassFunc(null); if (!pin) return;
+      S.cat.func = (Array.isArray(S.cat.func) ? S.cat.func : []).concat([{id: 'u' + uid(), nome, pin}]); Dados.guardarCat(); render(); toast('Funcionário ' + nome + ' criado.');
     },
     async novoNomePreco() { const n = await pedirTexto('Novo nome de preço', ''); if (!n) return; if (!nomesPreco().includes(n)) S.cat.nomesPreco = nomesPreco().concat([n]); Dados.guardarCat(); render(); },
     exp() { const b = new Blob([JSON.stringify({fam: S.cat.fam, prod: S.cat.prod, sala: sala(), botoes: S.cat.botoes, loja: S.cat.loja}, null, 1)], {type: 'application/json'}), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'caixa-artigos-' + hojeISO() + '.json'; document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 2000); },
