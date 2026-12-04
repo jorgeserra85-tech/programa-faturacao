@@ -143,6 +143,7 @@ h1,h2,h3{font-family:"Bricolage Grotesque",Georgia,serif;margin:0}
   .lb .li{font-size:22px}
   .salaC{overflow:auto}.planoW{display:none}.listaM{display:grid}
   .edW{grid-template-columns:1fr}
+  .edW .planoW{display:flex!important;height:46vh!important}
   .edt3{grid-template-columns:1fr 1fr!important}.edt3>:first-child{grid-column:1/-1}
 }
 
@@ -1606,7 +1607,8 @@ function telaEditorSala() {
   return `<div class="row" style="margin-bottom:8px">${sl.setores.map(s => `<button class="btn ${s.id === V.eSetor ? 'pri' : ''}" data-es="${s.id}">${esc(s.nome)} <small style="opacity:.7">(${sl.mesas.filter(m => m.setor === s.id).length})</small></button>`).join('')}<button class="btn" data-g="novoSetor">＋ Setor</button><button class="btn" data-g="renSetor">✎ Nome do setor</button>${sl.setores.length > 1 ? '<button class="btn red" data-g="delSetor">Apagar setor</button>' : ''}</div>
   <div class="row" style="margin-bottom:10px"><button class="btn pri" data-g="mesaRet">＋ Mesa ▭</button><button class="btn pri" data-g="mesaRed">＋ Mesa ◯</button><button class="btn" data-g="autoOrg">▦ Arrumar em grelha</button></div>
   <div class="edW"><div class="planoW" style="height:min(64vh,680px);background:#14181d;border-radius:12px"><div class="plano ed">${ms.map(m => `<div class="pm ${m.forma === 'red' ? 'red' : ''} ${m.id === V.eMesa ? 'selm' : ''}" data-em="${m.id}" style="left:${m.x}%;top:${m.y}%;width:${m.w}%;height:${m.h}%"><span class="pn">${esc(m.nome)}</span>${aberta(m.id) ? '<span class="pt">conta aberta</span>' : ''}<span class="rz" data-rz="1"></span></div>`).join('')}</div></div>
-  <div class="card">${painel}</div></div>`;
+  <div><div class="card">${painel}</div>
+  <div class="card"><h3>Mesas deste setor</h3><p class="muted" style="margin:0 0 8px;font-size:13px">Toque numa mesa para mudar o número.</p><div class="chips">${ms.slice().sort((a, b) => (parseInt(a.nome, 10) || 9999) - (parseInt(b.nome, 10) || 9999) || a.nome.localeCompare(b.nome)).map(m => `<button data-eml="${m.id}" style="min-width:52px;font-weight:800;font-size:16px;${m.id === V.eMesa ? 'background:var(--acc);color:#1a1208;border-color:var(--acc)' : ''}">${esc(m.nome)}</button>`).join('') || '<span class="muted">Sem mesas.</span>'}</div></div></div></div>`;
 }
 function pedirTexto(titulo, valor) {
   return new Promise(res => {
@@ -1666,6 +1668,7 @@ function ligarEditorSala() {
     const h = $('#emh'); if (h) h.onchange = () => { sm.h = Math.max(3, Math.min(100 - sm.y, +h.value || sm.h)); guarda(); };
     const s = $('#ems'); if (s) s.onchange = () => { sm.setor = s.value; V.eSetor = s.value; guarda(); };
   }
+  document.querySelectorAll('[data-eml]').forEach(b => b.onclick = () => { V.eMesa = b.dataset.eml; render(); setTimeout(() => { const n = $('#emn'); if (n) { n.scrollIntoView({block: 'center'}); n.focus(); n.select(); } }, 60); });
   const pl = document.querySelector('.plano.ed'); if (!pl) return;
   pl.onclick = ev => { if (ev.target === pl && V.eMesa) { V.eMesa = null; render(); } };
   pl.querySelectorAll('[data-em]').forEach(el => {
