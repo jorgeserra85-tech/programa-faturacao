@@ -141,6 +141,23 @@ h1,h2,h3{font-family:"Bricolage Grotesque",Georgia,serif;margin:0}
   .edt3{grid-template-columns:1fr 1fr!important}.edt3>:first-child{grid-column:1/-1}
 }
 
+/* ---------- entrada: frontoffice / backoffice ---------- */
+.entrada{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:20px;background:radial-gradient(circle at 50% 30%,#2a323d,#14181d)}
+.entrada img{height:56px}
+.entrada .op{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;width:min(720px,100%)}
+.entrada .op button{border-radius:20px;border:2px solid #3b4654;background:#232a33;padding:28px 22px;text-align:left;display:flex;flex-direction:column;gap:8px;min-height:190px}
+.entrada .op button b{font:700 26px "Bricolage Grotesque",serif}
+.entrada .op button span{color:var(--mut);font-size:15px}
+.entrada .op button .ic{font-size:44px}
+.entrada .op .fo{border-color:var(--ok)}.entrada .op .fo:active{background:#1f3a2a}
+.entrada .op .bo{border-color:var(--acc)}.entrada .op .bo:active{background:#3d2c18}
+.bkg{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.bkg button{border-radius:16px;border:1px solid #3b4654;background:#232a33;padding:18px;text-align:left;display:flex;flex-direction:column;gap:6px;min-height:120px}
+.bkg button b{font:700 19px "Bricolage Grotesque",serif}.bkg button span{color:var(--mut);font-size:14px}.bkg button .ic{font-size:30px}
+.tb.bo{border-color:var(--acc);color:var(--acc)}
+.modoTag{font-size:12px;font-weight:800;padding:3px 8px;border-radius:99px;letter-spacing:.4px}
+.modoTag.f{background:#1f3a2a;color:#7ee2a2}.modoTag.b{background:#3d2c18;color:#ffc68a}
+
 /* ---------- páginas (vendas / gestão) ---------- */
 .pag{flex:1;overflow:auto;padding:14px;background:var(--bg)}
 .pag .wrap{max-width:1100px;margin:0 auto}
@@ -345,7 +362,7 @@ const S = {
   op: ''
 };
 if (migrarCat()) ls.set('cxi_cat', S.cat);
-const V = {tela: 'mesas', mesa: null, fam: null, pasta: null, mult: 1, sel: null, verConta: false, gTab: 'art', gFam: null, pesq: '', setor: null, acao: null, eSetor: null, eMesa: null, arrastar: false};
+const V = {modo: localStorage.getItem('cxi_modo') === 'front' ? 'front' : null, tela: 'mesas', mesa: null, fam: null, pasta: null, mult: 1, sel: null, verConta: false, gTab: 'art', gFam: null, pesq: '', setor: null, acao: null, eSetor: null, eMesa: null, arrastar: false};
 let DBW = null, F = null, FS = null; // ponte (wrapper) + funções Firestore + instância
 
 // ---------- camada de dados ----------
@@ -525,6 +542,7 @@ async function botao(id) {
   if (id === 'balcao' || id === 'take') return abrirMesa(id);
   if (id === 'gaveta') return abrirGaveta(false);
   if (id === 'painel') return irPara('vendas');
+  if (id === 'fecho' && V.modo !== 'back' && !(await entrarBack(true))) return;
   if (id === 'gestao') return irPara('gestao');
   if (id === 'ultimo') { const hj = S.vendas.filter(v => v.dia === hojeISO() && !v.anulada); if (!hj.length) { toast('Ainda não há talões hoje.'); return; } const v = hj[hj.length - 1]; imprimir(txtTalao(v, 'segunda'), 'caixa'); return; }
   if (id === 'fecho') { if (S.dia !== hojeISO()) { V.diaFixo = false; Dados.verVendas(hojeISO()); } imprimir(txtFecho(), 'caixa'); return; }
@@ -544,15 +562,79 @@ async function acaoMesa(id, mid) {
 }
 
 // ---------- render ----------
+// ---------- entrada: frontoffice (funcionários) / backoffice (gestão) ----------
+function telaEntrada() {
+  return `<div class="entrada"><img src="logo-v3-escuro.png" alt="Cozinha do Ave" onerror="this.remove()">
+  <div class="op">
+    <button class="fo" data-ent="front"><span class="ic">🍽️</span><b>Frontoffice</b><span>Funcionários: mesas, pedidos, cozinha, consultas e pagamentos.</span></button>
+    <button class="bo" data-ent="back"><span class="ic">🔒</span><b>Backoffice</b><span>Responsável (com PIN): fecho do dia, vendas, artigos e preços, sala, botões e definições.</span></button>
+  </div>
+  <label style="display:flex;gap:8px;align-items:center;color:var(--mut)"><input type="checkbox" id="lembrar" ${localStorage.getItem('cxi_modo') === 'front' ? 'checked' : ''} style="width:20px;height:20px"> Este aparelho abre sempre no Frontoffice</label>
+  ${S.op ? `<span class="muted">Sessão: ${esc(S.op)}</span>` : ''}</div>`;
+}
+function ligarEntrada() {
+  const lb = $('#lembrar'); if (lb) lb.onchange = () => { if (lb.checked) localStorage.setItem('cxi_modo', 'front'); else localStorage.removeItem('cxi_modo'); };
+  document.querySelectorAll('[data-ent]').forEach(b => b.onclick = async () => {
+    if (b.dataset.ent === 'front') { V.modo = 'front'; V.tela = 'mesas'; render(); }
+    else if (await entrarBack(false)) { V.tela = 'back'; render(); }
+  });
+}
+async function entrarBack(manterTela) {
+  if (!S.cat.pin) {
+    toast('Primeiro acesso ao backoffice: crie o PIN do responsável.', 4500);
+    const a = await pedirNumero({titulo: '🔒 Criar PIN do backoffice (4 a 8 algarismos)', decimal: false}); if (a == null) return false;
+    const sA = String(a); if (sA.length < 4) { toast('O PIN tem de ter pelo menos 4 algarismos.'); return false; }
+    const b = await pedirNumero({titulo: 'Repita o PIN', decimal: false}); if (String(b) !== sA) { toast('Os PIN não coincidem.'); return false; }
+    S.cat.pin = await hashPin(sA); Dados.guardarCat();
+  } else {
+    const v = await pedirNumero({titulo: '🔒 PIN do backoffice', decimal: false, info: 'Só para o responsável.'});
+    if (v == null) return false;
+    if (await hashPin(String(v)) !== S.cat.pin) { toast('PIN errado.'); return false; }
+  }
+  V.modo = 'back'; V.acao = null; mexeu();
+  if (!manterTela) V.tela = 'back';
+  return true;
+}
+function sairBack(paraInicio) { V.modo = paraInicio ? null : 'front'; V.tela = 'mesas'; V.acao = null; render(); }
+// sai sozinho do backoffice ao fim de 10 minutos sem mexer
+let ultimoToque = Date.now(); const mexeu = () => { ultimoToque = Date.now(); };
+['pointerdown', 'keydown'].forEach(e => document.addEventListener(e, mexeu, true));
+setInterval(() => { if (V.modo === 'back' && Date.now() - ultimoToque > 10 * 60000 && !$('dialog[open]')) { sairBack(false); toast('🔒 Saiu do backoffice por inatividade.', 4000); } }, 30000);
+function telaBack() {
+  const vs = S.dia === hojeISO() ? S.vendas.filter(v => !v.anulada) : [], tot = r2(vs.reduce((s, v) => s + v.total, 0));
+  const abertas = Object.values(S.mesas).filter(m => m.linhas.length);
+  const t = (k, ic, b, d) => `<button data-bk="${k}"><span class="ic">${ic}</span><b>${b}</b><span>${d}</span></button>`;
+  return `<div class="pag"><div class="wrap"><h2 style="margin-bottom:12px">Backoffice</h2>
+  <div class="kpis"><div class="kpi"><small>Vendido hoje</small><b>${eur(tot)}</b></div><div class="kpi"><small>Talões hoje</small><b>${vs.length}</b></div><div class="kpi"><small>Contas abertas</small><b>${abertas.length}</b></div><div class="kpi"><small>Em aberto</small><b>${eur(abertas.reduce((s, m) => s + totalM(m), 0))}</b></div></div>
+  <div class="bkg">
+   ${t('vendas', '📊', 'Vendas do dia', 'Totais, por pagamento e família, talões, anular e 2.ª via.')}
+   ${t('fecho', '🖨️', 'Fecho do dia', 'Imprime o resumo do dia (totais, IVA, pagamentos).')}
+   ${t('csv', '⬇️', 'Exportar vendas', 'Ficheiro para Excel com todas as linhas do dia.')}
+   ${t('art', '🏷️', 'Artigos e preços', 'Botões, preços (dose, 1/2 dose…), cores e pastas.')}
+   ${t('fam', '🎨', 'Famílias', 'Separadores, cores, ordem e botões por linha.')}
+   ${t('sala', '🪑', 'Sala e mesas', 'Planta das mesas e setores.')}
+   ${t('bot', '🔘', 'Botões laterais', 'O que aparece na barra do ecrã das mesas.')}
+   ${t('def', '🔧', 'Definições', 'Dados da loja, impressão, PIN e cópias de segurança.')}
+   ${t('caixa', '🍽️', 'Ir para a caixa', 'Abrir mesas e vender sem sair do backoffice.')}
+   ${t('sair', '🔓', 'Sair do backoffice', 'Volta ao frontoffice dos funcionários.')}
+  </div></div></div>`;
+}
+
 function render() {
   const app = $('#app');
-  app.innerHTML = topo() + ({mesas: telaMesas, venda: telaVenda, vendas: telaVendas, gestao: telaGestao}[V.tela] || telaMesas)();
+  if (!V.modo) { app.innerHTML = telaEntrada(); ligarEntrada(); return; }
+  if (V.modo !== 'back' && (V.tela === 'vendas' || V.tela === 'gestao' || V.tela === 'back')) V.tela = 'mesas';
+  app.innerHTML = topo() + ({mesas: telaMesas, venda: telaVenda, vendas: telaVendas, gestao: telaGestao, back: telaBack}[V.tela] || telaMesas)();
   ligar();
 }
 function topo() {
   const st = S.modo === 'nuvem' ? '<span class="st on"><i></i><span>Ligado' + (S.op ? ' · ' + esc(S.op) : '') + '</span></span>' : S.modo === 'local' ? '<span class="st off"><i></i><span>Só neste aparelho</span></span>' : '<span class="st"><i></i><span>A ligar…</span></span>';
   const t = (k, l) => { const [ic, ...tx] = l.split(' '); return `<button class="tb ${V.tela === k || (k === 'mesas' && V.tela === 'venda') ? 'on' : ''}" data-tela="${k}">${ic}<span class="tl"> ${tx.join(' ')}</span></button>`; };
-  return `<div class="top"><img class="logo" src="logo-v3-escuro.png" alt="" onerror="this.remove()"><span class="tit">Caixa</span>${st}<span class="sp"></span>${t('mesas', '🍽️ Mesas')}${t('vendas', '📊 Vendas')}${t('gestao', '⚙️ Gestão')}<span id="relogio">${hhmm(Date.now())}</span></div>`;
+  const tag = V.modo === 'back' ? '<span class="modoTag b">BACKOFFICE</span>' : '<span class="modoTag f">FRONTOFFICE</span>';
+  const nav = V.modo === 'back'
+    ? `${t('back', '🏠 Backoffice')}${t('vendas', '📊 Vendas')}${t('gestao', '⚙️ Gestão')}${t('mesas', '🍽️ Caixa')}<button class="tb" data-modo="sair" title="Sair do backoffice">🔓<span class="tl"> Sair</span></button>`
+    : `${t('mesas', '🍽️ Mesas')}<button class="tb bo" data-modo="back" title="Backoffice (PIN)">🔒<span class="tl"> Backoffice</span></button>`;
+  return `<div class="top"><img class="logo" src="logo-v3-escuro.png" alt="" onerror="this.remove()" data-modo="inicio" style="cursor:pointer"><span class="tit">Caixa</span>${tag}${st}<span class="sp"></span>${nav}<span id="relogio">${hhmm(Date.now())}</span></div>`;
 }
 setInterval(() => { const r = $('#relogio'); if (r) r.textContent = hhmm(Date.now()); }, 15000);
 
@@ -618,6 +700,21 @@ function telaVenda() {
 // ---------- ligações de eventos ----------
 function ligar() {
   document.querySelectorAll('[data-tela]').forEach(b => b.onclick = () => irPara(b.dataset.tela));
+  document.querySelectorAll('[data-modo]').forEach(b => b.onclick = async () => {
+    const m = b.dataset.modo;
+    if (m === 'back') { if (await entrarBack(false)) render(); }
+    else if (m === 'sair') sairBack(false);
+    else if (m === 'inicio') { if (V.modo === 'back') sairBack(true); else if (localStorage.getItem('cxi_modo') !== 'front') { V.modo = null; render(); } }
+  });
+  document.querySelectorAll('[data-bk]').forEach(b => b.onclick = () => {
+    const k = b.dataset.bk;
+    if (k === 'vendas') { V.diaFixo = false; irPara('vendas'); }
+    else if (k === 'fecho') { if (S.dia !== hojeISO()) { V.diaFixo = false; Dados.verVendas(hojeISO()); } imprimir(txtFecho(), 'caixa'); }
+    else if (k === 'csv') { if (S.dia !== hojeISO()) Dados.verVendas(hojeISO()); exportarCSV(); }
+    else if (k === 'caixa') irPara('mesas');
+    else if (k === 'sair') sairBack(false);
+    else { V.gTab = k; irPara('gestao'); }
+  });
   document.querySelectorAll('[data-mesa]').forEach(b => b.onclick = () => { if (V.acao) acaoMesa(V.acao, b.dataset.mesa); else abrirMesa(b.dataset.mesa); });
   document.querySelectorAll('[data-bt]').forEach(b => b.onclick = () => botao(b.dataset.bt));
   document.querySelectorAll('[data-setor]').forEach(b => b.onclick = () => { V.setor = b.dataset.setor; render(); });
@@ -639,7 +736,7 @@ function ajustarFams() {
 let _rz; addEventListener('resize', () => { clearTimeout(_rz); _rz = setTimeout(() => { ajustarFams(); ajustarPlano(); }, 120); });
 async function irPara(t) {
   V.acao = null;
-  if (t === 'gestao' && !(await pedirPin())) return;
+  if ((t === 'gestao' || t === 'vendas' || t === 'back') && V.modo !== 'back' && !(await entrarBack(true))) return;
   if (t === 'vendas' && S.dia !== hojeISO() && !V.diaFixo) Dados.verVendas(hojeISO());
   V.tela = t; V.verConta = false; render();
 }
@@ -735,8 +832,8 @@ async function hashPin(p) {
 }
 let pinOkAte = 0;
 async function pedirPin() {
-  if (!S.cat.pin || Date.now() < pinOkAte) return true;
-  const v = await pedirNumero({titulo: '🔒 PIN da gestão', decimal: false, info: 'Peça o PIN ao responsável.'});
+  if (V.modo === 'back' || !S.cat.pin || Date.now() < pinOkAte) return true;
+  const v = await pedirNumero({titulo: '🔒 PIN do backoffice', decimal: false, info: 'Peça o PIN ao responsável.'});
   if (v == null) return false;
   if (await hashPin(String(v)) === S.cat.pin) { pinOkAte = Date.now() + 5 * 60000; return true; }
   toast('PIN errado.'); return false;
@@ -1193,7 +1290,7 @@ function telaGestao() {
     <div class="card"><h3>Nomes dos preços</h3><p class="muted" style="margin-top:0">Aparecem na lista lateral quando um artigo tem mais de um preço (como "Uma dose" / "1/2 dose" no programa antigo). Em cada artigo escolhe qual preço é qual.</p>
     <div class="chips">${nomesPreco().map((n, i) => `<button data-np="${i}" title="Tirar">${esc(n)} ✕</button>`).join('')}</div>
     <div class="row" style="margin-top:10px"><button class="btn" data-g="novoNomePreco">＋ Acrescentar nome</button></div></div>
-    <div class="card"><h3>PIN da gestão</h3><p class="muted" style="margin-top:0">Pede PIN para entrar aqui, anular e reabrir talões. ${S.cat.pin ? '<b style="color:#7ee2a2">PIN ativo.</b>' : 'Sem PIN.'}</p><div class="row"><button class="btn" data-g="pin">${S.cat.pin ? 'Mudar PIN' : 'Definir PIN'}</button>${S.cat.pin ? '<button class="btn red" data-g="semPin">Tirar PIN</button>' : ''}</div></div>
+    <div class="card"><h3>PIN do backoffice</h3><p class="muted" style="margin-top:0">Pedido para entrar no backoffice e, no frontoffice, para limpar mesas, anular e reabrir talões. ${S.cat.pin ? '<b style="color:#7ee2a2">PIN ativo.</b>' : 'Sem PIN.'}</p><div class="row"><button class="btn" data-g="pin">${S.cat.pin ? 'Mudar PIN' : 'Definir PIN'}</button>${S.cat.pin ? '<button class="btn red" data-g="semPin">Tirar PIN</button>' : ''}</div></div>
     <div class="card"><h3>Cópia de segurança dos artigos</h3><div class="row"><button class="btn" data-g="exp">⬇️ Guardar cópia (JSON)</button><label class="btn">⤒ Restaurar cópia (ou dados-*.json das encomendas)<input type="file" id="impj" accept=".json,application/json" hidden></label><button class="btn red" data-g="reset">Repor artigos de origem</button></div></div>`;
   }
   return `<div class="pag"><div class="wrap" style="${V.gTab === 'sala' ? 'max-width:1400px' : ''}"><div class="tabs">${t('art', '🍽️ Artigos')}${t('fam', '🎨 Famílias')}${t('sala', '🪑 Sala e mesas')}${t('bot', '🔘 Botões')}${t('def', '🔧 Definições')}</div>${corpo}</div></div>`;
