@@ -11,15 +11,16 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1b2027">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#1b2027;--bar:#12161b;--area:#4a5568;--tile:#e8e5de;--tileH:#f6f3ec;--ink:#1d232b;--line:#2c333d;--mut:#9aa6b4;--acc:#f28c28;--ok:#2f9e5b;--red:#d64235;--card:#232a33;--txt:#eef2f6;
   --fam-h:84px;--tile-h:96px;box-sizing:border-box}
 *,*:before,*:after{box-sizing:inherit}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.3 "Source Sans 3",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-tap-highlight-color:transparent;overflow:hidden;user-select:none;-webkit-user-select:none}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.3 "Source Sans 3",system-ui,-apple-system,"Segoe UI",sans-serif,"Noto Color Emoji";-webkit-tap-highlight-color:transparent;overflow:hidden;user-select:none;-webkit-user-select:none}
 input,textarea,select{user-select:text;-webkit-user-select:text;font:inherit}
 button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
-h1,h2,h3{font-family:"Bricolage Grotesque",Georgia,serif;margin:0}
+h1,h2,h3{font-family:"Bricolage Grotesque",Georgia,serif,"Noto Color Emoji";margin:0}
 #app{display:flex;flex-direction:column;height:100vh;height:100dvh;padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}
 
 /* ---------- barra de topo ---------- */
@@ -441,7 +442,7 @@ if (migrarCat()) ls.set('cxi_cat', S.cat);
 const funcs = () => (Array.isArray(S.cat.func) ? S.cat.func : []).filter(f => !f.off);
 const sairApos = () => localStorage.getItem('cxi_sairApos') !== 'manter'; // por omissão: pede a password depois de registar
 const opAtual = () => (V.func && V.func.nome) || (V.modo === 'back' ? 'Responsável' : '') || S.op || '';
-const V = {pgK: 2, eBtn: null, ePasta: null, aq: '', ag: '', func: null, modo: localStorage.getItem('cxi_modo') === 'front' ? 'front' : null, tela: 'mesas', mesa: null, fam: null, pasta: null, mult: 1, sel: null, verConta: false, gTab: 'art', gFam: null, pesq: '', setor: null, acao: null, eSetor: null, eMesa: null, arrastar: false};
+const V = {pgF: 1, pgK: 2, eBtn: null, ePasta: null, aq: '', ag: '', func: null, modo: localStorage.getItem('cxi_modo') === 'front' ? 'front' : null, tela: 'mesas', mesa: null, fam: null, pasta: null, mult: 1, sel: null, verConta: false, gTab: 'art', gFam: null, pesq: '', setor: null, acao: null, eSetor: null, eMesa: null, arrastar: false};
 let DBW = null, F = null, FS = null; // ponte (wrapper) + funções Firestore + instância
 
 // ---------- camada de dados ----------
@@ -685,7 +686,7 @@ function telaPagto() {
   const tabs = Array.from({length: Math.min(8, Math.max(nc, k) + (Math.max(nc, k) < 8 ? 1 : 0))}, (_, i) => i + 1).filter(c => c > 1).map(c => { const t = totalLinhas(m, linhasConta(m, c)); return `<button class="${c === k ? 'on' : ''}" data-pgk="${c}">${c}${t ? `<small>${n2(t)}</small>` : ''}</button>`; }).join('');
   return `<div class="pgW"><div class="pgTop"><button class="btn" data-pg="sair">◀ Sair</button><button class="btn" data-pg="dividir">➗ Dividir conta</button><button class="btn" data-pg="imprimir">🧾 Imprimir conta</button><button class="btn ok" data-pg="tudo">💶 Pagar tudo</button><button class="btn" data-pg="tudoSD">Pagar tudo s/ detalhe</button>
     <div class="tot"><div class="muted">${esc(nomeMesa(V.mesa))} · TOTAL</div><b>${eur(tot)}</b></div></div>
-    <p class="muted" style="margin:0;font-size:13px">Toque num artigo da esquerda para o passar para a conta ${k}; toque à direita para o devolver.</p>
+    <div class="row" style="gap:6px"><span class="muted" style="font-size:14px">Ao tocar num artigo passa para a conta ${k}:</span>${FRACS.map(([f, t]) => `<button class="btn sm ${(V.pgF || 1) === f ? 'pri' : ''}" data-pgf="${f}" style="min-width:56px;font-size:16px;font-weight:800">${t}</button>`).join('')}<button class="btn sm ${FRACS.some(([f]) => f === (V.pgF || 1)) ? '' : 'pri'}" data-pgf="n" style="font-size:16px;font-weight:800">${FRACS.some(([f]) => f === (V.pgF || 1)) ? '1/N…' : '1/' + Math.round(1 / V.pgF)}</button><span class="muted" style="font-size:13px">· à direita devolve tudo</span></div>
     <div class="pgS">
       <div class="pgP"><div class="h"><span class="muted">Conta 1</span><b>${eur(totalLinhas(m, esq))}</b></div><div class="l">${esq.map(l => ln(l, 'e')).join('') || '<div class="vazio" style="color:var(--mut)">Vazia</div>'}</div>
         <div class="f"><button class="btn ok" data-pg="p1" ${esq.length ? '' : 'disabled'}>💶 Pagar conta 1</button><button class="btn" data-pg="p1SD" ${esq.length ? '' : 'disabled'}>s/ detalhe</button></div></div>
@@ -695,21 +696,30 @@ function telaPagto() {
     </div></div>`;
 }
 // passa 1 unidade de uma linha para outra conta
-function moverUnidade(m, l, c) {
-  if (l.qtd > 1 && l.un !== 'kg' && !l.dg) {
-    const alvo = m.linhas.find(x => x !== l && x.pid === l.pid && x.nome === l.nome && x.preco === l.preco && (x.nota || '') === (l.nota || '') && contaDe(x) === c && !x.dg);
-    const envP = (l.env || 0) >= l.qtd ? 1 : 0;
-    l.qtd = r2(l.qtd - 1); l.env = Math.min(l.env || 0, l.qtd);
-    if (alvo) { alvo.qtd = r2(alvo.qtd + 1); alvo.env = Math.min((alvo.env || 0) + envP, alvo.qtd); }
-    else m.linhas.splice(m.linhas.indexOf(l) + 1, 0, {...l, id: uid(), qtd: 1, c, env: envP});
-  } else l.c = c;
+const FRACS = [[1, '1'], [1 / 2, '½'], [1 / 3, '⅓'], [1 / 4, '¼'], [1 / 5, '⅕'], [1 / 6, '⅙'], [1 / 8, '⅛']];
+const r4 = v => Math.round(v * 10000) / 10000;
+// passa uma parte (f) de uma unidade do artigo para a conta c; os cêntimos ficam sempre certos
+function moverUnidade(m, l, c, f) {
+  f = f || 1;
+  const valL = l.qtd * l.preco, base = (l.dn || l.nome);
+  let q = l.un === 'kg' ? (f >= 1 ? l.qtd : r4(l.qtd * f)) : Math.min(l.qtd, f);
+  if (l.qtd - q < 0.0001) q = l.qtd;
+  const valP = q >= l.qtd ? valL : r2((l.qtd >= 1 && l.un !== 'kg' ? l.preco : valL / l.qtd) * q);
+  const envP = (l.env || 0) >= l.qtd - 0.0001 ? q : 0;
+  const resto = r4(l.qtd - q);
+  if (resto <= 0) m.linhas = m.linhas.filter(x => x !== l);
+  else { l.preco = (valL - valP) / resto; l.qtd = resto; l.env = Math.min(l.env || 0, resto); }
+  const alvo = m.linhas.find(x => x !== l && x.pid === l.pid && (x.dn || x.nome) === base && contaDe(x) === c && !x.dg && (x.nota || '') === (l.nota || '') && x.un === l.un);
+  if (alvo) { const v = alvo.qtd * alvo.preco + valP; alvo.qtd = r4(alvo.qtd + q); alvo.preco = v / alvo.qtd; alvo.env = Math.min((alvo.env || 0) + envP, alvo.qtd); }
+  else { const nv = {...l, id: uid(), c, qtd: r4(q), preco: valP / q, env: envP}; delete nv.dg; const pos = m.linhas.indexOf(l); if (pos >= 0) m.linhas.splice(pos + 1, 0, nv); else m.linhas.push(nv); }
   m.nc = Math.max(nContas(m), c);
 }
 function ligarPagto() {
   const m = mesa(V.mesa); if (!m) return;
   const k = Math.min(Math.max(V.pgK || 2, 2), 8);
   document.querySelectorAll('[data-pgk]').forEach(b => b.onclick = () => { V.pgK = +b.dataset.pgk; render(); });
-  document.querySelectorAll('[data-pl]').forEach(b => b.onclick = () => { const l = m.linhas.find(x => x.id === b.dataset.pl); if (!l) return; moverUnidade(m, l, b.dataset.lado === 'e' ? k : 1); Dados.guardarMesa(V.mesa); render(); });
+  document.querySelectorAll('[data-pgf]').forEach(b => b.onclick = async () => { if (b.dataset.pgf === 'n') { const n = await pedirNumero({titulo: 'Dividir cada artigo por quantas pessoas?', decimal: false, info: 'Ex.: 4 → cada toque passa 0,25 do artigo.'}); if (!n || n < 1) return; V.pgF = 1 / Math.round(n); } else V.pgF = +b.dataset.pgf; render(); });
+  document.querySelectorAll('[data-pl]').forEach(b => b.onclick = () => { const l = m.linhas.find(x => x.id === b.dataset.pl); if (!l) return; if (b.dataset.lado === 'e') moverUnidade(m, l, k, V.pgF || 1); else moverUnidade(m, l, 1, 99999); Dados.guardarMesa(V.mesa); render(); });
   const pagaC = (c, sd) => { const ls = linhasConta(m, c); if (ls.length) pagar(V.mesa, ls.map(l => ({id: l.id, qtd: l.qtd})), nContas(m) > 1 ? c : 0, {semDetalhe: sd}); };
   document.querySelectorAll('[data-dvp]').forEach(b => b.onclick = () => pagar(V.mesa, null, 0, {parte: +b.dataset.dvp, semDetalhe: true}));
   document.querySelectorAll('[data-dvv]').forEach(b => b.onclick = async () => { const i = +b.dataset.dvv, v = await pedirNumero({titulo: 'Valor da conta ' + (i + 1), sufixo: '€', info: 'As outras contas repartem o resto.'}); if (v == null) return; m.div.fix = m.div.fix || {}; if (v > 0) m.div.fix[i] = r2(v); else delete m.div.fix[i]; Dados.guardarMesa(V.mesa); render(); });
