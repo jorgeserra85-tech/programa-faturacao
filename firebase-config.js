@@ -1,15 +1,12 @@
-// Caixa Cozinha do Ave — configuração do Firebase (projeto próprio da conta cozinhadoavedrive@gmail.com).
-// Substitua os COLE_AQUI pelos valores de: Firebase > Definições do projeto > As suas apps > Configuração do SDK.
-// Estes valores não são secretos; a segurança está nas regras do Firestore.
+// Caixa Cozinha do Ave — projeto Firebase programa-faturacao
 window.FIREBASE_CONFIG = {
-  apiKey: "COLE_AQUI",
-  authDomain: "COLE_AQUI",
-  projectId: "COLE_AQUI",
-  storageBucket: "COLE_AQUI",
-  messagingSenderId: "COLE_AQUI",
-  appId: "COLE_AQUI"
+  apiKey: "AIzaSyA-U1P7fMuau8eYvUbYVjHMnKXKQELJroE",
+  authDomain: "programa-faturacao.firebaseapp.com",
+  projectId: "programa-faturacao",
+  storageBucket: "programa-faturacao.firebasestorage.app",
+  messagingSenderId: "491971615792",
+  appId: "1:491971615792:web:0e0d9f69736511b432a1f5"
 };
 
-// Login só com o nome: quem escrever "maria" entra como cozinhadoavedrive+maria@gmail.com.
-// O dono escreve "cozinhadoavedrive" (ou o email completo).
+// Login só com o nome: "maria" entra como cozinhadoavedrive+maria@gmail.com
 window.LOGIN_BASE = "cozinhadoavedrive@gmail.com";
