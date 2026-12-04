@@ -772,11 +772,12 @@ function telaEntrada() {
     <button class="bo" data-ent="back"><span class="ic">🔒</span><b>Backoffice</b><span>Responsável (com PIN): fecho do dia, vendas, artigos e preços, sala, botões e definições.</span></button>
   </div>
   <label style="display:flex;gap:8px;align-items:center;color:var(--mut)"><input type="checkbox" id="lembrar" ${localStorage.getItem('cxi_modo') === 'front' ? 'checked' : ''} style="width:20px;height:20px"> Este aparelho abre sempre no Frontoffice</label>
-  ${S.op ? `<span class="muted">Sessão: ${esc(S.op)}</span>` : ''}</div>`;
+  ${typeof window.cdaSair === 'function' ? `<div class="row" style="justify-content:center;align-items:center;gap:12px">${S.op ? `<span class="muted">Sessão: ${esc(S.op)}</span>` : ''}<button class="btn red" data-ent="sair">🚪 Sair</button></div>` : (S.op ? `<span class="muted">Sessão: ${esc(S.op)}</span>` : '')}</div>`;
 }
 function ligarEntrada() {
   const lb = $('#lembrar'); if (lb) lb.onchange = () => { if (lb.checked) localStorage.setItem('cxi_modo', 'front'); else localStorage.removeItem('cxi_modo'); };
   document.querySelectorAll('[data-ent]').forEach(b => b.onclick = async () => {
+    if (b.dataset.ent === 'sair') { if (await confirmar('Sair da conta?', 'Para voltar a entrar é preciso o nome e a palavra-passe da conta (' + (S.op || 'cozinhadoavedrive') + ').', 'Sair')) { localStorage.removeItem('cxi_func'); window.cdaSair(); } return; }
     if (b.dataset.ent === 'front') { V.modo = 'front'; V.tela = 'mesas'; render(); }
     else if (await entrarBack(false)) { V.tela = 'back'; render(); }
   });
