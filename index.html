@@ -1356,7 +1356,7 @@ function telaGestao() {
     const irm = p => S.cat.prod.filter(x => x.fam === p.fam && (x.pasta || null) === (p.pasta || null)).sort((a, b) => a.ord - b.ord);
     const fmtP = p => { const t = tipoDe(p); if (t === 'pasta') return '<span class="pill">pasta »</span>'; if (t === 'msg') return '<span class="pill">mensagens</span>'; if (t === 'desc') return '<span class="pill">desconto</span>'; const v = precosDe(p).filter(x => x > 0); return v.length ? v.map(eur).join(' · ') : '<span class="pill warn">preço livre</span>'; };
     corpo = `<div class="fams" style="border-radius:10px;margin-bottom:10px">${fl.map(f => `<button class="fam ${f.id === V.gFam ? 'on' : ''}" data-gf="${f.id}" style="height:56px;background:${esc(f.cor)};color:${contraste(f.cor)}">${esc(f.nome)} <small style="font-weight:600;opacity:.75">(${S.cat.prod.filter(p => p.fam === f.id).length})</small></button>`).join('')}</div>
-    <div class="row" style="margin-bottom:10px"><button class="btn pri" data-g="novoArt">＋ Novo artigo</button></div>
+    <div class="row" style="margin-bottom:10px"><button class="btn pri" data-g="daLista">＋ Da lista de artigos</button><button class="btn" data-g="novoArt">＋ Novo artigo (em branco)</button></div>
     <div class="card"><table><tr><th></th><th>Botão</th><th>Preços</th><th>Un.</th><th class="n">IVA</th><th>Pedido</th><th></th></tr>
     ${ps.map(p => { const ir = irm(p), k = ir.indexOf(p); return `<tr style="${p.off ? 'opacity:.5' : ''}"><td style="white-space:nowrap;width:70px">${p.pasta ? '<span style="display:inline-block;width:14px"></span>' : ''}<button class="btn sm" data-up="${p.id}" ${k ? '' : 'disabled'}>▲</button><button class="btn sm" data-dn="${p.id}" ${k < ir.length - 1 ? '' : 'disabled'}>▼</button></td><td style="${p.pasta ? 'padding-left:26px' : ''}"><span class="sw" style="background:${esc(p.cor || '#e8e5de')};width:16px;height:16px"></span> ${p.pasta ? '↳ ' : ''}${p.cod ? `<small class="muted">${esc(p.cod)}</small> ` : ''}<b>${esc(p.nome)}</b> ${p.off ? '<span class="pill">escondido</span>' : ''}</td><td>${fmtP(p)}</td><td>${tipoDe(p) === 'art' ? esc(p.un) : ''}</td><td class="n">${tipoDe(p) === 'art' ? ivaDe(p) + '%' : ''}</td><td>${tipoDe(p) === 'art' ? (impDe(p) === 'nao' ? '<span class="muted">—</span>' : esc(nomeImp(impDe(p)))) + (p.imp ? '' : ' <small class="muted">(fam.)</small>') : ''}</td><td class="n"><button class="btn sm" data-ea="${p.id}">Editar</button></td></tr>`; }).join('') || '<tr><td colspan="6" class="muted">Sem artigos nesta família.</td></tr>'}</table></div>`;
   } else if (V.gTab === 'fam') {
@@ -1440,6 +1440,7 @@ function ligarGestao() {
   const ij = $('#impj'); if (ij) ij.onchange = () => { const f = ij.files[0]; if (!f) return; f.text().then(t => { try { const j = JSON.parse(t); if (j.fam && j.prod) { S.cat = Object.assign(S.cat, j); Dados.guardarCat(); toast('Cópia restaurada.'); render(); } else if (Array.isArray(j.art)) { importarArtigos(j.art); } else toast('Ficheiro não reconhecido.'); } catch (e) { toast('Ficheiro inválido.'); } }); };
   document.querySelectorAll('[data-g]').forEach(b => b.onclick = () => ({
     novoArt() { editarArtigo(null); },
+    daLista() { escolherDaLista(); },
     botPadrao() { S.cat.botoes = BOT_PADRAO.slice(); Dados.guardarCat(); render(); },
     ...ACOES_SALA,
     novaFam() { editarFamilia(null); },
@@ -1562,6 +1563,37 @@ function ligarEditorSala() {
       };
     };
   });
+}
+// Procurar um artigo que já existe (lista do Excel ou outro separador) e pô-lo como botão no separador escolhido
+function escolherDaLista() {
+  const fam = famPorId(V.gFam); if (!fam) return;
+  const d = $('#dlg'); d.className = 'lg';
+  const pastasF = S.cat.prod.filter(x => x.fam === fam.id && tipoDe(x) === 'pasta');
+  d.innerHTML = `<h2>Pôr artigo em ${esc(fam.nome)}</h2>
+  <div class="g2" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)"><label class="fld">Procurar (nome ou código)<input id="lq" placeholder="ex.: Gazela, 0300, B081…" autocomplete="off"></label>
+  <label class="fld">Onde<select id="lpa"><option value="">Ecrã principal de ${esc(fam.nome)}</option>${pastasF.map(x => `<option value="${x.id}">Pasta ${esc(x.nome)}</option>`).join('')}</select></label></div>
+  <div id="lr" style="max-height:55vh;overflow:auto;margin-top:10px"></div>
+  <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" id="lx">Fechar</button></div>`;
+  const q = d.querySelector('#lq'), lr = d.querySelector('#lr');
+  const pinta = () => {
+    const t = norm(q.value);
+    const l = S.cat.prod.filter(p => tipoDe(p) === 'art' && (!t || norm(p.nome).includes(t) || norm(p.cod).startsWith(t))).slice(0, 60);
+    lr.innerHTML = l.length ? `<table>${l.map(p => { const f = famPorId(p.fam) || {}, ps = precosDe(p).filter(x => x > 0); return `<tr><td>${p.cod ? `<small class="muted">${esc(p.cod)}</small> ` : ''}<b>${esc(p.nome)}</b><br><small class="muted">${esc(f.nome || '')}${p.pasta ? ' › ' + esc((S.cat.prod.find(x => x.id === p.pasta) || {}).nome || '') : ''}</small></td><td class="n">${ps.length ? ps.map(eur).join(' · ') : '<span class="pill warn">livre</span>'}</td><td class="n"><button class="btn sm pri" data-lp="${p.id}">＋ Pôr</button></td></tr>`; }).join('')}</table>`
+      : '<p class="muted">Nenhum artigo encontrado.</p>';
+    lr.querySelectorAll('[data-lp]').forEach(b => b.onclick = () => {
+      const o = S.cat.prod.find(x => x.id === b.dataset.lp); if (!o) return;
+      const irm = S.cat.prod.filter(x => x.fam === fam.id && (x.pasta || null) === (d.querySelector('#lpa').value || null));
+      const n = {...JSON.parse(JSON.stringify(o)), id: 'p' + uid(), fam: fam.id, pasta: d.querySelector('#lpa').value || null, src: o.id, off: false,
+        iva: o.iva != null ? o.iva : ivaDe(o), imp: o.imp || impDe(o), ord: irm.length ? Math.max(...irm.map(x => +x.ord || 0)) + 1 : S.cat.prod.length};
+      S.cat.prod.push(n); Dados.guardarCat();
+      b.textContent = '✓ Posto'; b.disabled = true; b.classList.remove('pri');
+      toast('“' + o.nome + '” posto em ' + fam.nome + '. Pode mudar a cor e o lugar na lista.', 3500);
+    });
+  };
+  q.oninput = pinta; pinta();
+  d.querySelector('#lx').onclick = () => d.close();
+  d.onclose = () => { if (d.open) return; d.onclose = null; render(); };
+  abrirDlg(d); setTimeout(() => q.focus(), 50);
 }
 function editarArtigo(id) {
   const p = id ? S.cat.prod.find(x => x.id === id) : {id: 'p' + uid(), fam: V.gFam, nome: '', precos: [0, 0, 0, 0, 0], cor: '#e9e5d2', un: 'un', iva: null, tipo: 'art', pasta: null, ord: S.cat.prod.length};
