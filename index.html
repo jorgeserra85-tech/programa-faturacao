@@ -244,6 +244,17 @@ tr.anul td{opacity:.45;text-decoration:line-through}
 .lateral .lb{padding:12px 12px}
 @media (min-width:701px){.top.tMesas,.soMob{display:none!important}.salaW{grid-template-columns:220px minmax(0,1fr)}.salaC{padding:6px}}
 @media (max-width:700px){.ladoTopo,.ltSet{display:none!important}.top.tMesas .modoTag{display:none}.top.tMesas{gap:6px}}
+#bloq{position:fixed;inset:0;z-index:200;background:radial-gradient(120% 80% at 50% 0%,#3a2a1a 0%,#14171c 60%);color:#fff;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:calc(40px + env(safe-area-inset-top,0px)) 20px calc(40px + env(safe-area-inset-bottom,0px));touch-action:none;user-select:none;-webkit-user-select:none;transition:opacity .25s}
+#bloq.sai{opacity:0}
+.bqTop{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}.bqTop img{height:64px;width:auto;max-width:80vw;margin-bottom:18px}
+.bqHora{font:700 76px/1 "Source Sans 3",sans-serif;color:#fff!important}.bqData{font-size:18px;color:#cfd6dd}.bqData::first-letter{text-transform:uppercase}
+.bqNome{margin-top:14px;padding:8px 18px;border-radius:999px;background:rgba(255,255,255,.1);font-size:18px;font-weight:700}
+.bqFundo{width:100%;max-width:420px;display:flex;flex-direction:column;align-items:center;gap:18px}
+.bqPista{position:relative;width:100%;height:76px;border-radius:999px;background:rgba(255,255,255,.14);backdrop-filter:blur(6px);overflow:hidden}
+.bqTxt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding-left:60px;font-size:20px;color:#fff;background:linear-gradient(90deg,#8a939c 0%,#fff 50%,#8a939c 100%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:bqBrilho 2.4s linear infinite}
+@keyframes bqBrilho{from{background-position:200% 0}to{background-position:-200% 0}}
+.bqBola{position:absolute;left:4px;top:4px;width:68px;height:68px;border-radius:50%;background:#fff;color:#f28c28;font:700 44px/64px sans-serif;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.4);cursor:grab;touch-action:none}
+.bqTroca{background:none;border:0;color:#9aa4ae;font-size:14px;text-decoration:underline;padding:8px}
 /* ---------- diálogos ---------- */
 dialog{border:0;border-radius:16px;padding:18px;background:#20262e;color:var(--txt);width:min(460px,94vw);max-height:92vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.6)}
 dialog.lg{width:min(720px,96vw)}
@@ -932,8 +943,30 @@ function depoisDeRegistar() {
   setTimeout(() => { if ($('dialog[open]')) return; V.func = null; V.tela = 'mesas'; V.sel = null; render(); }, 900);
 }
 function porEnviarAgora() { const m = V.tela === 'venda' && V.mesa && S.mesas[V.mesa]; return !!(m && m.linhas.some(l => l.qtd > (l.env || 0))); }
+// ---------- ecrã bloqueado (telemóvel do funcionário): deslizar para entrar ----------
+function mostrarBloqueio() {
+  localStorage.setItem('cxi_bloq', '1');
+  let o = $('#bloq'); if (o) return;
+  o = document.createElement('div'); o.id = 'bloq';
+  const nome = V.func ? esc(V.func.nome) : '';
+  o.innerHTML = `<div class="bqTop"><img src="logo-v3-escuro.png" alt="Cozinha do Ave" onerror="this.remove()"><div class="bqHora relogio">${hhmm(Date.now())}</div><div class="bqData">${new Date().toLocaleDateString('pt-PT', {weekday: 'long', day: 'numeric', month: 'long'})}</div>${nome ? `<div class="bqNome">👤 ${nome}</div>` : ''}</div>
+  <div class="bqFundo"><div class="bqPista"><div class="bqTxt">deslize para entrar</div><div class="bqBola">›</div></div>${V.func && funcs().length ? '<button class="bqTroca">Trocar de funcionário</button>' : ''}</div>`;
+  document.body.appendChild(o);
+  const pista = o.querySelector('.bqPista'), bola = o.querySelector('.bqBola'), txt = o.querySelector('.bqTxt');
+  let x0 = null, dx = 0;
+  const max = () => pista.clientWidth - bola.offsetWidth - 8;
+  bola.addEventListener('pointerdown', e => { x0 = e.clientX; dx = 0; bola.setPointerCapture(e.pointerId); bola.style.transition = 'none'; });
+  bola.addEventListener('pointermove', e => { if (x0 == null) return; dx = Math.max(0, Math.min(max(), e.clientX - x0)); bola.style.transform = `translateX(${dx}px)`; txt.style.opacity = 1 - dx / max(); });
+  const largar = () => { if (x0 == null) return; x0 = null;
+    if (dx >= max() * 0.85) { desbloquear(); return; }
+    bola.style.transition = 'transform .25s'; bola.style.transform = ''; txt.style.opacity = 1; };
+  bola.addEventListener('pointerup', largar); bola.addEventListener('pointercancel', largar);
+  const tr = o.querySelector('.bqTroca');
+  if (tr) tr.onclick = async () => { if (await confirmar('Trocar de funcionário?', 'Vai ser pedida a password do funcionário que entrar.', 'Trocar')) { desbloquear(); trocarFunc(); } };
+}
+function desbloquear() { localStorage.removeItem('cxi_bloq'); const o = $('#bloq'); if (o) { o.classList.add('sai'); setTimeout(() => o.remove(), 250); } }
 async function sairFunc() {
-  if (V.func && !sairApos() && funcs().length && !(await confirmar('Sair deste aparelho?', 'Para voltar a entrar vai ser preciso a password do funcionário.', 'Sair'))) return;
+  if (V.modo === 'front' && !sairApos()) { V.acao = null; V.mesa = null; V.sel = null; V.pesq = ''; V.tela = 'mesas'; render(); mostrarBloqueio(); return; }
   V.acao = null; V.mesa = null; V.sel = null; V.pesq = ''; V.tela = 'mesas';
   if (funcs().length) { trocarFunc(); return; }
   V.func = null; localStorage.removeItem('cxi_func'); V.modo = null; render();
@@ -945,6 +978,7 @@ document.addEventListener('keydown', ev => {
 function trocarFunc() { V.func = null; localStorage.removeItem('cxi_func'); V.tela = 'mesas'; render(); }
 
 function render() {
+  if (V.modo === 'front' && localStorage.getItem('cxi_bloq') && !$('#bloq')) setTimeout(mostrarBloqueio, 0);
   const app = $('#app');
   if (!V.modo) { app.innerHTML = telaEntrada(); ligarEntrada(); return; }
   if (V.modo === 'front' && !V.func && funcs().length) { if (!restaurarFunc()) { app.innerHTML = telaLogin(); ligarLogin(); return; } }
