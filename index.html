@@ -2716,6 +2716,7 @@ function telaGestao() {
       <option value="nao" ${mi === 'nao' ? 'selected' : ''}>Não imprimir</option></select></label>
       <label class="fld" style="margin-top:10px">Consulta de mesa (botão CONTA) — imprimir sempre na impressora deste PC<input id="lcons" value="${esc(localStorage.getItem('cxi_consLocal') || '')}" placeholder="nome da partilha da impressora, ex.: pos (vazio = normal)"></label>
       <div class="g2" style="margin-top:8px"><label class="fld">Caracteres por linha dessa impressora<input id="lccol" type="number" min="24" max="48" value="${esc(localStorage.getItem('cxi_consCols') || '42')}"></label><label class="fld">Espaços à esquerda<input id="lcmar" type="number" min="0" max="8" value="${esc(localStorage.getItem('cxi_consMarg') || '0')}"></label></div>
+      <div class="row" style="margin-top:8px;align-items:center"><button class="btn" data-tc="1">🖨️ Imprimir teste nessa impressora</button><span class="muted" style="font-size:13px">Agora a consulta deste aparelho vai para: <b>${localStorage.getItem('cxi_consLocal') ? 'partilha "' + esc(localStorage.getItem('cxi_consLocal')) + '" (direto, em texto)' : {ficheiro: 'PC da caixa', fila: 'PC da caixa (internet)', sistema: 'janela de impressão do Chrome (em imagem, lento)', nao: 'não imprime'}[modoImp()] || modoImp()}</b></span></div>
       <p class="muted" style="font-size:13px;margin:4px 0 0">Precisa do <b>imprimir-talao.bat</b> aberto neste PC. Os outros talões (pedidos, pagamento) seguem o que está escolhido em "Para onde vão os talões".</p>
       <label class="fld" style="margin-top:10px">Largura do papel<select id="lcol">${[[32, '58 mm (32 colunas)'], [42, '80 mm (42 colunas)'], [48, '80 mm (48 colunas)']].map(([c, l]) => `<option value="${c}" ${COLS() === c ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="lgav" ${ls.get('cxi_gaveta', true) ? 'checked' : ''} style="width:20px;height:20px"> Abrir a gaveta quando recebe em dinheiro</label>
@@ -2784,6 +2785,12 @@ function ligarGestao() {
   document.querySelectorAll('[data-dn]').forEach(b => b.onclick = () => moverP(b.dataset.dn, 1));
   document.querySelectorAll('[data-fup]').forEach(b => b.onclick = () => mover(fams(), b.dataset.fup, -1));
   document.querySelectorAll('[data-fdn]').forEach(b => b.onclick = () => mover(fams(), b.dataset.fdn, 1));
+  const tc = document.querySelector('[data-tc="1"]'); if (tc) tc.onclick = () => {
+    const lc = $('#lcons'), v = lc ? lc.value.trim().toLowerCase().replace(/[^a-z0-9]/g, '') : ''; if (!v) { toast('Escreva primeiro o nome da partilha (ex.: pos).'); return; }
+    localStorage.setItem('cxi_consLocal', v); const c = +localStorage.getItem('cxi_consCols') || 42;
+    escposFicheiro(['\x01TESTE ' + v.toUpperCase(), '\x02' + '1234567890'.repeat(5).slice(0, c), '\x02' + '-'.repeat(c), '\x02' + c + ' caracteres por linha'].join('\n'), v, c);
+    toast('🖨️ Teste enviado para a partilha "' + v + '". Veja na janela preta do imprimir-talao.bat.', 5000); render();
+  };
   const lccol = $('#lccol'); if (lccol) lccol.onchange = () => { const v = Math.max(24, Math.min(48, +lccol.value || 42)); lccol.value = v; localStorage.setItem('cxi_consCols', v); toast('Consulta neste PC: ' + v + ' caracteres por linha.'); };
   const lcmar = $('#lcmar'); if (lcmar) lcmar.onchange = () => { const v = Math.max(0, Math.min(8, +lcmar.value || 0)); lcmar.value = v; localStorage.setItem('cxi_consMarg', v); };
   const lcons = $('#lcons'); if (lcons) lcons.onchange = () => { const v = lcons.value.trim().toLowerCase().replace(/[^a-z0-9]/g, ''); lcons.value = v; if (v) localStorage.setItem('cxi_consLocal', v); else localStorage.removeItem('cxi_consLocal'); toast(v ? 'Neste aparelho a consulta de mesa sai na partilha "' + v + '".' : 'Consulta de mesa: normal.'); };
