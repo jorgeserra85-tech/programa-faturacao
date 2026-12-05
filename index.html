@@ -115,7 +115,10 @@ body.tVenda .top .sairF{display:none}
 .pgTop .tot b{font:700 32px 'Bricolage Grotesque',serif;color:#fff}
 .pgS{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 64px minmax(0,1fr);gap:6px}
 .pgP{display:flex;flex-direction:column;min-height:0;background:#2b313a;border-radius:12px;overflow:hidden}
-.pgP .h{display:flex;justify-content:space-between;align-items:baseline;padding:10px 14px;background:#232931}
+.pgP .h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 10px 8px 14px;background:#232931}
+.pgP .h .hb{display:flex;gap:6px;margin-left:auto}.pgP .h .hb .btn{padding:9px 14px}.pgP .h .hb .btn.ok{font-size:17px;font-weight:800}
+.pgTop .pgSair{order:-1;padding:14px 40px;font-size:22px;border-radius:14px;margin-right:10px}
+body.tPagto .top .sairF{display:none}
 .pgP .h b{font:700 24px 'Bricolage Grotesque',serif;color:#fff}
 .pgP .l{flex:1;min-height:0;overflow:auto}
 .pgP .ln{grid-template-columns:44px 1fr auto}
@@ -180,6 +183,11 @@ body.tVenda .top .sairF{display:none}
 .pm{position:absolute;background:#efe3c2;border:2px solid #b9a77c;border-radius:6px;color:#1d232b;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:calc(var(--u,8px)*1.45);box-shadow:0 3px 0 rgba(0,0,0,.25);line-height:1.15;user-select:none;-webkit-user-select:none}
 .pm.red{border-radius:50%}
 .pm.toalha-verde:not(.aberta){background-color:#3fbf3f;background-image:linear-gradient(90deg,rgba(255,255,255,.55) 50%,transparent 50%),linear-gradient(rgba(255,255,255,.55) 50%,transparent 50%);background-size:calc(var(--u,8px)*2.2) calc(var(--u,8px)*2.2);border-color:#1f7a1f}
+.docsW{display:grid;grid-template-columns:240px minmax(0,1fr) minmax(0,380px);gap:12px;align-items:start}
+.docsL{display:flex;flex-direction:column;gap:6px}.docsL .btn{text-align:left}
+.docsF{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}.docsF>*{min-width:0}.docsF select,.docsF input{width:100%}.dchk{display:flex;gap:8px;align-items:center;font-size:15px;grid-column:1/-1}.dchk input{width:22px;height:22px}
+.prevT{background:#fbfaf6;color:#111;border-radius:8px;padding:12px;font:12px/1.35 "Courier New",monospace;white-space:pre;overflow:auto;max-height:70vh;margin:0}.prevT .tg{font-size:1.5em;line-height:1.2}.prevT .ta{display:inline-block;transform:scaleY(1.7);transform-origin:top;margin-bottom:.6em}
+@media (max-width:1100px){.docsW{grid-template-columns:1fr}.docsF{grid-template-columns:1fr}}
 .impEst{font-size:11px;margin-top:3px}.impEst.ok{color:#8fe3a1}.impEst.no{color:#ffb36b}
 .deco{position:absolute;pointer-events:none;filter:drop-shadow(0 3px 3px rgba(0,0,0,.35))}.deco svg{width:100%;height:100%;display:block}
 .pm .pn{position:absolute;left:-.55em;top:-.55em;background:#a6db6a;color:#1d3a0c;border-radius:99px;min-width:2.1em;height:2.1em;padding:0 .45em;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:calc(var(--u,8px)*1.25);box-shadow:0 1px 3px rgba(0,0,0,.45);white-space:nowrap}
@@ -189,6 +197,12 @@ body.tVenda .top .sairF{display:none}
 .salaW.escolher .pm.aberta{animation:pulse 1.2s infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 calc(var(--u,8px)*.6) rgba(242,140,40,.45)}}
 .listaM{display:none}
+.listaM{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;padding-bottom:12px}
+.mm{position:relative;min-height:66px;border-radius:12px;border:2px solid #b9a77c;background:#efe3c2;color:#1d232b;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px;box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.mm b{font:800 22px "Source Sans 3",sans-serif;line-height:1}.mm small{font-size:12px;font-weight:700}
+.mm.aberta{background:#f6a04d;border-color:#c8650f;color:#3a1c00}
+.mm.toalha-verde{background-color:#3fbf3f;background-image:linear-gradient(90deg,rgba(255,255,255,.55) 50%,transparent 50%),linear-gradient(rgba(255,255,255,.55) 50%,transparent 50%);background-size:14px 14px;border-color:#1f7a1f}
+.mm.toalha-verde b{background:#fff;border-radius:8px;padding:2px 6px}
 .plano.ed .pm{cursor:grab;touch-action:none}
 .plano.ed .pm.selm{outline:3px solid #fff;outline-offset:2px;z-index:2}
 .rz{position:absolute;right:-8px;bottom:-8px;width:20px;height:20px;background:var(--acc);border:2px solid #fff;border-radius:5px;cursor:nwse-resize;touch-action:none}
@@ -288,7 +302,8 @@ tr.anul td{opacity:.45;text-decoration:line-through}
 .ltSet b{font:700 20px "Bricolage Grotesque",serif;color:#f1f4f7}.ltTabs{display:flex;flex-wrap:wrap;gap:5px}.ltTabs .tb{padding:7px 9px;font-size:13px}.ltRes{color:#dfe5ea;font-size:12px}
 .lateral .lb{padding:12px 12px}
 @media (min-width:701px){.top.tMesas,.soMob{display:none!important}.salaW{grid-template-columns:220px minmax(0,1fr)}.salaC{padding:6px}}
-@media (max-width:700px){.ladoTopo,.ltSet{display:none!important}.top.tMesas .modoTag{display:none}.top.tMesas{gap:6px}}
+@media (max-width:700px){.ladoTopo,.ltSet{display:none!important}
+ body:not(.tBack) .top [data-modo="back"],.top.tMesas [data-tela="mesas"]{display:none!important}.top.tMesas .modoTag{display:none}.top.tMesas{gap:6px}}
 #bloq{position:fixed;inset:0;z-index:200;background:radial-gradient(120% 80% at 50% 0%,#3a2a1a 0%,#14171c 60%);color:#fff;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:calc(40px + env(safe-area-inset-top,0px)) 20px calc(40px + env(safe-area-inset-bottom,0px));touch-action:none;user-select:none;-webkit-user-select:none;transition:opacity .25s}
 #bloq.sai{opacity:0}
 .bqTop{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}.bqTop img{height:64px;width:auto;max-width:80vw;margin-bottom:18px}
@@ -847,8 +862,8 @@ function telaPagto() {
   const tot = totalM(m), nc = Math.max(nContas(m), 2);
   if (m.div) {
     const {vals, resto} = partesDiv(m), pagos = m.div.pagos || {}, fix = m.div.fix || {}, porPagar = r2(tot - Object.values(pagos).reduce((t, x) => t + x.v, 0));
-    return `<div class="pgW"><div class="pgTop"><button class="btn" data-pg="sair">◀ Sair</button><button class="btn" data-pg="manual">✎ Seleção manual</button>${Object.keys(pagos).length ? '' : '<button class="btn red" data-pg="semDiv">✖ Cancelar divisão</button>'}
-      <div class="tot"><div class="muted">${esc(nomeMesa(V.mesa))} · TOTAL</div><b>${eur(tot)}</b><div class="muted">Por pessoa ${eur(tot / m.div.n)} · falta pagar <b style="font-size:16px;color:#ffc68a">${eur(porPagar)}</b></div></div></div>
+    return `<div class="pgW"><div class="pgTop"><button class="btn" data-pg="manual">✎ Seleção manual</button>${Object.keys(pagos).length ? '' : '<button class="btn red" data-pg="semDiv">✖ Cancelar divisão</button>'}
+      ${'<button class="tb sairF pgSair" data-pg="sair" title="Voltar às mesas">🚪<span class="tl"> SAIR</span></button>'}<div class="tot"><div class="muted">${esc(nomeMesa(V.mesa))} · TOTAL</div><b>${eur(tot)}</b><div class="muted">Por pessoa ${eur(tot / m.div.n)} · falta pagar <b style="font-size:16px;color:#ffc68a">${eur(porPagar)}</b></div></div></div>
       <div class="sec" style="margin:4px 0 0">Contas 1 a ${m.div.n}${resto < -0.004 ? ' <span class="pill warn">os valores fixos passam o total</span>' : ''}</div>
       <div class="dvL">${vals.map((v, i) => `<div class="dvR ${pagos[i] ? 'pago' : ''} ${fix[i] != null && !pagos[i] ? 'fixo' : ''}"><b style="font-size:20px">${i + 1}</b><span class="muted">${pagos[i] ? '✓ pago' : fix[i] != null ? 'valor fixo' : 'parte igual'}</span><span class="v">${eur(v)}</span>${pagos[i] ? '<span></span>' : `<div class="row"><button class="btn" data-dvv="${i}">✎ Valor</button><button class="btn ok" data-dvp="${i}">💶 Pagar</button></div>`}</div>`).join('')}</div></div>`;
   }
@@ -856,15 +871,13 @@ function telaPagto() {
   const esq = linhasConta(m, 1), dir = linhasConta(m, k);
   const ln = (l, lado) => `<div class="ln" data-pl="${l.id}" data-lado="${lado}"><span class="q">${nq(l.qtd)}</span><span class="n"><b>${esc(l.nome)}</b></span><span class="t">${eur(l.qtd * l.preco)}</span></div>`;
   const tabs = Array.from({length: Math.min(8, Math.max(nc, k) + (Math.max(nc, k) < 8 ? 1 : 0))}, (_, i) => i + 1).filter(c => c > 1).map(c => { const t = totalLinhas(m, linhasConta(m, c)); return `<button class="${c === k ? 'on' : ''}" data-pgk="${c}">${c}${t ? `<small>${n2(t)}</small>` : ''}</button>`; }).join('');
-  return `<div class="pgW"><div class="pgTop"><button class="btn" data-pg="sair">◀ Sair</button><button class="btn" data-pg="dividir">➗ Dividir conta</button><button class="btn" data-pg="imprimir">🧾 Imprimir conta</button><button class="btn ok" data-pg="tudo">💶 Pagar tudo</button><button class="btn" data-pg="tudoSD">Pagar tudo s/ detalhe</button>
-    <div class="tot"><div class="muted">${esc(nomeMesa(V.mesa))} · TOTAL</div><b>${eur(tot)}</b></div></div>
+  return `<div class="pgW"><div class="pgTop"><button class="btn" data-pg="dividir">➗ Dividir conta</button><button class="btn" data-pg="imprimir">🧾 Imprimir conta</button><button class="btn" data-pg="tudoSD">Pagar tudo s/ detalhe</button>
+    <div class="tot"><div class="muted">${esc(nomeMesa(V.mesa))} · TOTAL</div><b>${eur(tot)}</b></div><button class="tb sairF pgSair" data-pg="sair" title="Voltar às mesas">🚪<span class="tl"> SAIR</span></button></div>
     <div class="row" style="gap:6px"><span class="muted" style="font-size:14px">Ao tocar num artigo passa para a conta ${k}:</span>${FRACS.map(([f, t]) => `<button class="btn sm ${(V.pgF || 1) === f ? 'pri' : ''}" data-pgf="${f}" style="min-width:56px;font-size:16px;font-weight:800">${t}</button>`).join('')}<button class="btn sm ${FRACS.some(([f]) => f === (V.pgF || 1)) ? '' : 'pri'}" data-pgf="n" style="font-size:16px;font-weight:800">${FRACS.some(([f]) => f === (V.pgF || 1)) ? '1/N…' : '1/' + Math.round(1 / V.pgF)}</button><span class="muted" style="font-size:13px">· à direita devolve tudo</span></div>
     <div class="pgS">
-      <div class="pgP"><div class="h"><span class="muted">Conta 1</span><b>${eur(totalLinhas(m, esq))}</b></div><div class="l">${esq.map(l => ln(l, 'e')).join('') || '<div class="vazio" style="color:var(--mut)">Vazia</div>'}</div>
-        <div class="f"><button class="btn ok" data-pg="p1" ${esq.length ? '' : 'disabled'}>💶 Pagar conta 1</button><button class="btn" data-pg="p1SD" ${esq.length ? '' : 'disabled'}>s/ detalhe</button></div></div>
+      <div class="pgP"><div class="h"><span class="muted">Conta 1</span><b>${eur(totalLinhas(m, esq))}</b><span class="hb"><button class="btn ok" data-pg="p1" ${esq.length ? '' : 'disabled'}>💶 Pagar conta 1</button><button class="btn" data-pg="p1SD" ${esq.length ? '' : 'disabled'}>s/ detalhe</button></span></div><div class="l">${esq.map(l => ln(l, 'e')).join('') || '<div class="vazio" style="color:var(--mut)">Vazia</div>'}</div></div>
       <div class="pgTabs">${tabs}</div>
-      <div class="pgP"><div class="h"><span class="muted">Conta ${k}</span><b>${eur(totalLinhas(m, dir))}</b></div><div class="l">${dir.map(l => ln(l, 'd')).join('') || '<div class="vazio" style="color:var(--mut)">Toque nos artigos da esquerda</div>'}</div>
-        <div class="f"><button class="btn ok" data-pg="pk" ${dir.length ? '' : 'disabled'}>💶 Pagar conta ${k}</button><button class="btn" data-pg="pkSD" ${dir.length ? '' : 'disabled'}>s/ detalhe</button></div></div>
+      <div class="pgP"><div class="h"><span class="muted">Conta ${k}</span><b>${eur(totalLinhas(m, dir))}</b><span class="hb"><button class="btn ok" data-pg="pk" ${dir.length ? '' : 'disabled'}>💶 Pagar conta ${k}</button><button class="btn" data-pg="pkSD" ${dir.length ? '' : 'disabled'}>s/ detalhe</button></span></div><div class="l">${dir.map(l => ln(l, 'd')).join('') || '<div class="vazio" style="color:var(--mut)">Toque nos artigos da esquerda</div>'}</div></div>
     </div></div>`;
 }
 // passa 1 unidade de uma linha para outra conta
@@ -902,7 +915,7 @@ function ligarPagto() {
     else if (a === 'tudoSD') pagar(V.mesa, null, 0, {semDetalhe: true});
     else if (a === 'p1') pagaC(1, false); else if (a === 'p1SD') pagaC(1, true);
     else if (a === 'pk') pagaC(k, false); else if (a === 'pkSD') pagaC(k, true);
-    else if (a === 'imprimir') { if (!(await exige('consulta'))) return; const nc = nContas(m); imprimir(txtTalao({mesa: V.mesa, linhas: m.linhas.slice().sort((x, y) => contaDe(x) - contaDe(y)), desc: m.desc, contas: nc > 1}, 'consulta'), 'caixa'); }
+    else if (a === 'imprimir') { if (!(await exige('consulta'))) return; const nc = nContas(m); imprimirDocumento('consulta', txtTalao({mesa: V.mesa, linhas: m.linhas.slice().sort((x, y) => contaDe(x) - contaDe(y)), desc: m.desc, contas: nc > 1}, 'consulta')); }
     else if (a === 'dividir') { const n = await pedirNumero({titulo: 'Número de refeições', decimal: false, info: 'Em quantas partes iguais se divide a conta (2 a 20).'}); if (!n || n < 2) return; m.div = {n: Math.min(20, Math.round(n)), fix: {}, pagos: {}}; Dados.guardarMesa(V.mesa); render(); }
     else if (a === 'manual') toast('Carregue em ✎ Valor na conta que paga um valor diferente; as outras repartem o resto.', 4500);
     else if (a === 'semDiv') { delete m.div; Dados.guardarMesa(V.mesa); render(); }
@@ -918,8 +931,8 @@ async function botao(id) {
   if (id === 'painel') return irPara('vendas');
   if (id === 'fecho' && !(await exige('fecho'))) return;
   if (id === 'gestao') return irPara('gestao');
-  if (id === 'ultimo') { const hj = S.vendas.filter(v => v.dia === hojeISO() && !v.anulada); if (!hj.length) { toast('Ainda não há talões hoje.'); return; } const v = hj[hj.length - 1]; imprimir(txtTalao(v, 'segunda'), 'caixa'); return; }
-  if (id === 'fecho') { if (S.dia !== hojeISO()) { V.diaFixo = false; Dados.verVendas(hojeISO()); } registo('fecho', 'Imprimiu o fecho do dia'); imprimir(txtFecho(), 'caixa'); return; }
+  if (id === 'ultimo') { const hj = S.vendas.filter(v => v.dia === hojeISO() && !v.anulada); if (!hj.length) { toast('Ainda não há talões hoje.'); return; } const v = hj[hj.length - 1]; imprimir(txtTalao(v, 'segunda'), docCfg('talao').imp || 'caixa'); return; }
+  if (id === 'fecho') { if (S.dia !== hojeISO()) { V.diaFixo = false; Dados.verVendas(hojeISO()); } registo('fecho', 'Imprimiu o fecho do dia'); imprimirDocumento('fecho', txtFecho()); return; }
   if (id === 'sair') { if (typeof window.cdaSair !== 'function') { toast('Não há sessão iniciada.'); return; } if (await confirmar('Terminar a sessão?', 'Para voltar a entrar é preciso o nome e a palavra-passe.', 'Sair')) window.cdaSair(); }
 }
 async function acaoMesa(id, mid) {
@@ -927,7 +940,7 @@ async function acaoMesa(id, mid) {
   const m = mesa(mid);
   if (!m || !m.linhas.length) { render(); toast(nomeMesa(mid) + ' está livre.'); return; }
   render();
-  if (id === 'consulta') { if (await exige('consulta')) imprimir(txtTalao({mesa: mid, linhas: m.linhas, desc: m.desc}, 'consulta'), 'caixa'); }
+  if (id === 'consulta') { if (await exige('consulta')) imprimirDocumento('consulta', txtTalao({mesa: mid, linhas: m.linhas, desc: m.desc}, 'consulta')); }
   else if (id === 'pagar') pagar(mid);
   else if (id === 'parcial') abrirPagto(mid);
   else if (id === 'transferir') transferir(mid);
@@ -1096,6 +1109,7 @@ async function desligarPC() {
   else toast('Para desligar o PC por aqui, o programa imprimir-talao.bat tem de estar aberto.', 6000);
 }
 async function sairFunc() {
+  if (V.tela === 'pagto') { V.tela = 'mesas'; V.mesa = null; render(); return; }
   if (V.tela === 'venda' && V.mesa) { await sairDaMesa(); if (V.tela === 'venda') return; }
   if (V.modo === 'front' && !sairApos()) { V.acao = null; V.mesa = null; V.sel = null; V.pesq = ''; V.tela = 'mesas'; render(); mostrarBloqueio(); return; }
   if (V.func) registo('sair', 'Saiu da caixa');
@@ -1117,6 +1131,8 @@ function render() {
   if (V.modo !== 'back' && ((V.tela === 'vendas' && !(V.vendasOk && pode('vendas'))) || V.tela === 'gestao' || V.tela === 'back')) V.tela = 'mesas';
   const tl = (V.tela === 'mesas' || !V.tela || !{venda: 1, vendas: 1, gestao: 1, back: 1, pagto: 1, hist: 1}[V.tela]);
   document.body.classList.toggle('tVenda', V.tela === 'venda');
+  document.body.classList.toggle('tBack', V.modo === 'back');
+  document.body.classList.toggle('tPagto', V.tela === 'pagto');
   if (V.modo !== 'back' && V.tela === 'hist') V.tela = 'mesas';
   app.innerHTML = topo(tl) + ({mesas: telaMesas, venda: telaVenda, vendas: telaVendas, gestao: telaGestao, back: telaBack, pagto: telaPagto, hist: telaHist}[V.tela] || telaMesas)();
   ligar();
@@ -1160,7 +1176,7 @@ function telaMesas() {
 
   <div class="resumo soMob">${abertas.length ? abertas.length + ' conta(s) aberta(s)' : 'Todas as mesas livres'}</div>
   <div class="planoW"><div class="plano">${(sl.deco || []).filter(d => d.setor === V.setor).map(d => `<div class="deco deco-${d.tipo}" style="${px_(d)}" aria-hidden="true">${DECO_SVG[d.tipo] || ''}</div>`).join('')}${plano || '<div class="vazio">Sem mesas neste setor. Crie-as em ⚙️ Gestão › Sala.</div>'}</div></div>
-  <div class="mgrid listaM">${ms.map(m => b(m.id)).join('')}</div></div></div>`;
+  <div class="listaM">${ms.slice().sort((a, c) => (parseInt(a.nome, 10) || 1e9) - (parseInt(c.nome, 10) || 1e9) || String(a.nome).localeCompare(c.nome)).map(m => { const c = S.mesas[m.id], ab = c && c.linhas.length; return `<button class="mm ${ab ? 'aberta' : ''} ${m.toalha && !ab ? 'toalha-' + m.toalha : ''}" data-mesa="${m.id}"><b>${esc(m.nome)}</b>${ab ? `<small>${eur(totalM(c))}</small>` : ''}</button>`; }).join('')}</div></div></div>`;
 }
 function ajustarPlano() {
   document.querySelectorAll('.planoW').forEach(w => {
@@ -1229,7 +1245,7 @@ function ligar() {
   document.querySelectorAll('[data-bk]').forEach(b => b.onclick = () => {
     const k = b.dataset.bk;
     if (k === 'vendas') { V.diaFixo = false; irPara('vendas'); }
-    else if (k === 'fecho') { if (S.dia !== hojeISO()) { V.diaFixo = false; Dados.verVendas(hojeISO()); } registo('fecho', 'Imprimiu o fecho do dia'); imprimir(txtFecho(), 'caixa'); }
+    else if (k === 'fecho') { if (S.dia !== hojeISO()) { V.diaFixo = false; Dados.verVendas(hojeISO()); } registo('fecho', 'Imprimiu o fecho do dia'); imprimirDocumento('fecho', txtFecho()); }
     else if (k === 'csv') { if (S.dia !== hojeISO()) Dados.verVendas(hojeISO()); exportarCSV(); }
     else if (k === 'caixa') irPara('mesas');
     else if (k === 'sair') sairBack(false);
@@ -1430,7 +1446,7 @@ const ACOES = {
   },
   cozinha() { enviarCozinha(V.mesa); },
   parcial() { abrirPagto(V.mesa); },
-  async consulta() { const m = mesa(V.mesa); if (!m) return; if (!(await exige('consulta'))) return; const nc = nContas(m), c = nc > 1 && V.conta > 0 ? V.conta : 0; const ls = c ? linhasConta(m, c) : m.linhas.slice().sort((a, b) => contaDe(a) - contaDe(b)); imprimir(txtTalao({mesa: V.mesa, mesaNome: nomeMesa(V.mesa) + (c ? ' - Conta ' + c : ''), linhas: ls, desc: m.desc, contas: !c && nc > 1}, 'consulta'), 'caixa'); },
+  async consulta() { const m = mesa(V.mesa); if (!m) return; if (!(await exige('consulta'))) return; const nc = nContas(m), c = nc > 1 && V.conta > 0 ? V.conta : 0; const ls = c ? linhasConta(m, c) : m.linhas.slice().sort((a, b) => contaDe(a) - contaDe(b)); imprimirDocumento('consulta', txtTalao({mesa: V.mesa, mesaNome: nomeMesa(V.mesa) + (c ? ' - Conta ' + c : ''), linhas: ls, desc: m.desc, contas: !c && nc > 1}, 'consulta')); },
   anularConta() { limparMesa(V.mesa); },
   mudar() { transferir(V.mesa); },
   pagar() { const m = mesa(V.mesa); if (!m) return; const nc = nContas(m); if (nc > 1 && V.conta > 0) { const ls = linhasConta(m, V.conta); if (ls.length) pagar(V.mesa, ls.map(l => ({id: l.id, qtd: l.qtd})), V.conta); } else pagar(V.mesa); },
@@ -1535,7 +1551,8 @@ function enviarNovas(mid, quem) {
   novas.forEach(l => { const d = destLinha(l); (grupos[d] = grupos[d] || []).push(l); });
   const foram = [], op0 = V.func;
   if (quem) V.func = {nome: quem};
-  try { Object.keys(grupos).forEach(d => { if (d === 'nao') return; imprimir(txtCozinha(m, grupos[d], d), d, true, true); foram.push(nomeImp(d)); }); } finally { V.func = op0; }
+  const pedOn = docCfg('pedido').on;
+  try { Object.keys(grupos).forEach(d => { if (d === 'nao' || !pedOn) return; imprimirDocumento('pedido', txtCozinha(m, grupos[d], d), d, true); foram.push(nomeImp(d)); }); } finally { V.func = op0; }
   registo('pedido', (quem ? '(automático, 2 min parada) ' : '') + descLinhas(novas.map(l => ({...l, qtd: r2(l.qtd - (l.env || 0))}))) + (foram.length ? ' → ' + foram.join(' + ') : ''), {mesa: nomeMesa(mid)});
   novas.forEach(l => l.env = l.qtd);
   Dados.guardarMesa(mid);
@@ -1619,7 +1636,7 @@ function ouvirFilaPend(quer) {
 }
 function resumoTalao(txt) {
   if (txt === GAVETA) return 'Abrir a gaveta';
-  const ls_ = String(txt || '').split('\n').map(x => x.replace(/^[\x01-\x03]/, '').replace(/[\x00-\x1f]/g, '').trim()).filter(x => x && !/^[-=*. ]+$/.test(x));
+  const ls_ = String(txt || '').split('\n').map(x => x.replace(/^[\x01-\x04]/, '').replace(/[\x00-\x1f]/g, '').trim()).filter(x => x && !/^[-=*. ]+$/.test(x));
   return ls_.slice(0, 4).join(' · ').slice(0, 140);
 }
 function pintarFilaPend() {
@@ -1791,7 +1808,7 @@ async function fecharVenda(mid, m, st, ent, troco, sel, contaN, opts = {}) {
   v.num = await Dados.proxNum();
   Dados.guardarVenda(v);
   registo('pagar', 'Talão n.º ' + v.num + ' · ' + eur(v.total) + ' · ' + ({dinheiro: 'Dinheiro', mb: 'Multibanco', mbway: 'MB Way'}[st.m] || st.m) + (v.desc ? ' · desconto ' + eur(v.desc) : '') + (v.mesaNome && v.mesaNome !== nomeMesa(mid) ? ' (' + v.mesaNome.replace(nomeMesa(mid) + ' - ', '') + ')' : '') + (v.nif ? ' · NIF ' + v.nif : ''), {mesa: nomeMesa(mid)});
-  if (st.imp) imprimir(txtTalao(v, 'talao'), 'caixa');
+  if (st.imp) imprimirDocumento('talao', txtTalao(v, 'talao'));
   if (opts.parte != null && S.mesas[mid]) Dados.guardarMesa(mid);
   toast('✔ Conta fechada · N.º ' + v.num + (troco ? ' · troco ' + eur(troco) : ''), 4000);
   depoisDeRegistar();
@@ -1801,72 +1818,140 @@ async function fecharVenda(mid, m, st, ent, troco, sel, contaN, opts = {}) {
 const COLS = () => Math.max(32, Math.min(64, +(localStorage.getItem('cxi_cols') || localStorage.getItem('cda_txtc') || 42)));
 const ascii = t => String(t || '').replace(/[·•]/g, '-').replace(/[–—]/g, '-').replace(/€/g, 'EUR').replace(/½/g, '1/2').replace(/¼/g, '1/4').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\x20-\x7E]/g, '?');
 function wrapT(t, w) { const r = []; let c = ''; ascii(t).split(' ').forEach(p => { while (p.length > w) { if (c) { r.push(c); c = ''; } r.push(p.slice(0, w)); p = p.slice(w); } if ((c + ' ' + p).trim().length > w) { if (c) r.push(c); c = p; } else c = (c + ' ' + p).trim(); }); if (c) r.push(c); return r.length ? r : ['']; }
+// ---------- Documentos (Backoffice › Gestão › 🧾 Documentos) ----------
+// [chave, nome, descrição, [[opção, rótulo, valor por omissão, tipo]]]  tipo: b = sim/não, n = número, t = texto, i = impressora
+const LETRAS = [['normal', 'Normal'], ['negrito', 'Negrito'], ['alta', 'Alta (2× altura)'], ['grande', 'Grande (2× altura e largura)']];
+const LMARK = {normal: '\x02', negrito: '\x04', alta: '\x03', grande: '\x01'};
+const ASPETO = (cab) => [
+  ['colunas', 'Caracteres por linha', 42, 'n', [24, 64]], ['margemEsq', 'Espaços à esquerda', 0, 'n', [0, 12]],
+  ['margemTopo', 'Linhas em branco no início', 0, 'n', [0, 10]], ['avanco', 'Linhas em branco no fim (antes do corte)', 0, 'n', [0, 10]],
+  ['msgTopo', 'Mensagem fixa no topo', '', 't']].concat(cab ? [['lCab', 'Letra do nome da loja', 'grande', 'f']] : []);
+// [chave, nome, descrição, [[opção, rótulo, valor por omissão, tipo, (mín, máx)]]]  tipo: b sim/não, n número, t texto, i impressora, f letra
+const DOCS = [
+  ['pedido', '📤 Pedido para a cozinha / bar', 'Sai na impressora de cada artigo quando o pedido é enviado.', [
+    ['on', 'Imprimir os pedidos', true, 'b'], ['copias', 'Cópias', 1, 'n', [1, 5]], ['titulo', 'Título no topo (vazio = nome da impressora)', '', 't'],
+    ['lMesa', 'Letra da mesa', 'grande', 'f'], ['lArt', 'Letra dos artigos', 'grande', 'f'],
+    ['familias', 'Separar por famílias', true, 'b'], ['func', 'Mostrar o funcionário', true, 'b'], ['hora', 'Mostrar a hora', true, 'b'], ['precos', 'Mostrar os preços', false, 'b'],
+    ['rodape', 'Mensagem fixa no fim', '', 't']].concat(ASPETO(false))],
+  ['consulta', '🧾 Consulta de mesa (botão Conta)', 'A conta que se leva à mesa antes de pagar.', [
+    ['imp', 'Impressora', 'caixa', 'i'], ['copias', 'Cópias', 1, 'n', [1, 5]], ['titulo', 'Título', 'CONSULTA DE MESA', 't'],
+    ['cab', 'Cabeçalho com nome, morada e NIF da loja', true, 'b'], ['data', 'Mesa, data e hora', true, 'b'],
+    ['aQtd', 'Artigos: coluna da quantidade', true, 'b'], ['aPUn', 'Artigos: coluna do preço unitário', true, 'b'], ['aTot', 'Artigos: coluna do total', true, 'b'],
+    ['lTit', 'Letra do título', 'normal', 'f'], ['lArt', 'Letra dos artigos', 'normal', 'f'], ['lTot', 'Letra do TOTAL', 'grande', 'f'],
+    ['ivas', 'Quadro do IVA', true, 'b'], ['func', 'Mostrar "Atendido por"', true, 'b'],
+    ['rodape', 'Mensagem fixa no fim', 'Para pedir fatura indique o NIF', 't']].concat(ASPETO(true))],
+  ['talao', '💶 Talão de pagamento', 'Sai quando se fecha a conta (se "Imprimir talão" estiver ligado no pagamento).', [
+    ['imp', 'Impressora', 'caixa', 'i'], ['copias', 'Cópias', 1, 'n', [1, 5]], ['titulo', 'Título (o número vem a seguir)', 'TALAO N.', 't'],
+    ['cab', 'Cabeçalho com nome, morada e NIF da loja', true, 'b'], ['data', 'Mesa, data e hora', true, 'b'],
+    ['aQtd', 'Artigos: coluna da quantidade', true, 'b'], ['aPUn', 'Artigos: coluna do preço unitário', true, 'b'], ['aTot', 'Artigos: coluna do total', true, 'b'],
+    ['lTit', 'Letra do título', 'normal', 'f'], ['lArt', 'Letra dos artigos', 'normal', 'f'], ['lTot', 'Letra do TOTAL', 'grande', 'f'],
+    ['ivas', 'Quadro do IVA', true, 'b'], ['func', 'Mostrar "Atendido por"', true, 'b'],
+    ['rodape', 'Mensagem fixa no fim (vazio = o agradecimento da loja)', '', 't']].concat(ASPETO(true))],
+  ['fecho', '🖨️ Fecho do dia', 'Resumo das vendas do dia.', [['imp', 'Impressora', 'caixa', 'i'], ['copias', 'Cópias', 1, 'n', [1, 5]]]]
+];
+function docCfg(k) {
+  const d = DOCS.find(x => x[0] === k), o = {}; if (!d) return o;
+  const g = (S.cat.docs && S.cat.docs[k]) || {};
+  d[3].forEach(([c, , def]) => { o[c] = g[c] != null ? g[c] : def; });
+  if (g.colunas == null && o.colunas != null) o.colunas = COLS();
+  if (k === 'pedido' && g.lArt == null && g.grande === false) o.lArt = 'normal';
+  return o;
+}
+function acabarDoc(out, dc) {
+  const ml = Math.max(0, Math.min(12, +dc.margemEsq || 0)), r = [];
+  for (let i = 0; i < Math.min(10, +dc.margemTopo || 0); i++) r.push('\x02');
+  out.forEach(l => { const c = l.charCodeAt(0); r.push(c >= 1 && c <= 4 ? l[0] + ' '.repeat(ml) + l.slice(1) : ' '.repeat(ml) + l); });
+  for (let i = 0; i < Math.min(10, +dc.avanco || 0); i++) r.push('\x02');
+  return r.join('\n');
+}
+function imprimirDocumento(k, txt, dest, calado) {
+  const c = docCfg(k), n = Math.max(1, Math.min(5, +c.copias || 1)), d = dest || c.imp || 'caixa';
+  for (let i = 0; i < n; i++) imprimir(txt, d, true, calado || i > 0);
+}
 function txtTalao(v, tipo) {
-  const C = COLS(), B = '\x01', P = '\x02', out = [], L = t => out.push(t), A = t => ascii(String(t));
+  const dc = docCfg(tipo === 'consulta' ? 'consulta' : 'talao'), ml = Math.max(0, Math.min(12, +dc.margemEsq || 0));
+  const C = Math.max(24, (+dc.colunas || COLS()) - ml), out = [], A = t => ascii(String(t));
+  const L = (t, letra) => out.push((LMARK[letra] || '\x02') + t), Wd = letra => letra === 'grande' ? Math.floor(C / 2) : C;
   const ctr = (t, w) => { t = A(t); w = w || C; return ' '.repeat(Math.max(0, Math.floor((w - t.length) / 2))) + t; };
-  const lr = (a, b) => { a = A(a); b = A(b); return a.slice(0, C - b.length - 1).padEnd(C - b.length) + b; };
+  const lr = (a, b, w) => { w = w || C; a = A(a); b = A(b); if (a.length + b.length + 1 > w && a.length <= 8) return a + ' ' + b; return a.slice(0, w - b.length - 1).padEnd(w - b.length) + b; };
   const pts = '-'.repeat(C), lj = S.cat.loja || {};
-  L(B + ctr(lj.nome || 'Cozinha do Ave', Math.floor(C / 2)));
-  if (lj.morada) wrapT(lj.morada, C).forEach(x => L(P + ctr(x)));
-  if (lj.nif) L(P + ctr('NIF ' + lj.nif));
-  L(P + '');
-  L(P + ctr(tipo === 'consulta' ? 'CONSULTA DE MESA' : tipo === 'segunda' ? 'TALAO N. ' + v.num + ' (2a via)' : 'TALAO N. ' + v.num));
-  const quando = v.t || Date.now();
-  L(P + lr(v.mesaNome || nomeMesa(v.mesa), new Date(quando).toLocaleDateString('pt-PT') + ' ' + hhmm(quando)));
-  L(P + pts);
-  const wq = 5, wp = 7, wt = 8, wa = C - wq - wp - wt - 2;
-  L(P + 'Qtd'.padEnd(wq) + 'Artigo'.padEnd(wa) + ' ' + 'P.Un'.padStart(wp) + ' ' + 'Total'.padStart(wt));
-  L(P + pts);
+  if (String(dc.msgTopo || '').trim()) { wrapT(String(dc.msgTopo).trim(), C).forEach(x => L(ctr(x))); L(''); }
+  if (dc.cab) {
+    L(ctr(lj.nome || 'Cozinha do Ave', Wd(dc.lCab)), dc.lCab);
+    if (lj.morada) wrapT(lj.morada, C).forEach(x => L(ctr(x)));
+    if (lj.nif) L(ctr('NIF ' + lj.nif));
+    L('');
+  }
+  const tit = String(dc.titulo || '').trim(), wT = Wd(dc.lTit);
+  L(ctr(tipo === 'consulta' ? (tit || 'CONSULTA DE MESA') : (tit || 'TALAO N.') + ' ' + v.num + (tipo === 'segunda' ? ' (2a via)' : ''), wT), dc.lTit);
+  const quando = v.t || Date.now(), mn = v.mesaNome || nomeMesa(v.mesa);
+  if (dc.data) L(lr(mn, new Date(quando).toLocaleDateString('pt-PT') + ' ' + hhmm(quando))); else L(A(mn));
+  L(pts);
+  const W = Wd(dc.lArt), wq = dc.aQtd ? 5 : 0, wp = dc.aPUn ? 7 : 0, wt = dc.aTot ? 8 : 0, wa = Math.max(8, W - wq - (wp ? wp + 1 : 0) - (wt ? wt + 1 : 0));
+  const row = (q, n, pu, t) => (wq ? String(q).slice(0, wq - 1).padEnd(wq) : '') + String(n).padEnd(wa).slice(0, wa) + (wp ? ' ' + String(pu).padStart(wp) : '') + (wt ? ' ' + String(t).padStart(wt) : '');
+  L(row('Qtd', 'Artigo', 'P.Un', 'Total'), dc.lArt === 'grande' ? 'grande' : 'normal');
+  L(pts);
   const subt = r2(v.linhas.reduce((s, l) => s + l.qtd * l.preco, 0));
   if (v.semDetalhe) {
     const iv0 = resumoIva(v.linhas, 0, 1);
-    iv0.forEach(x => L(P + '1'.padEnd(wq) + ('Consumo' + (iv0.length > 1 ? ' (IVA ' + x.taxa + '%)' : '')).padEnd(wa).slice(0, wa) + ' ' + n2(x.total).padStart(wp) + ' ' + n2(x.total).padStart(wt)));
+    iv0.forEach(x => L(row('1', 'Consumo' + (iv0.length > 1 ? ' (IVA ' + x.taxa + '%)' : ''), n2(x.total), n2(x.total)), dc.lArt));
   }
   let ultCt = 0;
   if (!v.semDetalhe) v.linhas.forEach(l => {
-    if (v.contas && contaDe(l) !== ultCt) { ultCt = contaDe(l); L(P + '-- Conta ' + ultCt + ' --'); }
-    const q = (l.un === 'kg' ? nq(l.qtd) : nq(l.qtd)).slice(0, wq - 1), ns = wrapT(l.nome + (l.un === 'kg' && !/kg/i.test(l.nome) ? ' (kg)' : ''), wa);
-    ns.forEach((x, k) => L(P + (k ? ' '.repeat(wq) : q.padEnd(wq)) + x.padEnd(wa) + (k ? '' : ' ' + n2(l.preco).padStart(wp) + ' ' + n2(l.qtd * l.preco).padStart(wt))));
-    if (l.nota) wrapT('* ' + l.nota, C - wq).forEach(x => L(P + ' '.repeat(wq) + x));
+    if (v.contas && contaDe(l) !== ultCt) { ultCt = contaDe(l); L('-- Conta ' + ultCt + ' --'); }
+    const ns = wrapT(l.nome + (l.un === 'kg' && !/kg/i.test(l.nome) ? ' (kg)' : ''), wa);
+    ns.forEach((x, k) => L(k ? ' '.repeat(wq) + x : row(nq(l.qtd), x, n2(l.preco), n2(l.qtd * l.preco)), dc.lArt));
+    if (l.nota) wrapT('* ' + l.nota, C - wq).forEach(x => L(' '.repeat(wq) + x));
   });
-  L(P + pts);
+  L(pts);
   const dv = v.desc && typeof v.desc === 'object' ? descontoV({linhas: v.linhas, desc: v.desc}) : (+v.desc || 0);
-  if (dv > 0) { L(P + lr('Subtotal', n2(subt))); L(P + lr('Desconto', '-' + n2(dv))); }
-  const T = r2(subt - dv), tt = n2(T) + ' EUR', h = Math.floor(C / 2);
-  L(B + 'TOTAL'.padEnd(Math.max(6, h - tt.length)) + tt);
-  L(P + pts);
+  if (dv > 0) { L(lr('Subtotal', n2(subt))); L(lr('Desconto', '-' + n2(dv))); }
+  const T = r2(subt - dv);
+  L(lr('TOTAL', n2(T) + ' EUR', Wd(dc.lTot)), dc.lTot);
+  L(pts);
   const iv = resumoIva(v.linhas, dv, subt), c3 = Math.floor((C - 6) / 3);
-  L(P + 'Taxa'.padEnd(6) + 'Base'.padStart(c3) + 'IVA'.padStart(c3) + 'Total'.padStart(c3));
-  iv.forEach(x => L(P + (x.taxa + '%').padEnd(6) + n2(x.base).padStart(c3) + n2(x.iva).padStart(c3) + n2(x.total).padStart(c3)));
-  if (v.pag) {
-    L(P + pts);
-    L(P + lr((METODOS.find(x => x[0] === v.pag.m) || ['', v.pag.m])[1].replace(/^\S+\s/, ''), n2(v.pag.m === 'dinheiro' ? v.pag.entregue : T)));
-    if (v.pag.troco > 0) L(P + lr('Troco', n2(v.pag.troco)));
+  if (dc.ivas) {
+    L('Taxa'.padEnd(6) + 'Base'.padStart(c3) + 'IVA'.padStart(c3) + 'Total'.padStart(c3));
+    iv.forEach(x => L((x.taxa + '%').padEnd(6) + n2(x.base).padStart(c3) + n2(x.iva).padStart(c3) + n2(x.total).padStart(c3)));
   }
-  if (v.nif || v.nomeCli) { L(P + pts); if (v.nomeCli) L(P + 'Cliente: ' + A(v.nomeCli).slice(0, C - 9)); if (v.nif) L(P + 'NIF: ' + v.nif); }
-  if (v.anulada) { L(P + ''); L(B + ctr('ANULADO', h)); }
-  L(P + pts);
-  L(P + ctr('Documento interno - nao serve de fatura'));
-  if (tipo === 'consulta') { L(P + ''); L(P + ctr('Para pedir fatura indique o NIF')); }
-  L(P + ''); L(P + ctr(A((lj.rodape || 'Obrigado pela sua preferencia').toUpperCase())));
-  if (v.op) L(P + ctr('Atendido por ' + v.op));
-  return out.join('\n');
+  if (v.pag) {
+    L(pts);
+    L(lr((METODOS.find(x => x[0] === v.pag.m) || ['', v.pag.m])[1].replace(/^\S+\s/, ''), n2(v.pag.m === 'dinheiro' ? v.pag.entregue : T)));
+    if (v.pag.troco > 0) L(lr('Troco', n2(v.pag.troco)));
+  }
+  if (v.nif || v.nomeCli) { L(pts); if (v.nomeCli) L('Cliente: ' + A(v.nomeCli).slice(0, C - 9)); if (v.nif) L('NIF: ' + v.nif); }
+  if (v.anulada) { L(''); L(ctr('ANULADO', Math.floor(C / 2)), 'grande'); }
+  L(pts);
+  wrapT('Documento interno - nao serve de fatura', C).forEach(x => L(ctr(x)));
+  const rod = String(dc.rodape || '').trim();
+  if (tipo === 'consulta' && rod) { L(''); wrapT(rod, C).forEach(x => L(ctr(x))); }
+  L(''); (tipo !== 'consulta' && rod ? wrapT(rod, C) : [A((lj.rodape || 'Obrigado pela sua preferencia').toUpperCase())]).forEach(x => L(ctr(x)));
+  const quem = v.op || (tipo === 'consulta' ? opAtual() : '');
+  if (dc.func && quem) L(ctr('Atendido por ' + quem));
+  return acabarDoc(out.filter((x, i) => !(x === '\x02' + pts && out[i - 1] === '\x02' + pts)), dc);
 }
 function txtCozinha(m, novas, dest) {
-  const C = COLS(), B = '\x01', P = '\x02', h = Math.floor(C / 2), out = [], L = t => out.push(t);
-  if (dest) L(P + '*** ' + ascii(nomeImp(dest).toUpperCase()) + ' ***');
-  L(B + ascii(nomeMesa(m.id || V.mesa)).slice(0, h));
-  L(P + 'Pedido ' + hhmm(Date.now()) + (opAtual() ? ' - ' + ascii(opAtual()) : '')); L(P + '-'.repeat(C));
+  const dc = docCfg('pedido'), ml = Math.max(0, Math.min(12, +dc.margemEsq || 0)), C = Math.max(24, (+dc.colunas || COLS()) - ml), B = '\x01', P = '\x02', h = Math.floor(C / 2), out = [], L = t => out.push(t);
+  if (String(dc.msgTopo || '').trim()) { wrapT(String(dc.msgTopo).trim(), C).forEach(x => L(P + x)); L(P); }
+  const tit = String(dc.titulo || '').trim();
+  if (tit) L(P + '*** ' + ascii(tit.toUpperCase()) + ' ***'); else if (dest) L(P + '*** ' + ascii(nomeImp(dest).toUpperCase()) + ' ***');
+  L((LMARK[dc.lMesa] || B) + ascii(nomeMesa(m.id || V.mesa)).slice(0, dc.lMesa === 'grande' ? h : C));
+  const info = ['Pedido'].concat(dc.hora ? [hhmm(Date.now())] : []).join(' ') + (dc.func && opAtual() ? ' - ' + ascii(opAtual()) : '');
+  L(P + info); L(P + '-'.repeat(C));
+  const AL = LMARK[dc.lArt] || B, W = dc.lArt === 'grande' ? h : C;
   // agrupado por família, pela ordem dos separadores
   const vistos = new Set();
   novas = novas.filter(l => { if (!l.dg) return true; if (vistos.has(l.dg)) return false; vistos.add(l.dg); return true; }).map(l => l.dg ? {...l, nome: l.dn || l.nome, qtd: l.dq || 1, env: 0} : l);
-  fams().concat([{id: null}]).forEach(f => {
+  const linha = l => { const q = l.qtd - (l.env || 0); wrapT(nq(q) + (l.un === 'kg' ? 'kg' : 'x') + ' ' + l.nome + (nContas(m) > 1 && !l.dg ? ' (C' + contaDe(l) + ')' : '') + (dc.precos ? ' ' + n2(q * l.preco) : ''), W).forEach((x, k) => L(AL + (k ? '  ' : '') + x)); if (l.nota) wrapT('>> ' + l.nota, C).forEach(x => L(P + x)); };
+  if (dc.familias) fams().concat([{id: null}]).forEach(f => {
     const ls_ = novas.filter(l => f.id ? l.fam === f.id : !famPorId(l.fam)); if (!ls_.length) return;
     if (f.nome) L(P + '[' + ascii(f.nome.toUpperCase()) + ']');
-    ls_.forEach(l => { const q = l.qtd - (l.env || 0); wrapT(nq(q) + (l.un === 'kg' ? 'kg' : 'x') + ' ' + l.nome + (nContas(m) > 1 && !l.dg ? ' (C' + contaDe(l) + ')' : ''), h).forEach((x, k) => L(B + (k ? '  ' : '') + x)); if (l.nota) wrapT('>> ' + l.nota, C).forEach(x => L(P + x)); });
+    ls_.forEach(linha);
   });
+  else novas.forEach(linha);
   if (m.linhas.some(l => l.env && (!dest || destLinha(l) === dest))) { L(P + '-'.repeat(C)); L(P + '(acrescento ao pedido anterior)'); }
-  return out.join('\n');
+  if (String(dc.rodape || '').trim()) { L(P + '-'.repeat(C)); wrapT(String(dc.rodape).trim(), C).forEach(x => L(P + x)); }
+  return acabarDoc(out, dc);
 }
 
 // ---------- impressão ----------
@@ -1899,7 +1984,7 @@ function imprimir(txt, dest, grande, calado) {
   }
   if (m === 'ficheiro') { escposFicheiro(txt, dest); if (!calado) toast('🖨️ Enviado para a impressora: ' + nomeImp(dest || 'caixa') + '.'); return; }
   const a = $('#printArea');
-  a.innerHTML = '<pre>' + String(txt).split('\n').map(l => { const c = l.charCodeAt(0); const t = esc(l.replace(/^[\x01-\x03]/, '')); return c === 1 ? '<b>' + t + '</b>' : t; }).join('\n') + '</pre>';
+  a.innerHTML = '<pre>' + String(txt).split('\n').map(l => { const c = l.charCodeAt(0); const t = esc(l.replace(/^[\x01-\x04]/, '')); return c === 1 ? '<b style="font-size:1.4em">' + t + '</b>' : c === 3 ? '<span style="font-size:1.25em">' + t + '</span>' : c === 4 ? '<b>' + t + '</b>' : t; }).join('\n') + '</pre>';
   setTimeout(() => { try { window.print(); } catch (e) {} setTimeout(() => { a.innerHTML = ''; }, 1500); }, 60);
 }
 let filaUnsub = null; const filaVista = new Set();
@@ -1921,7 +2006,7 @@ function escposFicheiro(txt, dest) {
   const E = new TextEncoder(), parts = [new Uint8Array([0x1B, 0x40])];
   if (txt === GAVETA) { parts.push(new Uint8Array([0x1B, 0x70, 0x00, 0x32, 0xFA, 0x1B, 0x70, 0x01, 0x32, 0xFA])); return baixar(parts, 'caixa'); }
   String(txt).split('\n').forEach((l, k) => {
-    const m = l.charCodeAt(0), pre = m === 1 ? [0x1D, 0x21, 0x11, 0x1B, 0x45, 0x01] : m === 2 ? [0x1D, 0x21, 0x00, 0x1B, 0x45, 0x00] : [];
+    const m = l.charCodeAt(0), pre = m === 1 ? [0x1D, 0x21, 0x11, 0x1B, 0x45, 0x01] : m === 2 ? [0x1D, 0x21, 0x00, 0x1B, 0x45, 0x00] : m === 3 ? [0x1D, 0x21, 0x01, 0x1B, 0x45, 0x01] : m === 4 ? [0x1D, 0x21, 0x00, 0x1B, 0x45, 0x01] : [];
     if (pre.length) l = l.slice(1);
     parts.push(new Uint8Array((k ? [0x0D, 0x0A] : []).concat(pre))); if (l) parts.push(E.encode(ascii(l)));
   });
@@ -1983,7 +2068,7 @@ function ligarVendas() {
   const vd = $('#vd'); if (vd) vd.onchange = () => { if (vd.value) { V.diaFixo = vd.value !== hojeISO(); Dados.verVendas(vd.value); render(); } };
   document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => ({
     hoje() { V.diaFixo = false; Dados.verVendas(hojeISO()); render(); },
-    fecho() { imprimir(txtFecho(), 'caixa'); },
+    fecho() { imprimirDocumento('fecho', txtFecho()); },
     csv() { exportarCSV(); }
   })[b.dataset.v]());
   document.querySelectorAll('[data-ver]').forEach(b => b.onclick = () => verVenda(b.dataset.ver));
@@ -1997,7 +2082,7 @@ function verVenda(id) {
   <p class="muted">${esc((METODOS.find(x => x[0] === v.pag.m) || ['', v.pag.m])[1])}${v.pag.troco ? ' · entregue ' + eur(v.pag.entregue) + ' · troco ' + eur(v.pag.troco) : ''}${v.nif ? ' · NIF ' + esc(v.nif) : ''}${v.anulada ? ' · anulado ' + (v.anuladaPor ? 'por ' + esc(v.anuladaPor) + ' ' : '') + 'às ' + hhmm(v.anuladaEm || v.t) : ''}</p>
   <div class="row" style="justify-content:space-between"><div class="row">${v.anulada ? '' : '<button class="btn red" id="an">Anular</button><button class="btn" id="re">↩ Reabrir na mesa</button>'}</div><div class="row"><button class="btn" id="sv">🖨️ 2.ª via</button><button class="btn pri" id="fx">Fechar</button></div></div>`;
   d.querySelector('#fx').onclick = () => d.close();
-  d.querySelector('#sv').onclick = () => imprimir(txtTalao(v, 'segunda'), 'caixa');
+  d.querySelector('#sv').onclick = () => imprimir(txtTalao(v, 'segunda'), docCfg('talao').imp || 'caixa');
   const an = d.querySelector('#an');
   if (an) an.onclick = async () => {
     d.close();
@@ -2065,6 +2150,8 @@ function telaGestao() {
     <p class="muted">A ordem aqui é a ordem dos separadores no ecrã de venda. O IVA da família aplica-se aos artigos que não tenham IVA próprio.</p>`;
   } else if (V.gTab === 'sala') {
     corpo = telaEditorSala();
+  } else if (V.gTab === 'docs') {
+    corpo = telaDocs();
   } else if (V.gTab === 'func') {
     const fl = Array.isArray(S.cat.func) ? S.cat.func : [], sa = sairApos();
     corpo = `<div class="card"><h3>Funcionários</h3><p class="muted" style="margin-top:0">No frontoffice, cada funcionário entra com a sua password (só algarismos, para o teclado do ecrã). O nome fica nos talões, nos pedidos e nas vendas. ${fl.length ? '' : '<b>Enquanto não houver funcionários, o frontoffice abre sem password.</b>'}</p>
@@ -2103,9 +2190,44 @@ function telaGestao() {
     <div class="card"><h3>PIN do backoffice</h3><p class="muted" style="margin-top:0">Pedido para entrar no backoffice e, no frontoffice, para limpar mesas, anular e reabrir talões. ${S.cat.pin ? '<b style="color:#7ee2a2">PIN ativo.</b>' : 'Sem PIN.'}</p><div class="row"><button class="btn" data-g="pin">${S.cat.pin ? 'Mudar PIN' : 'Definir PIN'}</button>${S.cat.pin ? '<button class="btn red" data-g="semPin">Tirar PIN</button>' : ''}</div></div>
     <div class="card"><h3>Cópia de segurança dos artigos</h3><div class="row"><button class="btn" data-g="exp">⬇️ Guardar cópia (JSON)</button><label class="btn">⤒ Restaurar cópia (ou dados-*.json das encomendas)<input type="file" id="impj" accept=".json,application/json" hidden></label><button class="btn red" data-g="reset">Repor artigos de origem</button></div></div>`;
   }
-  return `<div class="pag"><div class="wrap" style="${V.gTab === 'sala' ? 'max-width:1400px' : ''}"><div class="tabs">${t('art', '🏷️ Artigos')}${t('ecra', '🖥️ Ecrã dos separadores')}${t('fam', '🎨 Famílias')}${t('sala', '🪑 Sala e mesas')}${t('bot', '🔘 Botões')}${t('func', '👥 Funcionários')}${t('def', '🔧 Definições')}</div>${corpo}</div></div>`;
+  return `<div class="pag"><div class="wrap" style="${V.gTab === 'sala' ? 'max-width:1400px' : ''}"><div class="tabs">${t('art', '🏷️ Artigos')}${t('ecra', '🖥️ Ecrã dos separadores')}${t('fam', '🎨 Famílias')}${t('sala', '🪑 Sala e mesas')}${t('bot', '🔘 Botões')}${t('func', '👥 Funcionários')}${t('docs', '🧾 Documentos')}${t('def', '🔧 Definições')}</div>${corpo}</div></div>`;
+}
+function previaDoc(k) {
+  const ms = sala().mesas, mid = (ms[4] || ms[0] || {id: 'm1'}).id, ps = S.cat.prod.filter(p => tipoDe(p) === 'art').slice(0, 4);
+  const ls_ = ps.map((p, i) => ({id: 'x' + i, c: 1, pid: p.id, fam: p.fam, nome: A(p).nome || nomeBtn(p), qtd: i === 1 ? 2 : 1, preco: precosDe(p).find(x => x > 0) || 2.5, iva: ivaDe(p), un: 'un', nota: i === 0 ? 'Sem sal' : '', env: 0}));
+  if (k === 'pedido') return txtCozinha({id: mid, linhas: ls_}, ls_, (impressoras()[0] || {}).id || 'cozinha');
+  if (k === 'consulta') return txtTalao({mesa: mid, linhas: ls_, desc: null}, 'consulta');
+  if (k === 'talao') { const sub = r2(ls_.reduce((a, l) => a + l.qtd * l.preco, 0)); return txtTalao({num: 123, t: Date.now(), mesa: mid, mesaNome: nomeMesa(mid), linhas: ls_, desc: 0, total: sub, pag: {m: 'dinheiro', entregue: Math.ceil(sub / 10) * 10, troco: r2(Math.ceil(sub / 10) * 10 - sub)}, op: opAtual() || 'Jorge'}, 'talao'); }
+  return txtFecho();
+}
+const htmlTalao = txt => String(txt).split('\n').map(l => { const c = l.charCodeAt(0), t = esc(l.replace(/^[\x01-\x04]/, '')); return c === 1 ? '<b class="tg">' + t + '</b>' : c === 3 ? '<b class="ta">' + t + '</b>' : c === 4 ? '<b>' + t + '</b>' : t; }).join('\n');
+function telaDocs() {
+  V.dDoc = V.dDoc || 'pedido';
+  const d = DOCS.find(x => x[0] === V.dDoc), c = docCfg(V.dDoc), imps = [['caixa', 'Caixa']].concat(impressoras().filter(i => i.id !== 'caixa').map(i => [i.id, i.nome]));
+  const campo = ([k, rot, , tp, fx]) => tp === 'b' ? `<label class="dchk"><input type="checkbox" data-dc="${k}" ${c[k] ? 'checked' : ''}> ${esc(rot)}</label>`
+    : tp === 'n' ? `<label class="fld">${esc(rot)}<select data-dc="${k}" data-num="1">${Array.from({length: fx[1] - fx[0] + 1}, (_, i) => fx[0] + i).map(n => `<option ${+c[k] === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`
+    : tp === 'f' ? `<label class="fld">${esc(rot)}<select data-dc="${k}">${LETRAS.map(([id, n]) => `<option value="${id}" ${c[k] === id ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`
+    : tp === 'i' ? `<label class="fld">${esc(rot)}<select data-dc="${k}">${imps.map(([id, n]) => `<option value="${esc(id)}" ${c[k] === id ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`
+    : `<label class="fld">${esc(rot)}<input data-dc="${k}" value="${esc(c[k])}" maxlength="60"></label>`;
+  return `<div class="docsW"><div class="card docsL">${DOCS.map(x => `<button class="btn ${x[0] === V.dDoc ? 'pri' : ''}" data-dd="${x[0]}">${x[1]}</button>`).join('')}
+    <p class="muted" style="font-size:12px;margin:8px 2px 0">O nome, a morada, o NIF e o agradecimento da loja mudam-se em 🔧 Definições.</p></div>
+    <div class="card"><h3 style="margin-top:0">${d[1]}</h3><p class="muted" style="margin-top:0">${esc(d[2])}</p><div class="docsF">${d[3].map(campo).join('')}</div>
+    <div class="row" style="margin-top:12px"><button class="btn" data-g="docTeste">🖨️ Imprimir um exemplo</button><button class="btn" data-g="docRepor">↺ Repor como estava</button></div></div>
+    <div class="card"><h3 style="margin-top:0">Pré-visualização</h3><pre class="prevT" id="prevT">${htmlTalao(previaDoc(V.dDoc))}</pre></div></div>`;
+}
+function ligarDocs() {
+  document.querySelectorAll('[data-dd]').forEach(b => b.onclick = () => { V.dDoc = b.dataset.dd; render(); });
+  document.querySelectorAll('[data-dc]').forEach(el => {
+    const guarda = () => {
+      const k = el.dataset.dc; S.cat.docs = S.cat.docs || {}; S.cat.docs[V.dDoc] = S.cat.docs[V.dDoc] || {};
+      S.cat.docs[V.dDoc][k] = el.type === 'checkbox' ? el.checked : el.dataset.num ? +el.value : el.value;
+      Dados.guardarCat(); const pv = document.getElementById('prevT'); if (pv) pv.innerHTML = htmlTalao(previaDoc(V.dDoc));
+    };
+    el.onchange = guarda; if (el.tagName === 'INPUT' && el.type !== 'checkbox') el.oninput = () => { clearTimeout(el._t); el._t = setTimeout(guarda, 400); };
+  });
 }
 function ligarGestao() {
+  if (V.gTab === 'docs') ligarDocs();
   document.querySelectorAll('[data-gt]').forEach(b => b.onclick = async () => { if (V.gTab === 'ecra' && b.dataset.gt !== 'ecra' && !(await ecPodeSair())) return; V.gTab = b.dataset.gt; render(); });
   document.querySelectorAll('[data-gf]').forEach(b => b.onclick = () => { V.gFam = b.dataset.gf; render(); });
   document.querySelectorAll('[data-ea]').forEach(b => b.onclick = () => editarArtigo(b.dataset.ea));
@@ -2158,6 +2280,8 @@ function ligarGestao() {
     botPadrao() { S.cat.botoes = BOT_PADRAO.slice(); Dados.guardarCat(); render(); },
     ...ACOES_SALA,
     novaFam() { editarFamilia(null); },
+    docTeste() { imprimirDocumento(V.dDoc, previaDoc(V.dDoc)); },
+    async docRepor() { if (!(await confirmar('Repor este documento?', 'Volta às opções de origem.', 'Repor'))) return; if (S.cat.docs) delete S.cat.docs[V.dDoc]; Dados.guardarCat(); render(); },
     gLoja() {
       S.cat.loja = {nome: $('#lnome').value.trim(), nif: $('#lnif').value.trim(), morada: $('#lmor').value.trim(), rodape: $('#lrod').value.trim()};
       Dados.guardarCat(); toast('Definições guardadas.'); render();
