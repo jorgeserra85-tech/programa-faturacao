@@ -954,7 +954,9 @@ function depoisDeRegistar() {
 // meia dose: na conta mostra "1/2" na quantidade e só o nome do artigo
 function meiaDe(l) {
   if (!l || l.un === 'kg' || l.dg) return '';
-  const n = String(l.nome || ''); let r = /^(?:1\/2|½|meia)(?: dose)?\s+(.+)$/i.exec(n) || /^(.+?)\s*\((?:1\/2|½|meia)(?: dose)?\)$/i.exec(n);
+  const n = String(l.nome || '');
+  if (/^mei[ao]\s+(de\s|lua|desfeita|noite|tarde|grade|manga)/i.test(n)) return ''; // nomes de pratos/bebidas, não meias doses
+  let r = /^(?:1\/2|½|meia|meio)(?: dose)?\s+(.+)$/i.exec(n) || /^(.+?)\s*\((?:1\/2|½|meia|meio)(?: dose)?\)$/i.exec(n);
   return r ? r[1] : '';
 }
 function porEnviarAgora() { const m = V.tela === 'venda' && V.mesa && S.mesas[V.mesa]; return !!(m && m.linhas.some(l => l.qtd > (l.env || 0))); }
