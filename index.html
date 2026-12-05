@@ -325,13 +325,15 @@ tr.anul td{opacity:.45;text-decoration:line-through}
 dialog{border:0;border-radius:16px;padding:18px;background:#20262e;color:var(--txt);width:min(460px,94vw);max-height:92vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.6)}
 dialog.lg{width:min(720px,96vw)}
 dialog::backdrop{background:rgba(5,8,12,.7)}
-dialog.lado{margin:auto max(2vw,10px) auto auto;width:min(340px,92vw);background:#2b313a;border-radius:14px}
-dialog.lado::backdrop{background:rgba(5,8,12,.35)}
-.ladoT{font:700 15px "Source Sans 3",sans-serif;color:var(--mut);text-transform:uppercase;margin-bottom:8px}
-.ladoL{display:flex;flex-direction:column;border-left:4px solid #fff;margin-left:4px}
-.ladoL button{display:flex;justify-content:space-between;align-items:center;background:transparent;border:0;border-bottom:1px solid #3e4652;padding:18px 14px;text-align:left}
-.ladoL button b{font:800 20px "Source Sans 3",sans-serif;letter-spacing:.3px}
-.ladoL button small{color:var(--mut);font-size:14px}
+dialog.lado{margin:auto;width:min(560px,94vw);background:#2b313a;border-radius:18px;padding:22px 24px}
+dialog.lado::backdrop{background:rgba(5,8,12,.55)}
+.ladoT{font:800 22px "Source Sans 3",sans-serif;color:#fff;text-transform:uppercase;margin-bottom:12px;text-align:center}
+.ladoL{display:flex;flex-direction:column;gap:10px}
+.ladoL button{display:flex;justify-content:space-between;align-items:center;background:#3a4452;border:2px solid #4a5666;border-radius:14px;padding:26px 24px;text-align:left;min-height:86px}
+.ladoL button:active{background:var(--acc);color:#1a1208}
+.ladoL button b{font:900 28px "Source Sans 3",sans-serif;letter-spacing:.3px}
+.ladoL button small{color:#ffd08a;font-size:24px;font-weight:800}
+dialog.lado #vx{font-size:20px;padding:16px}
 .ladoL button:active{background:#3a4452}
 .prl{display:grid;grid-template-columns:62px minmax(0,1fr) minmax(0,1.3fr) 36px;gap:8px;align-items:center;margin-top:6px}
 .prl span{color:var(--mut);font-size:14px}
@@ -555,7 +557,7 @@ const PERMS = [
   ['pagar', 'Pagar / fechar contas', true],
   ['parcial', 'Pagamento parcial (separar / dividir)', true],
   ['transferir', 'Transferir mesas e artigos', true],
-  ['apagar', 'Apagar artigos já enviados à cozinha', true],
+  ['apagar', 'Anular artigos já enviados à cozinha / bar', true],
   ['desconto', 'Fazer descontos', false],
   ['preco', 'Mudar preço e fazer ofertas', false],
   ['gaveta', 'Abrir a gaveta', true],
@@ -571,6 +573,17 @@ function pode(k) {
   if (V.modo === 'back' || !V.func || !funcs().length) return true;
   const f = funcs().find(x => x.id === V.func.id); if (!f) return true;
   return permDe(f, k);
+}
+// Anular artigos já enviados: 3 maneiras, escolhidas em cada funcionário
+const MODOS_ANULAR = [['pass', '🔒 Pede a password de quem tem permissão'], ['confirmar', '❓ Pergunta "Anular?" e anula'], ['livre', '✔ Anula logo, sem perguntar']];
+function modoAnularDe(f) { return f.anular || (permDe(f, 'apagar') ? 'livre' : 'pass'); }
+async function exigeAnular(txt) {
+  if (V.modo === 'back' || !V.func || !funcs().length) return true;
+  const f = funcs().find(x => x.id === V.func.id); if (!f) return true;
+  const md = modoAnularDe(f);
+  if (md === 'livre') return true;
+  if (md === 'confirmar') return confirmar('Anular?', txt || 'Este artigo já foi enviado para a cozinha / bar.', 'Anular');
+  return exige('apagar');
 }
 // Sem permissão: autoriza o PIN do backoffice OU a password de um funcionário que tenha essa permissão
 async function exige(k) {
@@ -1118,6 +1131,12 @@ async function sairFunc() {
   V.func = null; localStorage.removeItem('cxi_func'); V.modo = null; render();
 }
 document.addEventListener('keydown', ev => {
+  if ((ev.key === 'Backspace' || ev.key === 'Delete') && V.tela === 'venda' && V.mesa && !document.querySelector('dialog[open]') && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) {
+    ev.preventDefault();
+    const m = mesa(V.mesa); if (!m || !m.linhas.length) return;
+    if (!linhaSel()) { const ls_ = nContas(m) > 1 && V.conta > 0 ? linhasConta(m, V.conta) : m.linhas; const u = ls_[ls_.length - 1]; if (!u) return; V.sel = u.id; }
+    ACOES.apagar(); return;
+  }
   if (ev.key !== 'Escape' || V.modo !== 'front' || document.querySelector('dialog[open]') || $('#lg')) return;
   ev.preventDefault(); sairFunc();
 });
@@ -1381,17 +1400,18 @@ function pedirNumero({titulo, valor, sufixo = '', decimal = true, info = '', rap
 
 // ---------- PIN da gestão ----------
 function editarPermissoes(f) {
-  const p = {...permPadrao(), ...(f.perm || {})}, d = $('#dlg'); d.className = '';
+  const p = {...permPadrao(), ...(f.perm || {})}, d = $('#dlg'); d.className = ''; let an = modoAnularDe(f);
   const pinta = () => {
     d.innerHTML = `<h2>🔑 Permissões · ${esc(f.nome)}</h2><p class="muted" style="margin-top:0">O que este funcionário pode fazer no frontoffice. O que não puder, a caixa pede o PIN do responsável.</p>
-    ${PERMS.map(([k, t]) => `<label style="display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #333c48"><input type="checkbox" data-pk="${k}" ${p[k] ? 'checked' : ''} style="width:24px;height:24px"> <span style="font-size:16px">${esc(t)}</span></label>`).join('')}
+    ${PERMS.map(([k, t]) => k === 'apagar' ? `<div style="padding:9px 0;border-bottom:1px solid #333c48"><div style="font-size:16px;margin-bottom:6px">${esc(t)}</div><div class="row" style="gap:6px;flex-wrap:wrap">${MODOS_ANULAR.map(([v, n]) => `<button class="btn sm ${an === v ? 'pri' : ''}" data-an="${v}">${esc(n)}</button>`).join('')}</div></div>` : `<label style="display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #333c48"><input type="checkbox" data-pk="${k}" ${p[k] ? 'checked' : ''} style="width:24px;height:24px"> <span style="font-size:16px">${esc(t)}</span></label>`).join('')}
     <div class="row" style="margin-top:12px;justify-content:space-between"><div class="row"><button class="btn sm" id="pt">Tudo</button><button class="btn sm" id="pn">Nada</button><button class="btn sm" id="pd">Normal</button></div><div class="row"><button class="btn" id="px">Cancelar</button><button class="btn pri" id="ps">Guardar</button></div></div>`;
     d.querySelectorAll('[data-pk]').forEach(c => c.onchange = () => { p[c.dataset.pk] = c.checked; });
-    d.querySelector('#pt').onclick = () => { PERMS.forEach(([k]) => p[k] = true); pinta(); };
-    d.querySelector('#pn').onclick = () => { PERMS.forEach(([k]) => p[k] = false); pinta(); };
-    d.querySelector('#pd').onclick = () => { Object.assign(p, permPadrao()); pinta(); };
+    d.querySelectorAll('[data-an]').forEach(b => b.onclick = () => { an = b.dataset.an; p.apagar = an !== 'pass'; pinta(); });
+    d.querySelector('#pt').onclick = () => { PERMS.forEach(([k]) => p[k] = true); an = 'livre'; pinta(); };
+    d.querySelector('#pn').onclick = () => { PERMS.forEach(([k]) => p[k] = false); an = 'pass'; pinta(); };
+    d.querySelector('#pd').onclick = () => { Object.assign(p, permPadrao()); an = 'livre'; pinta(); };
     d.querySelector('#px').onclick = () => d.close();
-    d.querySelector('#ps').onclick = () => { f.perm = {...p}; Dados.guardarCat(); d.close(); render(); toast('Permissões de ' + f.nome + ' guardadas.'); };
+    d.querySelector('#ps').onclick = () => { p.apagar = an !== 'pass'; f.perm = {...p}; f.anular = an; Dados.guardarCat(); d.close(); render(); toast('Permissões de ' + f.nome + ' guardadas.'); };
   };
   pinta(); abrirDlg(d);
 }
@@ -1429,7 +1449,7 @@ const ACOES = {
   mensagem() { escreverMensagem(); },
   async apagar() {
     const m = mesa(V.mesa), l = linhaSel(); if (!l) return;
-    if ((l.env || 0) > 0 && !(await exige('apagar'))) return;
+    if ((l.env || 0) > 0 && !(await exigeAnular('Anular ' + (meiaDe(l) ? '1/2 ' + meiaDe(l) : l.nome) + '? Já foi enviado para a cozinha / bar.'))) return;
     registo('apagar', descLinhas([{...l, qtd: l.qtd > 1 && l.un !== 'kg' ? 1 : l.qtd}]) + ' (' + eur(l.preco) + ')' + ((l.env || 0) > 0 ? ' — já tinha ido para a cozinha' : ''), {mesa: nomeMesa(V.mesa)});
     const envA = l.env || 0;
     if (l.qtd > 1 && l.un !== 'kg') l.qtd = r2(l.qtd - 1), l.env = Math.min(l.env || 0, l.qtd);
@@ -1528,14 +1548,14 @@ function editarLinha() {
     ${nContas(m) > 1 ? `<div class="fld" style="margin-top:12px">Está na conta</div><div class="chips">${Array.from({length: nContas(m)}, (_, k) => k + 1).map(c => `<button data-lc="${c}" style="${contaDe(l) === c ? 'background:var(--acc);color:#1a1208;border-color:var(--acc)' : ''}">Conta ${c}</button>`).join('')}</div>` : ''}
     <button class="btn" id="dv" style="width:100%;margin-top:12px">➗ Dividir por contas</button>
     <div class="row" style="margin-top:14px;justify-content:space-between"><button class="btn red" id="rm">🗑️ Retirar</button><button class="btn pri" id="ok">Feito</button></div>`;
-    d.querySelector('#qm').onclick = async () => { if ((l.env || 0) >= l.qtd && !(await exige('apagar'))) return; const p = l.un === 'kg' ? 0.1 : 1; if (l.qtd - p > 0) { if ((l.env || 0) >= l.qtd) { registo('apagar', '−' + nq(p) + ' ' + l.nome + ' — já tinha ido para a cozinha', {mesa: nomeMesa(V.mesa)}); anularEnviados(V.mesa, [{l, q: p}]); } l.qtd = r2(l.qtd - p); l.env = Math.min(l.env || 0, l.qtd); pinta(); } };
+    d.querySelector('#qm').onclick = async () => { if ((l.env || 0) >= l.qtd && !(await exigeAnular('Anular 1 ' + l.nome + '? Já foi enviado para a cozinha / bar.'))) return; const p = l.un === 'kg' ? 0.1 : 1; if (l.qtd - p > 0) { if ((l.env || 0) >= l.qtd) { registo('apagar', '−' + nq(p) + ' ' + l.nome + ' — já tinha ido para a cozinha', {mesa: nomeMesa(V.mesa)}); anularEnviados(V.mesa, [{l, q: p}]); } l.qtd = r2(l.qtd - p); l.env = Math.min(l.env || 0, l.qtd); pinta(); } };
     d.querySelector('#qp').onclick = () => { l.qtd = r2(l.qtd + (l.un === 'kg' ? 0.1 : 1)); pinta(); };
     d.querySelector('#qk').onclick = async () => { const v = await pedirNumero({titulo: 'Quantidade', valor: l.qtd, decimal: l.un === 'kg', sufixo: l.un === 'kg' ? 'kg' : ''}); if (v > 0) { l.qtd = v; l.env = Math.min(l.env || 0, v); } pinta(); };
     d.querySelector('#pr').onclick = async () => { if (!(await exige('preco'))) return; const v = await pedirNumero({titulo: 'Preço unitário', valor: l.preco, sufixo: '€'}); if (v != null) { registo('preco', l.nome + ': ' + eur(l.preco) + ' → ' + eur(r2(v)), {mesa: nomeMesa(V.mesa)}); l.preco = r2(v); } pinta(); };
     d.querySelector('#of').onclick = async () => { if (!(await exige('preco'))) return; registo('oferta', descLinhas([l]) + ' (era ' + eur(l.preco) + ')', {mesa: nomeMesa(V.mesa)}); l.preco = 0; l.nota = (l.nota ? l.nota + ' · ' : '') + 'Oferta'; pinta(); };
     d.querySelector('#nt').oninput = e => { l.nota = e.target.value; };
     d.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { l.nota = l.nota ? l.nota + ', ' + b.dataset.n : b.dataset.n; pinta(); });
-    d.querySelector('#rm').onclick = async () => { if ((l.env || 0) > 0 && !(await exige('apagar'))) return; registo('apagar', descLinhas([l]) + ' (' + eur(l.qtd * l.preco) + ')' + ((l.env || 0) > 0 ? ' — já tinha ido para a cozinha' : ''), {mesa: nomeMesa(V.mesa)}); anularEnviados(V.mesa, [{l, q: l.env || 0}]); m.linhas = m.linhas.filter(x => x !== l); V.sel = null; d.close(); };
+    d.querySelector('#rm').onclick = async () => { if ((l.env || 0) > 0 && !(await exigeAnular('Retirar ' + l.nome + '? Já foi enviado para a cozinha / bar.'))) return; registo('apagar', descLinhas([l]) + ' (' + eur(l.qtd * l.preco) + ')' + ((l.env || 0) > 0 ? ' — já tinha ido para a cozinha' : ''), {mesa: nomeMesa(V.mesa)}); anularEnviados(V.mesa, [{l, q: l.env || 0}]); m.linhas = m.linhas.filter(x => x !== l); V.sel = null; d.close(); };
     d.querySelectorAll('[data-lc]').forEach(b => b.onclick = () => { l.c = +b.dataset.lc; pinta(); });
     d.querySelector('#dv').onclick = () => { d.onclose = null; d.close(); Dados.guardarMesa(V.mesa); dividirLinha(m, l); };
     d.querySelector('#ok').onclick = () => d.close();
@@ -1976,7 +1996,6 @@ function txtCozinha(m, novas, dest) {
     ls_.forEach(linha);
   });
   else novas.forEach(linha);
-  if (m.linhas.some(l => l.env && (!dest || destLinha(l) === dest))) { L(P + '-'.repeat(C)); L(P + '(acrescento ao pedido anterior)'); }
   if (String(dc.rodape || '').trim()) { L(P + '-'.repeat(C)); wrapT(String(dc.rodape).trim(), C).forEach(x => L(P + x)); }
   return acabarDoc(out, dc);
 }
