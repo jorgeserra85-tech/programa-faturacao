@@ -73,6 +73,7 @@ dialog.lg.xdlg{width:min(1000px,97vw)}
 .meiaL{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px;padding:10px 12px;border:2px solid #3b4654;border-radius:12px;background:#1a2027}
 .meiaL label{display:flex;gap:8px;align-items:center}.meiaL input[type=checkbox]{width:24px;height:24px}
 .meiaL select{flex:1;min-width:150px;font-size:16px;padding:8px;border-radius:8px;background:#11161b;color:#fff;border:1px solid #3b4654}.meiaL select:disabled{opacity:.4}
+.escP{display:grid;gap:10px}.escP button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:18px 20px;border-radius:14px;border:2px solid #3b4654;background:#2c3541;color:#fff;font-size:22px;font-weight:800;text-align:left}.escP button small{font-size:14px;font-weight:500;color:#c9ced4}.escP button:active{border-color:var(--acc)}
 .prod .seta{position:absolute;right:8px;bottom:4px;font-size:22px;opacity:.6}
 .prod.voltar{background:#2b313a!important;color:#fff;border-style:dashed;align-items:center;justify-content:center;font-size:18px}
 .prods.cols{grid-auto-rows:minmax(var(--tile-h),1fr)}
@@ -859,6 +860,7 @@ async function ligarNuvem() {
     docs.forEach((d, k) => { if (k.startsWith('m-')) ms[k.slice(2)] = d; });
     S.mesas = ms;
     ls.set('cxi_cat', S.cat); ls.set('cxi_mesas', S.mesas); ls.set('cxi_num', S.num);
+    if (!filaUnsub && meuPosto()) vigiarFila();
     if (!$('dialog[open]') && !V.arrastar) render(); else V.pendente = true;
   }, e => { erroNuvem(e); if (S.modo === 'nuvem' && primeiro) arrancarLocal(); });
   Dados.verVendas(S.dia);
@@ -1085,7 +1087,7 @@ function ligarPagto() {
     else if (a === 'tudoSD') pagar(V.mesa, null, 0, {semDetalhe: true});
     else if (a === 'p1') pagaC(1, false); else if (a === 'p1SD') pagaC(1, true);
     else if (a === 'pk') pagaC(k, false); else if (a === 'pkSD') pagaC(k, true);
-    else if (a === 'imprimir') { if (!(await exige('consulta'))) return; const nc = nContas(m); imprimirDocumento('consulta', txtTalao({mesa: V.mesa, linhas: m.linhas.slice().sort((x, y) => contaDe(x) - contaDe(y)), desc: m.desc, contas: nc > 1}, 'consulta')); }
+    else if (a === 'imprimir') { if (!(await exige('consulta'))) return; if (!(await prepConsulta())) return; const nc = nContas(m); imprimirDocumento('consulta', txtTalao({mesa: V.mesa, linhas: m.linhas.slice().sort((x, y) => contaDe(x) - contaDe(y)), desc: m.desc, contas: nc > 1}, 'consulta')); }
     else if (a === 'dividir') { const n = await pedirNumero({titulo: 'Número de refeições', decimal: false, info: 'Em quantas partes iguais se divide a conta (2 a 20).'}); if (!n || n < 2) return; m.div = {n: Math.min(20, Math.round(n)), fix: {}, pagos: {}}; Dados.guardarMesa(V.mesa); render(); }
     else if (a === 'manual') toast('Carregue em ✎ Valor na conta que paga um valor diferente; as outras repartem o resto.', 4500);
     else if (a === 'semDiv') { delete m.div; Dados.guardarMesa(V.mesa); render(); }
@@ -1110,7 +1112,7 @@ async function acaoMesa(id, mid) {
   const m = mesa(mid);
   if (!m || !m.linhas.length) { render(); toast(nomeMesa(mid) + ' está livre.'); return; }
   render();
-  if (id === 'consulta') { if (await exige('consulta')) imprimirDocumento('consulta', txtTalao({mesa: mid, linhas: m.linhas, desc: m.desc}, 'consulta')); if (!m.cp) { m.cp = Date.now(); Dados.guardarMesa(mid); } }
+  if (id === 'consulta') { if ((await exige('consulta')) && (await prepConsulta())) imprimirDocumento('consulta', txtTalao({mesa: mid, linhas: m.linhas, desc: m.desc}, 'consulta')); if (!m.cp) { m.cp = Date.now(); Dados.guardarMesa(mid); } }
   else if (id === 'pagar') pagar(mid);
   else if (id === 'parcial') abrirPagto(mid);
   else if (id === 'transferir') transferir(mid);
@@ -1675,7 +1677,7 @@ const ACOES = {
   },
   cozinha() { enviarCozinha(V.mesa); },
   parcial() { abrirPagto(V.mesa); },
-  async consulta() { const m = mesa(V.mesa); if (!m) return; if (!(await exige('consulta'))) return; const nc = nContas(m), c = nc > 1 && V.conta > 0 ? V.conta : 0; const ls = c ? linhasConta(m, c) : m.linhas.slice().sort((a, b) => contaDe(a) - contaDe(b)); imprimirDocumento('consulta', txtTalao({mesa: V.mesa, mesaNome: nomeMesa(V.mesa) + (c ? ' - Conta ' + c : ''), linhas: ls, desc: m.desc, contas: !c && nc > 1}, 'consulta')); },
+  async consulta() { const m = mesa(V.mesa); if (!m) return; if (!(await exige('consulta'))) return; if (!(await prepConsulta())) return; const nc = nContas(m), c = nc > 1 && V.conta > 0 ? V.conta : 0; const ls = c ? linhasConta(m, c) : m.linhas.slice().sort((a, b) => contaDe(a) - contaDe(b)); imprimirDocumento('consulta', txtTalao({mesa: V.mesa, mesaNome: nomeMesa(V.mesa) + (c ? ' - Conta ' + c : ''), linhas: ls, desc: m.desc, contas: !c && nc > 1}, 'consulta')); },
   anularConta() { limparMesa(V.mesa); },
   mudar() { transferir(V.mesa); },
   pagar() { const m = mesa(V.mesa); if (!m) return; const nc = nContas(m); if (nc > 1 && V.conta > 0) { const ls = linhasConta(m, V.conta); if (ls.length) pagar(V.mesa, ls.map(l => ({id: l.id, qtd: l.qtd})), V.conta); } else pagar(V.mesa); },
@@ -2139,7 +2141,8 @@ function docCfg(k) {
   if (g.colunas == null && o.colunas != null) o.colunas = COLS();
   if (k === 'pedido' && g.lArt == null && g.grande === false) o.lArt = 'normal';
   // consulta impressa na impressora deste PC: caracteres e margem desta impressora
-  if (k === 'consulta' && localStorage.getItem('cxi_consLocal')) { const c = +localStorage.getItem('cxi_consCols'), mg = localStorage.getItem('cxi_consMarg'); if (c) o.colunas = c; if (mg != null) o.margemEsq = +mg; }
+  if (k === 'consulta' && V.consPosto) { if (+V.consPosto.cols) o.colunas = +V.consPosto.cols; if (V.consPosto.marg != null) o.margemEsq = +V.consPosto.marg; }
+  else if (k === 'consulta' && localStorage.getItem('cxi_consLocal')) { const c = +localStorage.getItem('cxi_consCols'), mg = localStorage.getItem('cxi_consMarg'); if (c) o.colunas = c; if (mg != null) o.margemEsq = +mg; }
   return o;
 }
 function acabarDoc(out, dc) {
@@ -2149,10 +2152,37 @@ function acabarDoc(out, dc) {
   for (let i = 0; i < Math.min(10, +dc.avanco || 0); i++) r.push('\x02');
   return r.join('\n');
 }
+
+// ---------- postos com impressora própria (ex.: POS2-PC) para a consulta de mesa ----------
+const postosImp = () => (Array.isArray(S.cat.postos) ? S.cat.postos : []).filter(p => p && p.id && p.share);
+const meuPosto = () => { const sh = localStorage.getItem('cxi_consLocal'); return sh ? postosImp().find(p => p.id === localStorage.getItem('cxi_postoId')) || null : null; };
+// no telemóvel: se houver postos, pergunta onde imprimir a conta. false = cancelou
+function prepConsulta() {
+  V.consPosto = null;
+  const pl = postosImp(); if (!pl.length || localStorage.getItem('cxi_consLocal') || !ehTelemovel()) return Promise.resolve(true);
+  return new Promise(res => {
+    const d = $('#dlg2'); d.className = 'lado';
+    const nomeCx = nomeImp(docCfg('consulta').imp || 'caixa');
+    d.innerHTML = `<h2 style="text-align:center;margin:4px 0 14px">🧾 Imprimir a conta em…</h2>
+      <div class="escP"><button data-ps="">🖨️ ${esc(nomeCx)}<small>a impressora de sempre</small></button>${pl.map(p => `<button data-ps="${esc(p.id)}">🖥️ ${esc(p.nome)}<small>impressora desse PC</small></button>`).join('')}</div>
+      <button class="btn" id="psx" style="width:100%;margin-top:12px;padding:14px;font-size:18px">Cancelar</button>`;
+    let ok = false;
+    d.querySelectorAll('[data-ps]').forEach(b => b.onclick = () => { ok = true; V.consPosto = b.dataset.ps ? pl.find(p => p.id === b.dataset.ps) : null; d.close(); });
+    d.querySelector('#psx').onclick = () => d.close();
+    d.addEventListener('close', () => res(ok), {once: true});
+    abrirDlg(d);
+  });
+}
 function imprimirDocumento(k, txt, dest, calado) {
   if (k === 'consulta' && V.mesa && S.mesas[V.mesa] && !S.mesas[V.mesa].cp) { S.mesas[V.mesa].cp = Date.now(); Dados.guardarMesa(V.mesa); }
   const c = docCfg(k), n = Math.max(1, Math.min(5, +c.copias || 1)), d = dest || c.imp || 'caixa';
   // este PC tem a sua própria impressora para a consulta de mesa (partilha do Windows, pelo imprimir-talao.bat deste PC)
+  if (k === 'consulta' && V.consPosto) {   // escolhido no telemóvel: vai pela internet para o PC desse posto
+    const ps = V.consPosto; V.consPosto = null;
+    if (S.modo !== 'nuvem') { toast('Sem ligação à base de dados: não dá para enviar para ' + ps.nome + '.'); return; }
+    for (let i = 0; i < n; i++) { const id = 'fila-' + Date.now() + '-' + i + '-' + Math.random().toString(36).slice(2, 7); F.setDoc(F.doc(FS, 'fila', id), {txt: String(txt), dest: 'posto:' + ps.id, t: Date.now(), de: opAtual()}).then(() => {}, erroNuvem); }
+    toast('🖨️ Consulta enviada para ' + ps.nome + '.'); return;
+  }
   const cl = k === 'consulta' && localStorage.getItem('cxi_consLocal');
   if (cl) { const ar = +localStorage.getItem('cxi_consCols') || 42; for (let i = 0; i < n; i++) escposFicheiro(txt, cl, ar); toast('🖨️ Consulta enviada para a impressora deste PC (' + cl + ').'); return; }
   for (let i = 0; i < n; i++) imprimir(txt, d, true, calado || i > 0);
@@ -2299,16 +2329,21 @@ function imprimir(txt, dest, grande, calado) {
 }
 let filaUnsub = null; const filaVista = new Set();
 function vigiarFila() {
-  const quer = S.modo === 'nuvem' && modoImp() === 'ficheiro';
+  const caixa = modoImp() === 'ficheiro', posto = meuPosto();
+  const quer = S.modo === 'nuvem' && (caixa || posto);
   if (!quer) { if (filaUnsub) { filaUnsub(); filaUnsub = null; } return; }
   if (filaUnsub) return;
   filaUnsub = F.onSnapshot(F.collection(FS, 'fila'), sn => {
+    const eu = meuPosto(), souCaixa = modoImp() === 'ficheiro';
     sn.docs.slice().sort((a, b) => (a.data().t || 0) - (b.data().t || 0)).forEach(d => {
-      if (filaVista.has(d.id)) return; filaVista.add(d.id); const j = d.data();
+      const j = d.data(), dest = j.dest || 'caixa', pPosto = /^posto:/.test(dest);
+      if (pPosto ? !(eu && dest === 'posto:' + eu.id) : !souCaixa) return;   // cada PC só imprime o que é seu
+      if (filaVista.has(d.id)) return; filaVista.add(d.id);
       F.deleteDoc(F.doc(FS, 'fila', d.id)).catch(() => {});
       if (Date.now() - (j.t || 0) > 12 * 3600 * 1000) return;
-      escposFicheiro(j.txt || '', j.dest || 'caixa');
-      if (j.txt !== GAVETA) toast('🖨️ Recebido e impresso: ' + nomeImp(j.dest || 'caixa'));
+      if (pPosto) { escposFicheiro(j.txt || '', eu.share, +eu.cols || 42); toast('🖨️ Conta recebida de ' + (j.de || 'telemóvel') + ' e impressa.'); return; }
+      escposFicheiro(j.txt || '', dest);
+      if (j.txt !== GAVETA) toast('🖨️ Recebido e impresso: ' + nomeImp(dest));
     });
   }, erroNuvem);
 }
@@ -2715,6 +2750,7 @@ function telaGestao() {
       <option value="sistema" ${mi === 'sistema' ? 'selected' : ''}>Impressora do sistema (janela de impressão)</option>
       <option value="nao" ${mi === 'nao' ? 'selected' : ''}>Não imprimir</option></select></label>
       <label class="fld" style="margin-top:10px">Consulta de mesa (botão CONTA) — imprimir sempre na impressora deste PC<input id="lcons" value="${esc(localStorage.getItem('cxi_consLocal') || '')}" placeholder="nome da partilha da impressora, ex.: pos (vazio = normal)"></label>
+      <label class="fld" style="margin-top:8px">Nome deste PC (aparece nos telemóveis para escolherem onde imprimir a conta)<input id="lcnome" value="${esc((meuPosto() || {}).nome || '')}" placeholder="ex.: POS2-PC (vazio = os telemóveis não o mostram)"></label>
       <div class="g2" style="margin-top:8px"><label class="fld">Caracteres por linha dessa impressora<input id="lccol" type="number" min="24" max="48" value="${esc(localStorage.getItem('cxi_consCols') || '42')}"></label><label class="fld">Espaços à esquerda<input id="lcmar" type="number" min="0" max="8" value="${esc(localStorage.getItem('cxi_consMarg') || '0')}"></label></div>
       <div class="row" style="margin-top:8px;align-items:center"><button class="btn" data-tc="1">🖨️ Imprimir teste nessa impressora</button><span class="muted" style="font-size:13px">Agora a consulta deste aparelho vai para: <b>${localStorage.getItem('cxi_consLocal') ? 'partilha "' + esc(localStorage.getItem('cxi_consLocal')) + '" (direto, em texto)' : {ficheiro: 'PC da caixa', fila: 'PC da caixa (internet)', sistema: 'janela de impressão do Chrome (em imagem, lento)', nao: 'não imprime'}[modoImp()] || modoImp()}</b></span></div>
       <p class="muted" style="font-size:13px;margin:4px 0 0">Precisa do <b>imprimir-talao.bat</b> aberto neste PC. Os outros talões (pedidos, pagamento) seguem o que está escolhido em "Para onde vão os talões".</p>
@@ -2791,9 +2827,18 @@ function ligarGestao() {
     escposFicheiro(['\x01TESTE ' + v.toUpperCase(), '\x02' + '1234567890'.repeat(5).slice(0, c), '\x02' + '-'.repeat(c), '\x02' + c + ' caracteres por linha'].join('\n'), v, c);
     toast('🖨️ Teste enviado para a partilha "' + v + '". Veja na janela preta do imprimir-talao.bat.', 5000); render();
   };
-  const lccol = $('#lccol'); if (lccol) lccol.onchange = () => { const v = Math.max(24, Math.min(48, +lccol.value || 42)); lccol.value = v; localStorage.setItem('cxi_consCols', v); toast('Consulta neste PC: ' + v + ' caracteres por linha.'); };
-  const lcmar = $('#lcmar'); if (lcmar) lcmar.onchange = () => { const v = Math.max(0, Math.min(8, +lcmar.value || 0)); lcmar.value = v; localStorage.setItem('cxi_consMarg', v); };
-  const lcons = $('#lcons'); if (lcons) lcons.onchange = () => { const v = lcons.value.trim().toLowerCase().replace(/[^a-z0-9]/g, ''); lcons.value = v; if (v) localStorage.setItem('cxi_consLocal', v); else localStorage.removeItem('cxi_consLocal'); toast(v ? 'Neste aparelho a consulta de mesa sai na partilha "' + v + '".' : 'Consulta de mesa: normal.'); };
+  // regista este PC como posto (para os telemóveis poderem mandar a conta para cá)
+  const registaPosto = () => {
+    const sh = localStorage.getItem('cxi_consLocal'), nm = ($('#lcnome') || {}).value ? $('#lcnome').value.trim() : '';
+    let id = localStorage.getItem('cxi_postoId'); if (!id) { id = 'p' + uid(); localStorage.setItem('cxi_postoId', id); }
+    S.cat.postos = postosImp().filter(p => p.id !== id);
+    if (sh && nm) S.cat.postos.push({id, nome: nm, share: sh, cols: +localStorage.getItem('cxi_consCols') || 42, marg: +localStorage.getItem('cxi_consMarg') || 0});
+    Dados.guardarCat(); filaUnsub && filaUnsub(); filaUnsub = null; vigiarFila();
+  };
+  const lcnome = $('#lcnome'); if (lcnome) lcnome.onchange = () => { registaPosto(); toast(lcnome.value.trim() ? 'Os telemóveis já podem mandar a conta para "' + lcnome.value.trim() + '".' : 'Este PC deixou de aparecer nos telemóveis.'); };
+  const lccol = $('#lccol'); if (lccol) lccol.onchange = () => { const v = Math.max(24, Math.min(48, +lccol.value || 42)); lccol.value = v; localStorage.setItem('cxi_consCols', v); toast('Consulta neste PC: ' + v + ' caracteres por linha.'); registaPosto(); };
+  const lcmar = $('#lcmar'); if (lcmar) lcmar.onchange = () => { const v = Math.max(0, Math.min(8, +lcmar.value || 0)); lcmar.value = v; localStorage.setItem('cxi_consMarg', v); registaPosto(); };
+  const lcons = $('#lcons'); if (lcons) lcons.onchange = () => { const v = lcons.value.trim().toLowerCase().replace(/[^a-z0-9]/g, ''); lcons.value = v; if (v) localStorage.setItem('cxi_consLocal', v); else localStorage.removeItem('cxi_consLocal'); toast(v ? 'Neste aparelho a consulta de mesa sai na partilha "' + v + '".' : 'Consulta de mesa: normal.'); registaPosto(); };
   const imp = $('#limp'); if (imp) imp.onchange = () => { if (imp.value) localStorage.setItem('cxi_imp', imp.value); else localStorage.removeItem('cxi_imp'); vigiarFila(); toast('Guardado neste aparelho.'); render(); };
   document.querySelectorAll('input[name="sa"]').forEach(r => r.onchange = () => { localStorage.setItem('cxi_sairApos', r.value); if (r.value === 'sair') localStorage.removeItem('cxi_func'); toast('Guardado neste aparelho.'); });
   document.querySelectorAll('[data-fu]').forEach(b => b.onclick = async () => {
