@@ -1431,8 +1431,10 @@ const ACOES = {
     const m = mesa(V.mesa), l = linhaSel(); if (!l) return;
     if ((l.env || 0) > 0 && !(await exige('apagar'))) return;
     registo('apagar', descLinhas([{...l, qtd: l.qtd > 1 && l.un !== 'kg' ? 1 : l.qtd}]) + ' (' + eur(l.preco) + ')' + ((l.env || 0) > 0 ? ' — já tinha ido para a cozinha' : ''), {mesa: nomeMesa(V.mesa)});
+    const envA = l.env || 0;
     if (l.qtd > 1 && l.un !== 'kg') l.qtd = r2(l.qtd - 1), l.env = Math.min(l.env || 0, l.qtd);
     else { m.linhas = m.linhas.filter(x => x !== l); V.sel = null; }
+    anularEnviados(V.mesa, [{l, q: r2(envA - (m.linhas.includes(l) ? (l.env || 0) : 0))}]);
     Dados.guardarMesa(V.mesa); render();
   },
   async desc() {
@@ -1526,14 +1528,14 @@ function editarLinha() {
     ${nContas(m) > 1 ? `<div class="fld" style="margin-top:12px">Está na conta</div><div class="chips">${Array.from({length: nContas(m)}, (_, k) => k + 1).map(c => `<button data-lc="${c}" style="${contaDe(l) === c ? 'background:var(--acc);color:#1a1208;border-color:var(--acc)' : ''}">Conta ${c}</button>`).join('')}</div>` : ''}
     <button class="btn" id="dv" style="width:100%;margin-top:12px">➗ Dividir por contas</button>
     <div class="row" style="margin-top:14px;justify-content:space-between"><button class="btn red" id="rm">🗑️ Retirar</button><button class="btn pri" id="ok">Feito</button></div>`;
-    d.querySelector('#qm').onclick = async () => { if ((l.env || 0) >= l.qtd && !(await exige('apagar'))) return; const p = l.un === 'kg' ? 0.1 : 1; if (l.qtd - p > 0) { if ((l.env || 0) >= l.qtd) registo('apagar', '−' + nq(p) + ' ' + l.nome + ' — já tinha ido para a cozinha', {mesa: nomeMesa(V.mesa)}); l.qtd = r2(l.qtd - p); l.env = Math.min(l.env || 0, l.qtd); pinta(); } };
+    d.querySelector('#qm').onclick = async () => { if ((l.env || 0) >= l.qtd && !(await exige('apagar'))) return; const p = l.un === 'kg' ? 0.1 : 1; if (l.qtd - p > 0) { if ((l.env || 0) >= l.qtd) { registo('apagar', '−' + nq(p) + ' ' + l.nome + ' — já tinha ido para a cozinha', {mesa: nomeMesa(V.mesa)}); anularEnviados(V.mesa, [{l, q: p}]); } l.qtd = r2(l.qtd - p); l.env = Math.min(l.env || 0, l.qtd); pinta(); } };
     d.querySelector('#qp').onclick = () => { l.qtd = r2(l.qtd + (l.un === 'kg' ? 0.1 : 1)); pinta(); };
     d.querySelector('#qk').onclick = async () => { const v = await pedirNumero({titulo: 'Quantidade', valor: l.qtd, decimal: l.un === 'kg', sufixo: l.un === 'kg' ? 'kg' : ''}); if (v > 0) { l.qtd = v; l.env = Math.min(l.env || 0, v); } pinta(); };
     d.querySelector('#pr').onclick = async () => { if (!(await exige('preco'))) return; const v = await pedirNumero({titulo: 'Preço unitário', valor: l.preco, sufixo: '€'}); if (v != null) { registo('preco', l.nome + ': ' + eur(l.preco) + ' → ' + eur(r2(v)), {mesa: nomeMesa(V.mesa)}); l.preco = r2(v); } pinta(); };
     d.querySelector('#of').onclick = async () => { if (!(await exige('preco'))) return; registo('oferta', descLinhas([l]) + ' (era ' + eur(l.preco) + ')', {mesa: nomeMesa(V.mesa)}); l.preco = 0; l.nota = (l.nota ? l.nota + ' · ' : '') + 'Oferta'; pinta(); };
     d.querySelector('#nt').oninput = e => { l.nota = e.target.value; };
     d.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { l.nota = l.nota ? l.nota + ', ' + b.dataset.n : b.dataset.n; pinta(); });
-    d.querySelector('#rm').onclick = async () => { if ((l.env || 0) > 0 && !(await exige('apagar'))) return; registo('apagar', descLinhas([l]) + ' (' + eur(l.qtd * l.preco) + ')' + ((l.env || 0) > 0 ? ' — já tinha ido para a cozinha' : ''), {mesa: nomeMesa(V.mesa)}); m.linhas = m.linhas.filter(x => x !== l); V.sel = null; d.close(); };
+    d.querySelector('#rm').onclick = async () => { if ((l.env || 0) > 0 && !(await exige('apagar'))) return; registo('apagar', descLinhas([l]) + ' (' + eur(l.qtd * l.preco) + ')' + ((l.env || 0) > 0 ? ' — já tinha ido para a cozinha' : ''), {mesa: nomeMesa(V.mesa)}); anularEnviados(V.mesa, [{l, q: l.env || 0}]); m.linhas = m.linhas.filter(x => x !== l); V.sel = null; d.close(); };
     d.querySelectorAll('[data-lc]').forEach(b => b.onclick = () => { l.c = +b.dataset.lc; pinta(); });
     d.querySelector('#dv').onclick = () => { d.onclose = null; d.close(); Dados.guardarMesa(V.mesa); dividirLinha(m, l); };
     d.querySelector('#ok').onclick = () => d.close();
@@ -1686,6 +1688,7 @@ async function limparMesa(mid) {
   if (!(await confirmar('Limpar a conta de ' + nomeMesa(mid) + '?', 'Todos os artigos desta conta são retirados. Não fica registada nenhuma venda.', 'Limpar conta'))) return;
   if (V.modo !== 'front' || !V.func) { if (!(await pedirPin())) return; }
   registo('limpar', eur(totalM(S.mesas[mid])) + ' sem venda: ' + descLinhas(S.mesas[mid].linhas), {mesa: nomeMesa(mid)});
+  anularEnviados(mid, S.mesas[mid].linhas.map(l => ({l, q: l.dg ? 0 : (l.env || 0)})));
   delete S.mesas[mid]; Dados.guardarMesa(mid); V.sel = null; if (V.tela === 'venda') V.tela = 'mesas'; render();
 }
 // Escolher quantidades de cada linha (pagamento parcial / transferir só alguns artigos)
@@ -1829,9 +1832,9 @@ const ASPETO = (cab) => [
 // [chave, nome, descrição, [[opção, rótulo, valor por omissão, tipo, (mín, máx)]]]  tipo: b sim/não, n número, t texto, i impressora, f letra
 const DOCS = [
   ['pedido', '📤 Pedido para a cozinha / bar', 'Sai na impressora de cada artigo quando o pedido é enviado.', [
-    ['on', 'Imprimir os pedidos', true, 'b'], ['copias', 'Cópias', 1, 'n', [1, 5]], ['titulo', 'Título no topo (vazio = nome da impressora)', '', 't'],
+    ['on', 'Imprimir os pedidos', true, 'b'], ['copias', 'Cópias', 1, 'n', [1, 5]], ['titulo', 'Título no topo (ex.: COZINHA; vazio = sem título)', '', 't'],
     ['lMesa', 'Letra da mesa', 'grande', 'f'], ['lArt', 'Letra dos artigos', 'grande', 'f'],
-    ['familias', 'Separar por famílias', true, 'b'], ['func', 'Mostrar o funcionário', true, 'b'], ['hora', 'Mostrar a hora', true, 'b'], ['precos', 'Mostrar os preços', false, 'b'],
+    ['familias', 'Separar por famílias', false, 'b'], ['func', 'Mostrar o funcionário', true, 'b'], ['hora', 'Mostrar a hora (ao lado da mesa)', true, 'b'], ['precos', 'Mostrar os preços', false, 'b'],
     ['rodape', 'Mensagem fixa no fim', '', 't']].concat(ASPETO(false))],
   ['consulta', '🧾 Consulta de mesa (botão Conta)', 'A conta que se leva à mesa antes de pagar.', [
     ['imp', 'Impressora', 'caixa', 'i'], ['copias', 'Cópias', 1, 'n', [1, 5]], ['titulo', 'Título', 'CONSULTA DE MESA', 't'],
@@ -1847,6 +1850,8 @@ const DOCS = [
     ['lTit', 'Letra do título', 'normal', 'f'], ['lArt', 'Letra dos artigos', 'normal', 'f'], ['lTot', 'Letra do TOTAL', 'grande', 'f'],
     ['ivas', 'Quadro do IVA', true, 'b'], ['func', 'Mostrar "Atendido por"', true, 'b'],
     ['rodape', 'Mensagem fixa no fim (vazio = o agradecimento da loja)', '', 't']].concat(ASPETO(true))],
+  ['anulacao', '❌ Anulação (cozinha / bar)', 'Sai na impressora do artigo quando se anula um artigo que já tinha sido enviado.', [
+    ['on', 'Imprimir as anulações', true, 'b'], ['copias', 'Cópias', 1, 'n', [1, 5]], ['titulo', 'Título', 'ANULACAO PEDIDO', 't'], ['func', 'Mostrar o funcionário', true, 'b']]],
   ['fecho', '🖨️ Fecho do dia', 'Resumo das vendas do dia.', [['imp', 'Impressora', 'caixa', 'i'], ['copias', 'Cópias', 1, 'n', [1, 5]]]]
 ];
 function docCfg(k) {
@@ -1930,19 +1935,41 @@ function txtTalao(v, tipo) {
   if (dc.func && quem) L(ctr('Atendido por ' + quem));
   return acabarDoc(out.filter((x, i) => !(x === '\x02' + pts && out[i - 1] === '\x02' + pts)), dc);
 }
+// nome no talão da cozinha: meia dose como "(1/2) Espetada"
+function nomeCoz(l) { const b = meiaDe(l); return (b ? '(1/2) ' + b : String(l.nome)).replace(/\s*\bdoses?\b/gi, '').replace(/\s{2,}/g, ' ').trim(); }
+// Talão de ANULAÇÃO para a cozinha / bar: artigos que já tinham ido e foram retirados
+function txtAnulacao(m, itens) {
+  const dc = docCfg('pedido'), da = docCfg('anulacao'), ml = Math.max(0, Math.min(12, +dc.margemEsq || 0)), C = Math.max(24, (+dc.colunas || COLS()) - ml), h = Math.floor(C / 2), out = [], B = '\x01', P = '\x02';
+  const nm = ascii('Mesa : ' + String(nomeMesa(m.id)).replace(/^Mesa /, '')), hr = hhmm(Date.now());
+  wrapT(String(da.titulo || 'ANULACAO PEDIDO').toUpperCase(), h).forEach(x => out.push(B + x)); out.push(P + '-'.repeat(C));
+  out.push(B + nm.slice(0, h - hr.length - 1).padEnd(h - hr.length) + hr);
+  out.push(P + '-'.repeat(C));
+  itens.forEach(({l, q}) => wrapT(nq(q) + (l.un === 'kg' ? 'kg' : '') + ' ' + nomeCoz(l), h).forEach((x, k) => out.push(B + (k ? '  ' : '') + x)));
+  if (da.func && opAtual()) { out.push(P + '-'.repeat(C)); out.push(P + ascii(opAtual())); }
+  return acabarDoc(out, dc);
+}
+// manda a anulação para a impressora de cada artigo (só o que já tinha ido para a cozinha / bar)
+function anularEnviados(mid, itens) {
+  const m = {id: mid}, grupos = {};
+  itens.filter(x => x.q > 0.0001).forEach(x => { const d = destLinha(x.l); if (d === 'nao') return; (grupos[d] = grupos[d] || []).push(x); });
+  if (!docCfg('anulacao').on) return;
+  Object.keys(grupos).forEach(d => imprimirDocumento('anulacao', txtAnulacao(m, grupos[d]), d, true));
+  if (Object.keys(grupos).length) toast('🧾 Anulação enviada: ' + Object.keys(grupos).map(nomeImp).join(' + '));
+}
 function txtCozinha(m, novas, dest) {
   const dc = docCfg('pedido'), ml = Math.max(0, Math.min(12, +dc.margemEsq || 0)), C = Math.max(24, (+dc.colunas || COLS()) - ml), B = '\x01', P = '\x02', h = Math.floor(C / 2), out = [], L = t => out.push(t);
   if (String(dc.msgTopo || '').trim()) { wrapT(String(dc.msgTopo).trim(), C).forEach(x => L(P + x)); L(P); }
   const tit = String(dc.titulo || '').trim();
-  if (tit) L(P + '*** ' + ascii(tit.toUpperCase()) + ' ***'); else if (dest) L(P + '*** ' + ascii(nomeImp(dest).toUpperCase()) + ' ***');
-  L((LMARK[dc.lMesa] || B) + ascii(nomeMesa(m.id || V.mesa)).slice(0, dc.lMesa === 'grande' ? h : C));
-  const info = ['Pedido'].concat(dc.hora ? [hhmm(Date.now())] : []).join(' ') + (dc.func && opAtual() ? ' - ' + ascii(opAtual()) : '');
-  L(P + info); L(P + '-'.repeat(C));
+  if (tit) L(P + '*** ' + ascii(tit.toUpperCase()) + ' ***');
+  const wM = dc.lMesa === 'grande' ? h : C, nm = ascii(nomeMesa(m.id || V.mesa)), hr = dc.hora ? hhmm(Date.now()) : '';
+  L((LMARK[dc.lMesa] || B) + (hr ? nm.slice(0, wM - hr.length - 1).padEnd(wM - hr.length) + hr : nm.slice(0, wM)));
+  if (dc.func && opAtual()) L(P + ascii(opAtual()));
+  L(P + '-'.repeat(C));
   const AL = LMARK[dc.lArt] || B, W = dc.lArt === 'grande' ? h : C;
   // agrupado por família, pela ordem dos separadores
   const vistos = new Set();
   novas = novas.filter(l => { if (!l.dg) return true; if (vistos.has(l.dg)) return false; vistos.add(l.dg); return true; }).map(l => l.dg ? {...l, nome: l.dn || l.nome, qtd: l.dq || 1, env: 0} : l);
-  const linha = l => { const q = l.qtd - (l.env || 0); wrapT(nq(q) + (l.un === 'kg' ? 'kg' : 'x') + ' ' + l.nome + (nContas(m) > 1 && !l.dg ? ' (C' + contaDe(l) + ')' : '') + (dc.precos ? ' ' + n2(q * l.preco) : ''), W).forEach((x, k) => L(AL + (k ? '  ' : '') + x)); if (l.nota) wrapT('>> ' + l.nota, C).forEach(x => L(P + x)); };
+  const linha = l => { const q = l.qtd - (l.env || 0); wrapT(nq(q) + (l.un === 'kg' ? 'kg' : '') + ' ' + nomeCoz(l) + (nContas(m) > 1 && !l.dg ? ' (C' + contaDe(l) + ')' : '') + (dc.precos ? ' ' + n2(q * l.preco) : ''), W).forEach((x, k) => L(AL + (k ? '  ' : '') + x)); if (l.nota) wrapT('>> ' + l.nota, C).forEach(x => L(P + x)); };
   if (dc.familias) fams().concat([{id: null}]).forEach(f => {
     const ls_ = novas.filter(l => f.id ? l.fam === f.id : !famPorId(l.fam)); if (!ls_.length) return;
     if (f.nome) L(P + '[' + ascii(f.nome.toUpperCase()) + ']');
@@ -2197,6 +2224,7 @@ function previaDoc(k) {
   const ls_ = ps.map((p, i) => ({id: 'x' + i, c: 1, pid: p.id, fam: p.fam, nome: A(p).nome || nomeBtn(p), qtd: i === 1 ? 2 : 1, preco: precosDe(p).find(x => x > 0) || 2.5, iva: ivaDe(p), un: 'un', nota: i === 0 ? 'Sem sal' : '', env: 0}));
   if (k === 'pedido') return txtCozinha({id: mid, linhas: ls_}, ls_, (impressoras()[0] || {}).id || 'cozinha');
   if (k === 'consulta') return txtTalao({mesa: mid, linhas: ls_, desc: null}, 'consulta');
+  if (k === 'anulacao') return txtAnulacao({id: mid}, ls_.slice(0, 2).map(l => ({l, q: 1})));
   if (k === 'talao') { const sub = r2(ls_.reduce((a, l) => a + l.qtd * l.preco, 0)); return txtTalao({num: 123, t: Date.now(), mesa: mid, mesaNome: nomeMesa(mid), linhas: ls_, desc: 0, total: sub, pag: {m: 'dinheiro', entregue: Math.ceil(sub / 10) * 10, troco: r2(Math.ceil(sub / 10) * 10 - sub)}, op: opAtual() || 'Jorge'}, 'talao'); }
   return txtFecho();
 }
