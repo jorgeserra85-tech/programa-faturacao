@@ -68,7 +68,12 @@ h1,h2,h3{font-family:"Bricolage Grotesque",Georgia,serif,"Noto Color Emoji";marg
 .ch b{font:700 20px "Bricolage Grotesque",serif}
 .ch .sub{color:var(--mut);font-size:13px}
 .linhas{flex:1;min-height:0;overflow:auto}
-.ctabs{display:flex;gap:4px;padding:6px 8px;background:#191e25;border-bottom:1px solid #000;overflow-x:auto}
+.ctabsW{display:flex;align-items:center;gap:6px;padding:6px 8px;background:#191e25;border-bottom:1px solid #000}
+.ctabs{display:flex;gap:4px;flex:1 1 auto;min-width:0;overflow-x:auto}
+.ctArt{display:none;flex:0 0 auto;border-radius:8px;border:1px solid #3b4654;background:#2c3541;padding:9px 10px;font-weight:700;font-size:14px}
+.ctSair{flex:0 0 auto;border-radius:10px;padding:8px 14px;font-weight:900;font-size:16px;letter-spacing:.5px;background:#e02424;border:3px solid #fff;color:#fff;box-shadow:0 3px 0 #7a0f0f;text-shadow:0 1px 2px rgba(0,0,0,.4)}
+.ctSair:active{transform:translateY(2px);box-shadow:0 1px 0 #7a0f0f}
+.ctSair.pisca{animation:sairPisca 1.4s ease-in-out infinite}
 .ctabs button{flex:0 0 auto;border-radius:8px;border:1px solid #3b4654;background:#2c3541;padding:7px 11px;font-weight:700;font-size:14px}
 .ctabs button.on{background:var(--acc);border-color:var(--acc);color:#1a1208}
 .ctabs button small{font-weight:600;opacity:.8;margin-left:4px}
@@ -237,7 +242,9 @@ tr.anul td{opacity:.45;text-decoration:line-through}
 .tb.sairF{background:#e02424;border:3px solid #fff;color:#fff;font-weight:900;letter-spacing:.5px;box-shadow:0 4px 0 #7a0f0f,0 6px 14px rgba(0,0,0,.45);text-shadow:0 1px 2px rgba(0,0,0,.4)}
 .tb.sairF:active{transform:translateY(3px);box-shadow:0 1px 0 #7a0f0f}
 .tb.sairF.pisca{animation:sairPisca 1.4s ease-in-out infinite}
+.sairFixo{position:sticky;top:-8px;z-index:6;margin:-8px -10px 0;padding:8px 10px 2px;background:linear-gradient(var(--area) 85%,rgba(74,85,104,0))}
 .sairG{display:block;width:100%;font-size:24px;padding:12px;border-radius:12px;margin-bottom:6px}
+.soMob:has(.sairG){position:sticky;top:-8px;z-index:6;padding:8px 0 4px;margin-top:-8px;background:#4b5565;box-shadow:0 6px 10px -6px rgba(0,0,0,.5)}
 .topSet{display:flex;gap:4px;overflow-x:auto;min-width:0;flex:0 1 auto}.topSet .tb{white-space:nowrap;padding:8px 10px;font-weight:800}
 @keyframes sairPisca{50%{background:#ff9f1a;border-color:#ffe08a;color:#1a1208;text-shadow:none}}
 .ltSet b{font:700 20px "Bricolage Grotesque",serif;color:#f1f4f7}.ltTabs{display:flex;flex-wrap:wrap;gap:5px}.ltTabs .tb{padding:7px 9px;font-size:13px}.ltRes{color:#dfe5ea;font-size:12px}
@@ -315,6 +322,7 @@ dialog h2{font-size:22px;margin-bottom:10px}
   .prods{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));grid-auto-rows:80px;padding-bottom:80px}
   .prod{font-size:13px;padding:6px 7px}
   .fams{grid-template-columns:repeat(4,1fr)}
+  .ctArt{display:block}
   .famX{display:flex;gap:4px;align-items:stretch;padding:2px}
   .famC{flex:1 1 0;min-width:0;background:var(--ok);color:#fff;border:0;border-radius:8px;font-weight:700;font-size:13px;padding:4px 4px;white-space:nowrap;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15}.famC b{font-size:15px}
   .famX .sairF{flex:1 1 0;min-width:0;font-size:22px;border-radius:10px;margin:2px 2px 6px}
@@ -525,6 +533,7 @@ const Dados = {
   },
   guardarMesa(id) {
     const m = S.mesas[id];
+    if (m) { m.tu = Date.now(); if (V.func && V.func.nome) m.fu = V.func.nome; }
     if (m && !m.linhas.length && !(m.desc && m.desc.v)) delete S.mesas[id];
     ls.set('cxi_mesas', S.mesas);
     if (S.modo === 'nuvem') {
@@ -966,6 +975,7 @@ function mostrarBloqueio() {
 }
 function desbloquear() { localStorage.removeItem('cxi_bloq'); const o = $('#bloq'); if (o) { o.classList.add('sai'); setTimeout(() => o.remove(), 250); } }
 async function sairFunc() {
+  if (V.tela === 'venda' && V.mesa) { await sairDaMesa(); if (V.tela === 'venda') return; }
   if (V.modo === 'front' && !sairApos()) { V.acao = null; V.mesa = null; V.sel = null; V.pesq = ''; V.tela = 'mesas'; render(); mostrarBloqueio(); return; }
   V.acao = null; V.mesa = null; V.sel = null; V.pesq = ''; V.tela = 'mesas';
   if (funcs().length) { trocarFunc(); return; }
@@ -1021,7 +1031,7 @@ function telaMesas() {
   const acao = V.acao && BOTOES.find(b => b.id === V.acao);
   const b = (id, esp) => { const m = S.mesas[id], ab = m && m.linhas.length; return `<button class="mesa ${esp ? 'esp' : ''} ${ab ? 'aberta' : ''}" data-mesa="${id}"><b>${esc(nomeMesa(id))}</b>${ab ? `<small>desde ${hhmm(m.t0)} · ${m.linhas.reduce((s, l) => s + (l.un === 'kg' ? 1 : l.qtd), 0)} art.</small><span class="v">${eur(totalM(m))}</span>` : '<small>livre</small><span></span>'}</button>`; };
   const stL = `<div class="ltSet">${sl.setores.length > 1 ? `<div class="ltTabs">${sl.setores.map(s => { const n = sl.mesas.filter(m => m.setor === s.id && aberta(m.id)).length; return `<button class="tb ${s.id === V.setor ? 'on' : ''}" data-setor="${s.id}">${esc(s.nome)}${n ? ' · ' + n : ''}</button>`; }).join('')}</div>` : ''}<div class="ltRes">${abertas.length ? abertas.length + ' conta(s) aberta(s)' : 'Todas as mesas livres'}</div></div>`;
-  return `<div class="salaW ${acao ? 'escolher' : ''}"><div class="lateral">${topo('lado')}${stL}${bts || '<div class="muted" style="padding:12px;font-size:13px">Sem botões. Acrescente em ⚙️ Gestão › Botões.</div>'}</div><div class="salaC"><div class="soMob">${V.modo === 'front' ? `<button class="tb sairF sairG" data-modo="sairF">🚪<span class="tl"> SAIR</span></button>` : st}</div>
+  return `<div class="salaW ${acao ? 'escolher' : ''}"><div class="lateral">${topo('lado')}${stL}${bts || '<div class="muted" style="padding:12px;font-size:13px">Sem botões. Acrescente em ⚙️ Gestão › Botões.</div>'}</div><div class="salaC"><div class="soMob ${V.modo === 'front' ? 'sairFixo' : ''}">${V.modo === 'front' ? `<button class="tb sairF sairG" data-modo="sairF">🚪<span class="tl"> SAIR</span></button>` : st}</div>
   ${acao ? `<div class="acaoBar">👉 Toque na mesa para: <b>${esc(acao.t)}</b><button class="btn sm" data-bt="${acao.id}">Cancelar</button></div>` : ''}
   <div class="resumo soMob">${abertas.length ? abertas.length + ' conta(s) aberta(s)' : 'Todas as mesas livres'}</div>
   <div class="planoW"><div class="plano">${plano || '<div class="vazio">Sem mesas neste setor. Crie-as em ⚙️ Gestão › Sala.</div>'}</div></div>
@@ -1059,7 +1069,7 @@ function telaVenda() {
   const nc = nContas(m); if (V.conta == null || V.conta > nc) V.conta = 1; if (nc === 1) V.conta = 1;
   const cAt = nc > 1 ? V.conta : 0;                      // 0 = todas
   const totC = c => { const ls = linhasConta(m, c), s_ = ls.reduce((t, l) => t + l.qtd * l.preco, 0); return r2(m.desc && m.desc.tipo === '%' ? s_ * (1 - m.desc.v / 100) : s_); };
-  const ctabs = `<div class="ctabs">${nc > 1 ? `<button class="${cAt === 0 ? 'on' : ''}" data-cta="0">Todas<small>${eur(tot)}</small></button>` : ''}${Array.from({length: nc}, (_, k) => k + 1).map(c => `<button class="${(nc === 1 || cAt === c) ? 'on' : ''}" data-cta="${c}">Conta ${c}${nc > 1 ? `<small>${eur(totC(c))}</small>` : ''}</button>`).join('')}${nc < 8 ? '<button data-a="novaConta" title="Nova conta nesta mesa">＋ Conta</button>' : ''}${nc > 1 && cAt === 0 ? '<button data-a="juntarContas">⇲ Juntar</button>' : ''}</div>`;
+  const ctabs = `<div class="ctabsW"><div class="ctabs">${nc > 1 ? `<button class="${cAt === 0 ? 'on' : ''}" data-cta="0">Todas<small>${eur(tot)}</small></button>` : ''}${Array.from({length: nc}, (_, k) => k + 1).map(c => `<button class="${(nc === 1 || cAt === c) ? 'on' : ''}" data-cta="${c}">Conta ${c}${nc > 1 ? `<small>${eur(totC(c))}</small>` : ''}</button>`).join('')}${nc < 8 ? '<button data-a="novaConta" title="Nova conta nesta mesa">＋ Conta</button>' : ''}${nc > 1 && cAt === 0 ? '<button data-a="juntarContas">⇲ Juntar</button>' : ''}</div><button class="ctArt" data-a="fecharConta" title="Voltar aos artigos">‹ Artigos</button><button class="ctSair ${porEnviar ? 'pisca' : ''}" data-a="sairMesa" title="Envia o pedido (cozinha / bar) e volta às mesas">🚪 SAIR</button></div>`;
   const vis = cAt ? linhasConta(m, cAt) : m.linhas.slice().sort((a, b) => contaDe(a) - contaDe(b));
   let ultC = 0;
   const lh = vis.length ? vis.map(l => {
@@ -1070,7 +1080,7 @@ function telaVenda() {
   const totPagar = cAt ? totC(cAt) : tot, podePagar = cAt ? linhasConta(m, cAt).length : m.linhas.length;
   return `<div class="venda"><div class="mult"><div class="vis">×${V.mult}</div>${mult}<button data-a="qtd">…</button></div>
   <div class="centro"><div class="fams">${fh}${V.modo !== 'front' ? '' : (() => { const r = (4 - fl.length % 4) % 4; return `<div class="famX" style="grid-column:${r ? 'span ' + r : '1 / -1'}">${V.modo === 'front' ? `<button class="tb sairF ${porEnviar ? 'pisca' : ''}" data-modo="sairF" title="${porEnviar ? 'Há artigos por enviar à cozinha' : 'Sair'}">🚪<span class="tl"> SAIR</span></button>` : ''}</div>`; })()}</div><div class="pesq"><input id="pesq" type="search" placeholder="🔍 Procurar artigo…" value="${esc(V.pesq)}" autocomplete="off"></div><div class="prods ${gridSt ? 'cols' : ''}" style="${gridSt}">${ph}</div></div>
-  <div class="conta ${V.verConta ? 'ver' : ''}"><div class="ch"><div style="flex:1"><b>${esc(nomeMesa(V.mesa))}</b><div class="sub">${m.t0 && m.linhas.length ? 'aberta às ' + hhmm(m.t0) : 'conta nova'}</div></div><button class="btn sm" data-a="mudar">⇄ Transferir</button><button class="btn sm" data-a="anularConta" title="Limpar a conta" ${m.linhas.length ? '' : 'disabled'}>🗑️</button><button class="btn sm" data-a="fecharConta" title="Voltar às mesas">✕</button></div>
+  <div class="conta ${V.verConta ? 'ver' : ''}"><div class="ch"><div style="flex:1"><b>${esc(nomeMesa(V.mesa))}</b><div class="sub">${m.t0 && m.linhas.length ? 'aberta às ' + hhmm(m.t0) : 'conta nova'}</div></div><button class="btn sm" data-a="mudar">⇄ Transferir</button><button class="btn sm" data-a="anularConta" title="Limpar a conta" ${m.linhas.length ? '' : 'disabled'}>🗑️</button></div>
   ${ctabs}<div class="linhas">${lh}</div>
   <div class="tot">${dv ? `<div class="r"><span>Subtotal</span><span>${eur(sub)}</span></div><div class="r"><span>Desconto${m.desc.tipo === '%' ? ' ' + nq(m.desc.v) + '%' : ''}</span><span>−${eur(dv)}</span></div>` : ''}${cAt ? `<div class="r"><span>Mesa (todas as contas)</span><span>${eur(tot)}</span></div><div class="big"><span>CONTA ${cAt}</span><b>${eur(totC(cAt))}</b></div>` : `<div class="big"><span>TOTAL</span><b>${eur(tot)}</b></div>`}</div>
   <div class="acoes"><button class="ab" data-a="editar" ${V.sel ? '' : 'disabled'}>✏️ Linha</button><button class="ab rd" data-a="apagar" ${V.sel ? '' : 'disabled'}>🗑️ Apagar</button><button class="ab" data-a="desc" ${m.linhas.length ? '' : 'disabled'}>％ Desconto</button>
@@ -1123,6 +1133,7 @@ function ajustarFams() {
 let _rz; addEventListener('resize', () => { clearTimeout(_rz); _rz = setTimeout(() => { ajustarFams(); ajustarPlano(); }, 120); });
 async function irPara(t) {
   V.acao = null;
+  if (t === 'mesas' && V.tela === 'venda' && V.mesa) { await sairDaMesa(); return; }
   if (V.tela === 'gestao' && V.gTab === 'ecra' && t !== 'gestao' && !(await ecPodeSair())) return;
   if (t === 'vendas' && V.modo !== 'back' && V.func && funcs().length) { if (!(await exige('vendas'))) return; V.vendasOk = true; }
   else if ((t === 'gestao' || t === 'vendas' || t === 'back') && V.modo !== 'back' && !(await entrarBack(true))) return;
@@ -1262,6 +1273,7 @@ const linhaSel = () => { const m = mesa(V.mesa); return m && m.linhas.find(l => 
 const ACOES = {
   verConta() { V.verConta = true; render(); },
   voltarPasta() { V.pasta = null; render(); },
+  sairMesa() { sairDaMesa(); },
   fecharConta() { if (V.verConta && innerWidth <= 900) { V.verConta = false; render(); return; } V.tela = 'mesas'; V.sel = null; render(); },
   async qtd() { const v = await pedirNumero({titulo: 'Quantidade do próximo artigo', decimal: false, valor: V.mult}); if (v && v > 0) { V.mult = Math.min(999, Math.round(v)); render(); } },
   editar() { editarLinha(); },
@@ -1364,19 +1376,64 @@ function editarLinha() {
   pinta(); abrirDlg(d);
 }
 const destLinha = l => l.imp || impDe(S.cat.prod.find(p => p.id === l.pid) || {fam: l.fam, ref: l.aid});
-async function enviarCozinha(mid) {
-  if (!(await exige('pedido'))) return;
-  const m = mesa(mid); if (!m) return;
+// envia para a cozinha / bar o que ainda não foi (devolve as impressoras usadas, ou null se não havia nada)
+function enviarNovas(mid, quem) {
+  const m = S.mesas[mid]; if (!m) return null;
   const novas = m.linhas.filter(l => l.qtd > (l.env || 0));
-  if (!novas.length) { toast('Não há nada novo para enviar.'); return; }
+  if (!novas.length) return null;
   const grupos = {};
   novas.forEach(l => { const d = destLinha(l); (grupos[d] = grupos[d] || []).push(l); });
-  const foram = [];
-  Object.keys(grupos).forEach(d => { if (d === 'nao') return; imprimir(txtCozinha(m, grupos[d], d), d, true, true); foram.push(nomeImp(d)); });
+  const foram = [], op0 = V.func;
+  if (quem) V.func = {nome: quem};
+  try { Object.keys(grupos).forEach(d => { if (d === 'nao') return; imprimir(txtCozinha(m, grupos[d], d), d, true, true); foram.push(nomeImp(d)); }); } finally { V.func = op0; }
   novas.forEach(l => l.env = l.qtd);
-  Dados.guardarMesa(mid); render();
+  Dados.guardarMesa(mid);
+  return foram;
+}
+async function enviarCozinha(mid) {
+  if (!(await exige('pedido'))) return;
+  if (!mesa(mid)) return;
+  const foram = enviarNovas(mid);
+  if (!foram) { toast('Não há nada novo para enviar.'); return; }
+  render();
   toast(foram.length ? '📤 Pedido enviado: ' + foram.join(' + ') : 'Marcado como enviado (artigos sem impressora).');
   depoisDeRegistar();
+}
+// SAIR da mesa: regista o pedido (cozinha / bar) e volta às mesas
+async function sairDaMesa(auto) {
+  const mid = V.mesa;
+  if (V.tela !== 'venda' || !mid) return;
+  if (porEnviarAgora()) {
+    if (auto ? pode('pedido') : await exige('pedido')) {
+      const foram = enviarNovas(mid);
+      if (foram) toast((auto ? '⏱️ 2 min sem mexer: ' : '') + (foram.length ? '📤 Pedido enviado: ' + foram.join(' + ') : 'Marcado como enviado.'));
+    } else if (!auto) return;
+  }
+  document.querySelectorAll('dialog[open]').forEach(d => { try { d.close(); } catch (e) {} });
+  V.tela = 'mesas'; V.mesa = null; V.sel = null; V.verConta = false; V.acao = null; render();
+}
+// ---------- 2 minutos sem mexer numa mesa: regista o pedido e sai ----------
+const INATIVO_MS = 2 * 60 * 1000;
+function verInatividade() {
+  if (V.tela === 'venda' && V.mesa && Date.now() - ultimoToque >= INATIVO_MS) sairDaMesa(true);
+  vigiarMesasParadas();
+}
+setInterval(verInatividade, 10000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) verInatividade(); });
+// O PC da caixa (o que imprime) também envia os pedidos de mesas paradas há mais de 2 min
+// (ex.: o funcionário fechou o telemóvel sem sair da mesa).
+function vigiarMesasParadas() {
+  if (S.modo !== 'nuvem' || modoImp() !== 'ficheiro') return;
+  const agora = Date.now();
+  Object.values(S.mesas).forEach(m => {
+    if (!m || !m.id || (V.tela === 'venda' && V.mesa === m.id)) return;
+    if (!m.linhas.some(l => l.qtd > (l.env || 0))) return;
+    if (!m.tu) return; // só mesas mexidas já com esta versão
+    const t = m.tu;
+    if (agora - t < INATIVO_MS + 30000) return;
+    const foram = enviarNovas(m.id, m.fu || 'auto');
+    if (foram) toast('⏱️ ' + nomeMesa(m.id) + ' parada há 2 min: pedido enviado' + (foram.length ? ' (' + foram.join(' + ') + ')' : '') + '.');
+  });
 }
 async function limparMesa(mid) {
   if (!(await exige('limpar'))) return;
