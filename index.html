@@ -1724,7 +1724,7 @@ async function fecharVenda(mid, m, st, ent, troco, sel, contaN, opts = {}) {
 }
 
 // ---------- texto dos talões (mesmo formato da app de encomendas) ----------
-const COLS = () => Math.max(32, Math.min(64, +(localStorage.getItem('cxi_cols') || 42)));
+const COLS = () => Math.max(32, Math.min(64, +(localStorage.getItem('cxi_cols') || localStorage.getItem('cda_txtc') || 42)));
 const ascii = t => String(t || '').replace(/[·•]/g, '-').replace(/[–—]/g, '-').replace(/€/g, 'EUR').replace(/½/g, '1/2').replace(/¼/g, '1/4').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\x20-\x7E]/g, '?');
 function wrapT(t, w) { const r = []; let c = ''; ascii(t).split(' ').forEach(p => { while (p.length > w) { if (c) { r.push(c); c = ''; } r.push(p.slice(0, w)); p = p.slice(w); } if ((c + ' ' + p).trim().length > w) { if (c) r.push(c); c = p; } else c = (c + ' ' + p).trim(); }); if (c) r.push(c); return r.length ? r : ['']; }
 function txtTalao(v, tipo) {
@@ -1802,6 +1802,8 @@ function txtCozinha(m, novas, dest) {
 const EH_MOVEL = () => /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 function modoImp() {
   const f = localStorage.getItem('cxi_imp'); if (f) return f;
+  // no PC onde o programa antigo (encomendas) já imprimia direto com o imprimir-talao.bat, faz igual
+  if (!EH_MOVEL() && localStorage.getItem('cda_txt') === '1') return 'ficheiro';
   if (S.modo === 'nuvem' && EH_MOVEL()) return 'fila';
   return 'sistema';
 }
