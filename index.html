@@ -502,20 +502,24 @@ const PERMS = [
   ['fecho', 'Imprimir o fecho do dia', false]
 ];
 const permPadrao = () => Object.fromEntries(PERMS.map(([k, , d]) => [k, d]));
+function permDe(f, k) { const p = f.perm || permPadrao(); return p[k] != null ? !!p[k] : !!(PERMS.find(x => x[0] === k) || [])[2]; }
 function pode(k) {
   if (V.modo === 'back' || !V.func || !funcs().length) return true;
   const f = funcs().find(x => x.id === V.func.id); if (!f) return true;
-  const p = f.perm || permPadrao(); return p[k] != null ? !!p[k] : !!(PERMS.find(x => x[0] === k) || [])[2];
+  return permDe(f, k);
 }
-// sem permissão: o responsável pode autorizar com o PIN do backoffice
+// Sem permissão: autoriza o PIN do backoffice OU a password de um funcionário que tenha essa permissão
 async function exige(k) {
   if (pode(k)) return true;
   const nome = (PERMS.find(x => x[0] === k) || [, k])[1];
-  if (!S.cat.pin) { toast('🔒 ' + (V.func ? V.func.nome : 'Este funcionário') + ' não tem permissão: ' + nome + '.', 4500); return false; }
-  const v = await pedirNumero({titulo: '🔒 Sem permissão', info: (V.func ? V.func.nome : '') + ' não pode: ' + nome + '. O responsável pode autorizar com o PIN do backoffice.', codigo: true, max: 12});
+  const autorizam = funcs().filter(f => !f.off && f.pin && permDe(f, k));
+  if (!S.cat.pin && !autorizam.length) { toast('🔒 ' + (V.func ? V.func.nome : 'Este funcionário') + ' não tem permissão: ' + nome + '.', 4500); return false; }
+  const v = await pedirNumero({titulo: '🔒 Sem permissão', info: (V.func ? V.func.nome : '') + ' não pode: ' + nome + '. Para autorizar, um funcionário com esta permissão mete a sua password' + (S.cat.pin ? ' (ou o responsável o PIN do backoffice)' : '') + '.', codigo: true, max: 12});
   if (v == null) return false;
-  if (await pinConfere(v)) return true;
-  toast('PIN errado.'); return false;
+  const h = await hashPin('func:' + v), f = autorizam.find(x => x.pin === h);
+  if (f) { toast('✔️ Autorizado por ' + f.nome + '.'); return true; }
+  if (S.cat.pin && await pinConfere(v)) { toast('✔️ Autorizado pelo responsável.'); return true; }
+  toast(funcs().some(x => x.pin === h) ? 'Esse funcionário também não tem esta permissão.' : 'Password errada.', 3500); return false;
 }
 // telemóvel = ecrã tátil pequeno (é do funcionário: pede a password só da primeira vez)
 const ehTelemovel = () => { try { return matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) <= 600; } catch (e) { return false; } };
