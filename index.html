@@ -37,7 +37,7 @@ h1,h2,h3{font-family:"Bricolage Grotesque",Georgia,serif,"Noto Color Emoji";marg
 #relogio{font:700 17px "Source Sans 3",sans-serif;color:var(--acc);min-width:52px;text-align:right}
 
 /* ---------- ecrã de venda ---------- */
-.venda{flex:1;min-height:0;display:grid;grid-template-columns:58px minmax(0,1fr) minmax(320px,30%);background:var(--line)}
+.venda{flex:1;min-height:0;display:grid;grid-template-columns:58px minmax(0,1fr) minmax(300px,26%);background:var(--line)}
 .mult{background:#15191f;display:flex;flex-direction:column;border-right:2px solid #000;min-height:0;overflow:auto}
 .mult .vis{font:700 26px "Source Sans 3",sans-serif;color:var(--acc);text-align:center;padding:14px 0 10px;border-bottom:1px solid #000}
 .mult button{flex:1;min-height:44px;background:transparent;border:0;border-bottom:1px solid #2a3038;color:#cfd6de;font-weight:700;font-size:15px}
@@ -67,8 +67,32 @@ h1,h2,h3{font-family:"Bricolage Grotesque",Georgia,serif,"Noto Color Emoji";marg
 .ch{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #000;background:#1d232b}
 .ch b{font:700 20px "Bricolage Grotesque",serif}
 .ch .sub{color:var(--mut);font-size:13px}
+.btn.chConta{font-weight:800;font-size:16px;padding:10px 12px}
+.btn.chPagar{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:800;font-size:17px;padding:10px 14px;white-space:nowrap}
+.btn.chPagar:disabled{opacity:.45}
+.ch{flex-wrap:nowrap;gap:5px;padding:8px}.ch b{white-space:nowrap}.ch .sub{white-space:nowrap;font-size:12px}
+.ch .btn.sm{padding:8px 9px}
+.ch .btn.chSair{font-size:15px;font-weight:900;padding:7px 10px;background:#e02424;border:3px solid #fff;color:#fff;box-shadow:0 3px 0 #7a0f0f;text-shadow:0 1px 2px rgba(0,0,0,.4)}
+.ch .btn.chSair.pisca{animation:sairPisca 1.4s ease-in-out infinite}
+.ctV .ctArt{display:none;min-height:52px;background:#3a4654;font-size:22px}.ctV .ctArt small{font-size:9px}
+body.tVenda .top .sairF{display:none}
+.mult .mMeia{font-size:17px;color:#ffd08a}.mult .mMeia.on{color:#1a1208}
+.acoes .ab:nth-child(4){grid-column:span 2}
+@media (min-width:901px){.ctSair{display:none!important}}
 .linhas{flex:1;min-height:0;overflow:auto}
-.ctabsW{display:flex;align-items:center;gap:6px;padding:6px 8px;background:#191e25;border-bottom:1px solid #000}
+.ctabsW{display:flex;align-items:center;justify-content:flex-end;gap:6px;padding:6px 8px;background:#191e25;border-bottom:1px solid #000}
+.corpoC{flex:1;min-height:0;display:flex}.corpoC .linhas{flex:1;min-width:0}
+.ctV{flex:0 0 56px;display:flex;flex-direction:column;gap:3px;padding:4px 3px;background:#191e25;border-right:1px solid #000;overflow-y:auto}
+.ctV button{flex:0 0 auto;min-height:52px;border-radius:8px;border:1px solid #3b4654;background:#2c3541;color:#dfe5ea;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px;line-height:1.1}
+.ctV button b{font-size:20px}.ctV button small{font-size:10px;font-weight:600;opacity:.85}
+.ctV button.on{background:var(--acc);border-color:var(--acc);color:#1a1208}
+.ctV .ctMais{min-height:40px;font-size:20px;background:none;border-style:dashed}
+@media (min-width:901px){.ctabsW{display:none}
+ .venda{grid-template-columns:minmax(0,1fr) 58px minmax(300px,26%)}
+ .venda .centro{order:0}.venda .mult{order:1;border-right:0;border-left:2px solid #000}.venda .conta{order:2}
+ .venda.cEsq{grid-template-columns:minmax(300px,26%) 58px minmax(0,1fr)}
+ .venda.cEsq .conta{order:-1;border-left:0;border-right:2px solid #000}
+ .venda.cEsq .mult{order:0;border-left:0;border-right:2px solid #000}.venda.cEsq .centro{order:1}}
 .ctabs{display:flex;gap:4px;flex:1 1 auto;min-width:0;overflow-x:auto}
 .ctArt{display:none;flex:0 0 auto;border-radius:8px;border:1px solid #3b4654;background:#2c3541;padding:9px 10px;font-weight:700;font-size:14px}
 .ctSair{flex:0 0 auto;border-radius:10px;padding:8px 14px;font-weight:900;font-size:16px;letter-spacing:.5px;background:#e02424;border:3px solid #fff;color:#fff;box-shadow:0 3px 0 #7a0f0f;text-shadow:0 1px 2px rgba(0,0,0,.4)}
@@ -247,6 +271,9 @@ tr.anul td{opacity:.45;text-decoration:line-through}
 .soMob:has(.sairG){position:sticky;top:-8px;z-index:6;padding:8px 0 4px;margin-top:-8px;background:#4b5565;box-shadow:0 6px 10px -6px rgba(0,0,0,.5)}
 .topSet{display:flex;gap:4px;overflow-x:auto;min-width:0;flex:0 1 auto}.topSet .tb{white-space:nowrap;padding:8px 10px;font-weight:800}
 @keyframes sairPisca{50%{background:#ff9f1a;border-color:#ffe08a;color:#1a1208;text-shadow:none}}
+.setBar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:2px 2px 8px}.sbTabs{display:flex;flex-wrap:wrap;gap:6px}
+.sbTabs .tb{padding:11px 22px;font-size:17px;font-weight:800}.setBar .ltRes{margin-left:auto;font-size:14px}
+@media (max-width:700px){.setBar{display:none}}
 .ltSet b{font:700 20px "Bricolage Grotesque",serif;color:#f1f4f7}.ltTabs{display:flex;flex-wrap:wrap;gap:5px}.ltTabs .tb{padding:7px 9px;font-size:13px}.ltRes{color:#dfe5ea;font-size:12px}
 .lateral .lb{padding:12px 12px}
 @media (min-width:701px){.top.tMesas,.soMob{display:none!important}.salaW{grid-template-columns:220px minmax(0,1fr)}.salaC{padding:6px}}
@@ -328,12 +355,12 @@ dialog h2{font-size:22px;margin-bottom:10px}
   .prods{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));grid-auto-rows:80px;padding-bottom:80px}
   .prod{font-size:13px;padding:6px 7px}
   .fams{grid-template-columns:repeat(4,1fr)}
-  .ctArt{display:block}
+  .ctV .ctArt{display:flex}
   .famX{display:flex;gap:4px;align-items:stretch;padding:2px}
   .famC{flex:1 1 0;min-width:0;background:var(--ok);color:#fff;border:0;border-radius:8px;font-weight:700;font-size:13px;padding:4px 4px;white-space:nowrap;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15}.famC b{font-size:15px}
   .famX .sairF{flex:1 1 0;min-width:0;font-size:22px;border-radius:10px;margin:2px 2px 6px}
   .famX .sairF .tl{display:inline!important}
-  body.tVenda .top .sairF{display:none}
+
   :root{--fam-h:56px}
   .fam{font-size:13px;padding:5px 6px}
   .top .tit,.top .st span{display:none}
@@ -830,7 +857,7 @@ function ligarPagto() {
     else if (a === 'semDiv') { delete m.div; Dados.guardarMesa(V.mesa); render(); }
   });
 }
-function abrirMesa(id) { V.conta = 1; V.mesa = id; V.pasta = null; V.sel = null; V.mult = 1; V.pesq = ''; V.verConta = false; V.acao = null; V.tela = 'venda'; render(); }
+function abrirMesa(id) { V.conta = 1; V.mesa = id; V.pasta = null; V.sel = null; V.mult = 1; V.meia = false; V.pesq = ''; V.verConta = false; V.acao = null; V.tela = 'venda'; render(); }
 async function botao(id) {
   const b = BOTOES.find(x => x.id === id); if (!b) return;
   if (b.mesa) { V.acao = V.acao === id ? null : id; render(); return; }
@@ -1054,8 +1081,8 @@ function telaMesas() {
   const plano = ms.map(m => { const c = S.mesas[m.id], ab = c && c.linhas.length, nc = ab ? nContas(c) : 1; return `<button class="pm ${m.forma === 'red' ? 'red' : ''} ${ab ? 'aberta' : ''}" data-mesa="${m.id}" style="${px_(m)}"><span class="pn">${esc(m.nome)}</span>${ab ? `<span class="pv">${eur(totalM(c))}</span><span class="pt">${nc > 1 ? nc + ' contas' : hhmm(c.t0)}</span>` : ''}</button>`; }).join('');
   const acao = V.acao && BOTOES.find(b => b.id === V.acao);
   const b = (id, esp) => { const m = S.mesas[id], ab = m && m.linhas.length; return `<button class="mesa ${esp ? 'esp' : ''} ${ab ? 'aberta' : ''}" data-mesa="${id}"><b>${esc(nomeMesa(id))}</b>${ab ? `<small>desde ${hhmm(m.t0)} · ${m.linhas.reduce((s, l) => s + (l.un === 'kg' ? 1 : l.qtd), 0)} art.</small><span class="v">${eur(totalM(m))}</span>` : '<small>livre</small><span></span>'}</button>`; };
-  const stL = `<div class="ltSet">${sl.setores.length > 1 ? `<div class="ltTabs">${sl.setores.map(s => { const n = sl.mesas.filter(m => m.setor === s.id && aberta(m.id)).length; return `<button class="tb ${s.id === V.setor ? 'on' : ''}" data-setor="${s.id}">${esc(s.nome)}${n ? ' · ' + n : ''}</button>`; }).join('')}</div>` : ''}<div class="ltRes">${abertas.length ? abertas.length + ' conta(s) aberta(s)' : 'Todas as mesas livres'}</div></div>`;
-  return `<div class="salaW ${acao ? 'escolher' : ''}"><div class="lateral">${topo('lado')}${stL}${bts || '<div class="muted" style="padding:12px;font-size:13px">Sem botões. Acrescente em ⚙️ Gestão › Botões.</div>'}</div><div class="salaC"><div class="soMob ${V.modo === 'front' ? 'sairFixo' : ''}">${V.modo === 'front' ? `<button class="tb sairF sairG" data-modo="sairF">🚪<span class="tl"> SAIR</span></button>` : st}</div>
+  const stL = `<div class="setBar">${sl.setores.length > 1 ? `<div class="sbTabs">${sl.setores.map(s => { const n = sl.mesas.filter(m => m.setor === s.id && aberta(m.id)).length; return `<button class="tb ${s.id === V.setor ? 'on' : ''}" data-setor="${s.id}">${esc(s.nome)}${n ? ' · ' + n : ''}</button>`; }).join('')}</div>` : ''}<div class="ltRes">${abertas.length ? abertas.length + ' conta(s) aberta(s)' : 'Todas as mesas livres'}</div></div>`;
+  return `<div class="salaW ${acao ? 'escolher' : ''}"><div class="lateral">${topo('lado')}${bts || '<div class="muted" style="padding:12px;font-size:13px">Sem botões. Acrescente em ⚙️ Gestão › Botões.</div>'}</div><div class="salaC">${stL}<div class="soMob ${V.modo === 'front' ? 'sairFixo' : ''}">${V.modo === 'front' ? `<button class="tb sairF sairG" data-modo="sairF">🚪<span class="tl"> SAIR</span></button>` : st}</div>
   ${acao ? `<div class="acaoBar">👉 Toque na mesa para: <b>${esc(acao.t)}</b><button class="btn sm" data-bt="${acao.id}">Cancelar</button></div>` : ''}
   <div class="resumo soMob">${abertas.length ? abertas.length + ' conta(s) aberta(s)' : 'Todas as mesas livres'}</div>
   <div class="planoW"><div class="plano">${plano || '<div class="vazio">Sem mesas neste setor. Crie-as em ⚙️ Gestão › Sala.</div>'}</div></div>
@@ -1078,7 +1105,7 @@ function telaVenda() {
   if (V.pasta && V.pasta !== '__msg' && (!pasta || pasta.fam !== V.fam)) V.pasta = null;
   const lista = V.pesq ? arts().filter(a => norm(a.nome).includes(norm(V.pesq)) || norm(a.cod) === norm(V.pesq)).slice(0, 80).map(a => ({id: 'art:' + a.id, ref: a.id, cor: '#e9e5d2'})) : V.pasta === '__msg' ? [] : prodsDe(V.fam, V.pasta);
   const fam = famPorId(V.fam) || {};
-  const mult = [1, 2, 3, 4, 5, 6, 7, 8].map(k => `<button data-mult="${k}" class="${V.mult === k ? 'on' : ''}">+${k}</button>`).join('');
+  const mult = `<button data-mult="meia" class="mMeia ${V.meia ? 'on' : ''}" title="Meia dose: só nos artigos que têm meia dose">+½</button>` + [1, 2, 3, 4, 5, 6, 7, 8].map(k => `<button data-mult="${k}" class="${!V.meia && V.mult === k ? 'on' : ''}">+${k}</button>`).join('');
   const fh = fl.map(f => `<button class="fam ${f.id === V.fam && !V.pesq ? 'on' : ''}" data-fam="${f.id}" style="background:${esc(f.cor)};color:${contraste(f.cor)}">${esc(f.nome)}</button>`).join('');
   const cor = p => p.cor || 'var(--tile)', tx = p => p.cor ? contraste(p.cor) : 'var(--ink)';
   const voltar = V.pasta && !V.pesq ? `<button class="prod voltar" data-a="voltarPasta">◀ ${esc(V.pasta === '__msg' ? 'Mensagens' : (pasta ? pasta.nome : ''))}</button>` : '';
@@ -1093,7 +1120,8 @@ function telaVenda() {
   const nc = nContas(m); if (V.conta == null || V.conta > nc) V.conta = 1; if (nc === 1) V.conta = 1;
   const cAt = nc > 1 ? V.conta : 0;                      // 0 = todas
   const totC = c => { const ls = linhasConta(m, c), s_ = ls.reduce((t, l) => t + l.qtd * l.preco, 0); return r2(m.desc && m.desc.tipo === '%' ? s_ * (1 - m.desc.v / 100) : s_); };
-  const ctabs = `<div class="ctabsW"><div class="ctabs">${nc > 1 ? `<button class="${cAt === 0 ? 'on' : ''}" data-cta="0">Todas<small>${eur(tot)}</small></button>` : ''}${Array.from({length: nc}, (_, k) => k + 1).map(c => `<button class="${(nc === 1 || cAt === c) ? 'on' : ''}" data-cta="${c}">Conta ${c}${nc > 1 ? `<small>${eur(totC(c))}</small>` : ''}</button>`).join('')}${nc < 8 ? '<button data-a="novaConta" title="Nova conta nesta mesa">＋ Conta</button>' : ''}${nc > 1 && cAt === 0 ? '<button data-a="juntarContas">⇲ Juntar</button>' : ''}</div><button class="ctArt" data-a="fecharConta" title="Voltar aos artigos">‹ Artigos</button><button class="ctSair ${porEnviar ? 'pisca' : ''}" data-a="sairMesa" title="Envia o pedido (cozinha / bar) e volta às mesas">🚪 SAIR</button></div>`;
+  const ctabs = '';
+  const ctV = `<div class="ctV"><button class="ctArt" data-a="fecharConta" title="Voltar aos artigos">‹<small>Artigos</small></button>${nc > 1 ? `<button class="${cAt === 0 ? 'on' : ''}" data-cta="0" title="Todas as contas · ${eur(tot)}">Todas</button>` : ''}${Array.from({length: nc}, (_, k) => k + 1).map(c => `<button class="${(nc === 1 || cAt === c) ? 'on' : ''}" data-cta="${c}" title="Conta ${c}${nc > 1 ? ' · ' + eur(totC(c)) : ''}"><b>${c}</b>${nc > 1 ? `<small>${eur(totC(c)).replace(' €', '')}</small>` : ''}</button>`).join('')}${nc < 8 ? '<button class="ctMais" data-a="novaConta" title="Nova conta nesta mesa">＋</button>' : ''}${nc > 1 && cAt === 0 ? '<button class="ctMais" data-a="juntarContas" title="Juntar as contas">⇲</button>' : ''}</div>`;
   const vis = cAt ? linhasConta(m, cAt) : m.linhas.slice().sort((a, b) => contaDe(a) - contaDe(b));
   let ultC = 0;
   const lh = vis.length ? vis.map(l => {
@@ -1102,14 +1130,14 @@ function telaVenda() {
     return cab + `<div class="ln ${V.sel === l.id ? 'sel' : ''}" data-ln="${l.id}"><span class="q">${l.un === 'kg' ? nq(l.qtd) + '<small>kg</small>' : (meiaDe(l) ? (l.qtd === 1 ? '1/2' : nq(l.qtd) + '<small>×½</small>') : nq(l.qtd))}</span><span class="n"><b>${esc(meiaDe(l) || l.nome)}</b><small>${eur(l.preco)}${l.un === 'kg' ? '/kg' : ''}${l.nota ? ' · ' + esc(l.nota) : ''} ${nov > 0 && l.env ? `<span class="novo">+${nq(nov)} novo</span>` : (l.env ? '<span class="envm">✓ cozinha</span>' : '')}</small></span><span class="t">${eur(l.qtd * l.preco)}</span></div>`;
   }).join('') : `<div class="vazio" style="color:var(--mut)">${cAt && m.linhas.length ? 'A conta ' + cAt + ' está vazia. Toque nos artigos para os pôr nesta conta.' : 'Toque nos artigos para os adicionar.'}</div>`;
   const totPagar = cAt ? totC(cAt) : tot, podePagar = cAt ? linhasConta(m, cAt).length : m.linhas.length;
-  return `<div class="venda"><div class="mult"><div class="vis">×${V.mult}</div>${mult}<button data-a="qtd">…</button></div>
+  const fx = V.func && (S.cat.func || []).find(x => x.id === V.func.id), ladoE = fx && fx.lado === 'esq';
+  return `<div class="venda ${ladoE ? 'cEsq' : ''}"><div class="mult"><div class="vis">${V.meia ? '½' : '×' + V.mult}</div>${mult}<button data-a="qtd">…</button></div>
   <div class="centro"><div class="fams">${fh}${V.modo !== 'front' ? '' : (() => { const r = (4 - fl.length % 4) % 4; return `<div class="famX" style="grid-column:${r ? 'span ' + r : '1 / -1'}">${V.modo === 'front' ? `<button class="tb sairF ${porEnviar ? 'pisca' : ''}" data-modo="sairF" title="${porEnviar ? 'Há artigos por enviar à cozinha' : 'Sair'}">🚪<span class="tl"> SAIR</span></button>` : ''}</div>`; })()}</div><div class="pesq"><input id="pesq" type="search" placeholder="🔍 Procurar artigo…" value="${esc(V.pesq)}" autocomplete="off"></div><div class="prods ${gridSt ? 'cols' : ''}" style="${gridSt}">${ph}</div></div>
-  <div class="conta ${V.verConta ? 'ver' : ''}"><div class="ch"><div style="flex:1"><b>${esc(nomeMesa(V.mesa))}</b><div class="sub">${m.t0 && m.linhas.length ? 'aberta às ' + hhmm(m.t0) : 'conta nova'}</div></div><button class="btn sm" data-a="mudar">⇄ Transferir</button><button class="btn sm" data-a="anularConta" title="Limpar a conta" ${m.linhas.length ? '' : 'disabled'}>🗑️</button></div>
-  ${ctabs}<div class="linhas">${lh}</div>
+  <div class="conta ${V.verConta ? 'ver' : ''}"><div class="ch"><div style="flex:1"><b>${esc(nomeMesa(V.mesa))}</b><div class="sub">${m.t0 && m.linhas.length ? 'aberta às ' + hhmm(m.t0) : 'conta nova'}</div></div><button class="btn sm chConta" data-a="consulta" ${m.linhas.length ? '' : 'disabled'} title="Imprimir a conta (consulta)">🧾 Conta</button><button class="btn sm chPagar" data-a="pagar" ${podePagar ? '' : 'disabled'}>💶 ${cAt ? 'Pagar conta ' + cAt : (nc > 1 ? 'Pagar tudo' : 'Pagar')}</button>${V.modo === 'front' ? `<button class="btn sm chSair sairF ${porEnviar ? 'pisca' : ''}" data-modo="sairF" title="Envia o pedido (cozinha / bar) e sai (tecla Esc)">🚪 SAIR</button>` : ''}</div>
+  ${ctabs}<div class="corpoC">${ctV}<div class="linhas">${lh}</div></div>
   <div class="tot">${dv ? `<div class="r"><span>Subtotal</span><span>${eur(sub)}</span></div><div class="r"><span>Desconto${m.desc.tipo === '%' ? ' ' + nq(m.desc.v) + '%' : ''}</span><span>−${eur(dv)}</span></div>` : ''}${cAt ? `<div class="r"><span>Mesa (todas as contas)</span><span>${eur(tot)}</span></div><div class="big"><span>CONTA ${cAt}</span><b>${eur(totC(cAt))}</b></div>` : `<div class="big"><span>TOTAL</span><b>${eur(tot)}</b></div>`}</div>
-  <div class="acoes"><button class="ab" data-a="editar" ${V.sel ? '' : 'disabled'}>✏️ Linha</button><button class="ab rd" data-a="apagar" ${V.sel ? '' : 'disabled'}>🗑️ Apagar</button><button class="ab" data-a="desc" ${m.linhas.length ? '' : 'disabled'}>％ Desconto</button>
-  <button class="ab coz" data-a="cozinha" ${porEnviar ? '' : 'disabled'}>📤 Pedido</button><button class="ab" data-a="consulta" ${m.linhas.length ? '' : 'disabled'}>🧾 Consulta</button><button class="ab" data-a="parcial" ${m.linhas.length ? '' : 'disabled'}>✂️ Parcial</button>
-  <button class="ab pagar" data-a="pagar" ${podePagar ? '' : 'disabled'}>💶 ${cAt ? 'Pagar conta ' + cAt : (nc > 1 ? 'Pagar tudo' : 'Pagar')} ${podePagar ? eur(totPagar) : ''}</button></div></div></div>
+  <div class="acoes"><button class="ab" data-a="mensagem" ${V.sel ? '' : 'disabled'}>✏️ Mensagem</button><button class="ab rd" data-a="apagar" ${V.sel ? '' : 'disabled'}>🗑️ Anular</button><button class="ab" data-a="desc" ${m.linhas.length ? '' : 'disabled'}>€ Desconto</button>
+  <button class="ab" data-a="parcial" ${m.linhas.length ? '' : 'disabled'}>✂️ Pagamento parcial</button><button class="ab" data-a="mudar" ${m.linhas.length ? '' : 'disabled'}>⇄ Transferir</button></div></div></div>
   <button class="contaBtn" data-a="verConta">🧾 ${m.linhas.length} · ${eur(tot)}</button>`;
 }
 
@@ -1142,7 +1170,7 @@ function ligar() {
   document.querySelectorAll('[data-fam]').forEach(b => b.onclick = () => { V.fam = b.dataset.fam; V.pasta = null; V.pesq = ''; render(); });
   document.querySelectorAll('[data-cta]').forEach(b => b.onclick = () => { V.conta = +b.dataset.cta; V.sel = null; render(); });
   document.querySelectorAll('[data-nota]').forEach(b => b.onclick = () => juntarNota((S.cat.notas || [])[+b.dataset.nota]));
-  document.querySelectorAll('[data-mult]').forEach(b => b.onclick = () => { V.mult = +b.dataset.mult; render(); });
+  document.querySelectorAll('[data-mult]').forEach(b => b.onclick = () => { if (b.dataset.mult === 'meia') { V.meia = !V.meia; V.mult = 1; } else { V.meia = false; V.mult = +b.dataset.mult; } render(); });
   document.querySelectorAll('[data-prod]').forEach(b => b.onclick = () => tocarProd(b.dataset.prod, b));
   document.querySelectorAll('[data-ln]').forEach(b => b.onclick = () => { V.sel = V.sel === b.dataset.ln ? null : b.dataset.ln; render(); });
   document.querySelectorAll('[data-ln]').forEach(b => b.ondblclick = () => { V.sel = b.dataset.ln; editarLinha(); });
@@ -1188,7 +1216,11 @@ async function tocarProd(pid, el) {
   let nome = A(p).nome || nomeBtn(p), qtd = V.mult, preco = 0;
   const ps = precosDe(p), usa = Array.isArray(p.usa) && p.usa.length ? p.usa : null;
   const vars = ps.map((v, i) => [i, v]).filter(v => v[1] > 0 && (!usa || usa.includes(v[0])));
-  if (vars.length > 1) {
+  if (V.meia) {
+    const iM = ps.findIndex((v, i) => v > 0 && /1\/2|½|meia|meio/i.test(rotPreco(p, i)));
+    if (iM < 0) { toast('½ — ' + nome + ' não tem meia dose. Escolha um artigo com meia dose ou desligue o +½.', 3500); return; }
+    preco = ps[iM]; nome = rotPreco(p, iM) + ' ' + nome; qtd = 1;
+  } else if (vars.length > 1) {
     const r = await escolherPreco(p, vars); if (r == null) return;
     preco = vars[r][1]; const i = vars[r][0];
     const rr = (A(p).rot && A(p).rot[i]) || '';
@@ -1208,7 +1240,7 @@ async function tocarProd(pid, el) {
   const un = A(p).un || 'un';
   if (ex) { ex.qtd = r2(ex.qtd + qtd); V.sel = ex.id; }
   else { const l = {id: uid(), c: cNova, pid: p.id, aid: p.ref || null, fam: p.fam, imp: impDe(p), nome, qtd, preco: r2(preco), iva: ivaDe(p), un, nota: '', env: 0}; m.linhas.push(l); V.sel = l.id; }
-  V.mult = 1;
+  V.mult = 1; V.meia = false;
   Dados.guardarMesa(V.mesa);
   render();
   const b = document.querySelector(`[data-prod="${pid}"]`); if (b) b.classList.add('flash');
@@ -1304,6 +1336,7 @@ const ACOES = {
   fecharConta() { if (V.verConta && innerWidth <= 900) { V.verConta = false; render(); return; } V.tela = 'mesas'; V.sel = null; render(); },
   async qtd() { const v = await pedirNumero({titulo: 'Quantidade do próximo artigo', decimal: false, valor: V.mult}); if (v && v > 0) { V.mult = Math.min(999, Math.round(v)); render(); } },
   editar() { editarLinha(); },
+  mensagem() { escreverMensagem(); },
   async apagar() {
     const m = mesa(V.mesa), l = linhaSel(); if (!l) return;
     if ((l.env || 0) > 0 && !(await exige('apagar'))) return;
@@ -1314,17 +1347,12 @@ const ACOES = {
   },
   async desc() {
     if (!(await exige('desconto'))) return;
-    const m = mesa(V.mesa); if (!m) return;
-    const d = $('#dlg'); d.className = '';
-    d.innerHTML = `<h2>Desconto</h2><p class="muted" style="margin:0">Subtotal ${eur(subtotal(m))}</p><div class="var"><button data-t="%">Percentagem (%)</button><button data-t="€">Valor (€)</button>${m.desc && m.desc.v ? '<button data-t="0">Tirar desconto</button>' : ''}</div><div class="row" style="margin-top:12px"><button class="btn" id="dx">Cancelar</button></div>`;
-    d.querySelector('#dx').onclick = () => d.close();
-    d.querySelectorAll('[data-t]').forEach(b => b.onclick = async () => {
-      const t = b.dataset.t; d.close();
-      if (t === '0') { m.desc = null; registo('desconto', 'Tirou o desconto', {mesa: nomeMesa(V.mesa)}); }
-      else { const v = await pedirNumero({titulo: 'Desconto em ' + t, sufixo: t, decimal: true, rapidos: t === '%' ? [['5 %', 5], ['10 %', 10], ['15 %', 15], ['20 %', 20]] : null}); if (v == null) return; m.desc = v > 0 ? {tipo: t, v: t === '%' ? Math.min(100, v) : v} : null; if (m.desc) registo('desconto', (t === '%' ? m.desc.v + ' %' : eur(m.desc.v)) + ' sobre ' + eur(subtotal(m)), {mesa: nomeMesa(V.mesa)}); }
-      Dados.guardarMesa(V.mesa); render();
-    });
-    abrirDlg(d);
+    const m = mesa(V.mesa); if (!m || !m.linhas.length) return;
+    const v = await pedirNumero({titulo: '€ Desconto (em euros)', sufixo: '€', decimal: true, valor: m.desc && m.desc.tipo === '€' ? m.desc.v : '', info: 'Subtotal ' + eur(subtotal(m)) + (m.desc ? ' · para tirar o desconto ponha 0' : '')});
+    if (v == null) return;
+    if (!(v > 0)) { if (m.desc) { m.desc = null; registo('desconto', 'Tirou o desconto', {mesa: nomeMesa(V.mesa)}); } }
+    else { const dv = Math.min(r2(v), subtotal(m)); m.desc = {tipo: '€', v: dv}; registo('desconto', eur(dv) + ' sobre ' + eur(subtotal(m)), {mesa: nomeMesa(V.mesa)}); }
+    Dados.guardarMesa(V.mesa); render();
   },
   cozinha() { enviarCozinha(V.mesa); },
   parcial() { abrirPagto(V.mesa); },
@@ -1373,6 +1401,26 @@ function dividirLinha(m, l) {
     };
   };
   d.onclose = null; pinta(); abrirDlg(d);
+}
+// ✏️ Mensagem: só escrever a mensagem para a cozinha do artigo escolhido
+function escreverMensagem() {
+  const m = mesa(V.mesa), l = linhaSel(); if (!l) return;
+  const d = $('#dlg'); d.className = '';
+  const notas = (S.cat.notas && S.cat.notas.length ? S.cat.notas : ['Sem sal', 'Bem passado', 'Mal passado', 'Para levar', 'Sem molho']).filter(x => x !== 'Oferta');
+  const antes = l.nota || '';
+  d.innerHTML = `<h2>✏️ Mensagem · ${esc(meiaDe(l) ? '1/2 ' + meiaDe(l) : l.nome)}</h2>
+  <label class="fld">Mensagem para a cozinha<input id="nt" value="${esc(l.nota)}" maxlength="80" placeholder="ex.: sem cebola" autocomplete="off"></label>
+  <div class="chips">${notas.map(n => `<button data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+  <div class="row" style="margin-top:14px;justify-content:space-between"><button class="btn" id="nl">Limpar</button><span><button class="btn" id="nx">Cancelar</button> <button class="btn pri" id="ok">Guardar</button></span></div>`;
+  const i = d.querySelector('#nt');
+  d.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { i.value = i.value ? i.value + ', ' + b.dataset.n : b.dataset.n; i.focus(); });
+  d.querySelector('#nl').onclick = () => { i.value = ''; i.focus(); };
+  d.querySelector('#nx').onclick = () => { i.value = antes; d.close(); };
+  const guarda = () => { const v = i.value.trim(); if (v !== antes) { l.nota = v; if (v && l.env && l.env >= l.qtd) l.env = Math.max(0, l.qtd - 1); Dados.guardarMesa(V.mesa); } render(); };
+  d.querySelector('#ok').onclick = () => { guarda(); d.onclose = null; d.close(); };
+  i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); d.querySelector('#ok').click(); } };
+  d.onclose = () => { if (d.open) return; d.onclose = null; };
+  abrirDlg(d); setTimeout(() => i.focus(), 50);
 }
 function editarLinha() {
   const m = mesa(V.mesa), l = linhaSel(); if (!l) return;
@@ -1921,7 +1969,7 @@ function telaGestao() {
   } else if (V.gTab === 'func') {
     const fl = Array.isArray(S.cat.func) ? S.cat.func : [], sa = sairApos();
     corpo = `<div class="card"><h3>Funcionários</h3><p class="muted" style="margin-top:0">No frontoffice, cada funcionário entra com a sua password (só algarismos, para o teclado do ecrã). O nome fica nos talões, nos pedidos e nas vendas. ${fl.length ? '' : '<b>Enquanto não houver funcionários, o frontoffice abre sem password.</b>'}</p>
-    ${fl.map(f => `<div class="blin" style="${f.off ? 'opacity:.5' : ''}"><span style="font-size:22px">👤</span><b style="flex:1">${esc(f.nome)}${f.off ? ' <span class="pill">desativado</span>' : ''} <small class="muted" style="font-weight:400">· ${PERMS.filter(([k, , dft]) => ((f.perm || {})[k] != null ? f.perm[k] : dft)).length}/${PERMS.length} permissões</small></b><button class="btn sm" data-fu="nome:${f.id}">Nome</button><button class="btn sm" data-fu="pin:${f.id}">Password</button><button class="btn sm" data-fu="perm:${f.id}">🔑 Permissões</button><button class="btn sm" data-fu="off:${f.id}">${f.off ? 'Ativar' : 'Desativar'}</button><button class="btn sm red" data-fu="del:${f.id}">Apagar</button></div>`).join('') || '<p class="muted">Ainda não há funcionários.</p>'}
+    ${fl.map(f => `<div class="blin" style="${f.off ? 'opacity:.5' : ''}"><span style="font-size:22px">👤</span><b style="flex:1">${esc(f.nome)}${f.off ? ' <span class="pill">desativado</span>' : ''} <small class="muted" style="font-weight:400">· ${PERMS.filter(([k, , dft]) => ((f.perm || {})[k] != null ? f.perm[k] : dft)).length}/${PERMS.length} permissões</small></b><button class="btn sm" data-fu="nome:${f.id}">Nome</button><button class="btn sm" data-fu="pin:${f.id}">Password</button><button class="btn sm" data-fu="perm:${f.id}">🔑 Permissões</button><button class="btn sm" data-fu="lado:${f.id}" title="De que lado do ecrã fica a conta (na caixa)">${f.lado === 'esq' ? '◧ Conta à esquerda' : 'Conta à direita ◨'}</button><button class="btn sm" data-fu="off:${f.id}">${f.off ? 'Ativar' : 'Desativar'}</button><button class="btn sm red" data-fu="del:${f.id}">Apagar</button></div>`).join('') || '<p class="muted">Ainda não há funcionários.</p>'}
     <div class="row" style="margin-top:12px"><button class="btn pri" data-g="novoFunc">＋ Novo funcionário</button></div></div>
     <div class="card"><h3>Neste aparelho, depois de registar</h3><p class="muted" style="margin-top:0">"Registar" = enviar o pedido ou fechar a conta.</p>
     <label style="display:flex;gap:10px;align-items:center;padding:8px 0"><input type="radio" name="sa" value="sair" ${sa ? 'checked' : ''} style="width:22px;height:22px"> <span><b>Pede a password outra vez</b><br><small class="muted">O funcionário sai e o seguinte entra com a sua password (bom para a caixa partilhada).</small></span></label>
@@ -1980,6 +2028,7 @@ function ligarGestao() {
     const [ac, id] = b.dataset.fu.split(':'), f = (S.cat.func || []).find(x => x.id === id); if (!f) return;
     if (ac === 'nome') { const n = await pedirTexto('Nome do funcionário', f.nome); if (!n) return; f.nome = n; }
     else if (ac === 'perm') { return editarPermissoes(f); }
+    else if (ac === 'lado') { f.lado = f.lado === 'esq' ? 'dir' : 'esq'; toast(f.nome + ': a conta passa a ficar à ' + (f.lado === 'esq' ? 'esquerda' : 'direita') + '.'); }
     else if (ac === 'pin') { const h = await novaPassFunc(f.id); if (!h) return; f.pin = h; toast('Password mudada.'); }
     else if (ac === 'off') f.off = !f.off;
     else if (ac === 'del') { if (!(await confirmar('Apagar ' + f.nome + '?', 'Deixa de conseguir entrar. As vendas dele não mudam.', 'Apagar'))) return; S.cat.func = S.cat.func.filter(x => x !== f); }
