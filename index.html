@@ -1165,7 +1165,7 @@ async function tocarProd(pid, el) {
     const r = await escolherPreco(p, vars); if (r == null) return;
     preco = vars[r][1]; const i = vars[r][0];
     const rr = (A(p).rot && A(p).rot[i]) || '';
-    if ((i > 0 || rr) && !/^(uma dose|dose|garrafa|inteiro)$/i.test(TROCA_ROT[rr] || rr)) nome = nome + ' (' + rotPreco(p, i) + ')';
+    if ((i > 0 || rr) && !/^(uma dose|dose|garrafa|inteiro)$/i.test(TROCA_ROT[rr] || rr)) nome = rotPreco(p, i) + ' ' + nome;
   } else if (vars.length === 1) preco = vars[0][1];
   if (A(p).un === 'kg') {
     const kg = await pedirNumero({titulo: nome + ' — peso', sufixo: 'kg', decimal: true, info: preco > 0 ? eur(preco) + '/kg' : ''});
