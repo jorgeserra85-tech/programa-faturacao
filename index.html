@@ -546,7 +546,8 @@ const PERMS = [
   ['limpar', 'Limpar mesa (sem registar venda)', false],
   ['vendas', 'Ver as vendas do dia', false],
   ['anular', 'Anular e reabrir talões', false],
-  ['fecho', 'Imprimir o fecho do dia', false]
+  ['fecho', 'Imprimir o fecho do dia', false],
+  ['back', 'Entrar no Backoffice (99 + a sua password)', false]
 ];
 const permPadrao = () => Object.fromEntries(PERMS.map(([k, , d]) => [k, d]));
 function permDe(f, k) { const p = f.perm || permPadrao(); return p[k] != null ? !!p[k] : !!(PERMS.find(x => x[0] === k) || [])[2]; }
@@ -942,11 +943,12 @@ function telaEntrada() {
     <button class="bo" data-ent="back"><span class="ic">🔒</span><b>Backoffice</b><span>Responsável (com PIN): fecho do dia, vendas, artigos e preços, sala, botões e definições.</span></button>
   </div>
   <label style="display:flex;gap:8px;align-items:center;color:var(--mut)"><input type="checkbox" id="lembrar" ${localStorage.getItem('cxi_modo') === 'front' ? 'checked' : ''} style="width:20px;height:20px"> Este aparelho abre sempre no Frontoffice</label>
-  ${typeof window.cdaSair === 'function' ? `<div class="row" style="justify-content:center;align-items:center;gap:12px">${S.op ? `<span class="muted">Sessão: ${esc(S.op)}</span>` : ''}<button class="btn red" data-ent="sair">🚪 Sair</button></div>` : (S.op ? `<span class="muted">Sessão: ${esc(S.op)}</span>` : '')}</div>`;
+  ${typeof window.cdaSair === 'function' ? `<div class="row" style="justify-content:center;align-items:center;gap:12px">${S.op ? `<span class="muted">Sessão: ${esc(S.op)}</span>` : ''}<button class="btn red" data-ent="fechar">🚪 Sair</button><button class="btn sm" data-ent="sair" title="Terminar a sessão da conta (mudar de conta)" style="opacity:.75">Terminar sessão</button></div>` : (S.op ? `<span class="muted">Sessão: ${esc(S.op)}</span>` : '')}</div>`;
 }
 function ligarEntrada() {
   const lb = $('#lembrar'); if (lb) lb.onchange = () => { if (lb.checked) localStorage.setItem('cxi_modo', 'front'); else localStorage.removeItem('cxi_modo'); };
   document.querySelectorAll('[data-ent]').forEach(b => b.onclick = async () => {
+    if (b.dataset.ent === 'fechar') { fecharApp(); return; }
     if (b.dataset.ent === 'sair') { if (await confirmar('Sair da conta?', 'Para voltar a entrar é preciso o nome e a palavra-passe da conta (' + (S.op || 'cozinhadoavedrive') + ').', 'Sair')) { localStorage.removeItem('cxi_func'); window.cdaSair(); } return; }
     if (b.dataset.ent === 'front') { V.modo = 'front'; V.tela = 'mesas'; render(); }
     else if (await entrarBack(false)) { V.tela = 'back'; render(); }
@@ -960,9 +962,13 @@ async function entrarBack(manterTela) {
     const b = await pedirNumero({titulo: 'Repita o PIN', codigo: true, max: 12}); if (String(b) !== sA) { toast('Os PIN não coincidem.'); return false; }
     S.cat.pin = await hashPin(sA); Dados.guardarCat();
   } else {
-    const v = await pedirNumero({titulo: '🔒 PIN do backoffice', codigo: true, max: 12, info: 'Só para o responsável.'});
+    const v = await pedirNumero({titulo: '🔒 PIN do backoffice', codigo: true, max: 12, info: 'PIN do responsável, ou a password de um funcionário com permissão de Backoffice.'});
     if (v == null) return false;
-    if (!(await pinConfere(v))) { toast('PIN errado.'); return false; }
+    if (!(await pinConfere(v))) {
+      const hb = await hashPin('func:' + v), fb = funcs().find(x => x.pin === hb && permDe(x, 'back'));
+      if (!fb) { toast('PIN errado.'); return false; }
+      V.func = {id: fb.id, nome: fb.nome};
+    }
   }
   V.modo = 'back'; V.acao = null; mexeu(); registo('back', 'Entrou no backoffice');
   if (!manterTela) V.tela = 'back';
@@ -1008,7 +1014,7 @@ function telaLogin() {
   return `<div class="login" id="lg"><img src="logo-v3-escuro.png" alt="" onerror="this.remove()"><div class="cx">
   <div style="text-align:center;font:700 22px 'Bricolage Grotesque',serif;margin-bottom:8px">Password do funcionário</div>
   <div class="kv" id="lgv">&nbsp;</div>
-  <div class="kp">${['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '⌫'].map(k => `<button data-lk="${k}">${k}</button>`).join('')}</div>
+  <div class="kp">${['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '⌫'].map(k => `<button data-lk="${k}">${k === '⌫' ? '←' : k}</button>`).join('')}</div>
   <button class="btn ok" data-lk="OK" style="width:100%;margin-top:10px;font-size:20px;padding:14px">Entrar</button>
   <div class="row" style="justify-content:space-between;margin-top:14px">${localStorage.getItem('cxi_modo') === 'front' ? '<span></span>' : '<button class="btn" data-lk="voltar">◀ Voltar</button>'}<button class="btn" data-lk="back" style="border-color:var(--acc);color:var(--acc)">🔒 Backoffice</button></div>
   </div></div>`;
@@ -1019,6 +1025,13 @@ function ligarLogin() {
   const tenta = async () => {
     if (!cod) return;
     const h = await hashPin('func:' + cod), f = funcs().find(x => x.pin === h);
+    if (!f && cod === '12') { cod = ''; vis(); fecharApp(); return; }
+    if (!f && /^99\d+$/.test(cod)) { // 99 + password de um funcionário com permissão de Backoffice
+      const hb = await hashPin('func:' + cod.slice(2)), fb = funcs().find(x => x.pin === hb);
+      if (fb && permDe(fb, 'back')) { cod = ''; V.func = {id: fb.id, nome: fb.nome}; V.modo = 'back'; V.tela = 'back'; V.acao = null; mexeu(); registo('back', 'Entrou no backoffice (99 + password)'); render(); toast('🔒 Backoffice · ' + fb.nome); return; }
+      if (fb) { cod = ''; vis(); toast(fb.nome + ' não tem permissão para entrar no Backoffice.', 4000); return; }
+    }
+    if (!f && cod === '15') { cod = ''; vis(); desligarPC(); return; }
     if (!f) { cod = ''; vis(); const l = $('#lg'); l.classList.remove('erro'); void l.offsetWidth; l.classList.add('erro'); toast('Password errada.'); return; }
     V.func = {id: f.id, nome: f.nome}; if (!sairApos()) localStorage.setItem('cxi_func', f.id); registo('entrar', 'Entrou na caixa');
     V.tela = 'mesas'; render(); toast('Olá, ' + f.nome + '!');
@@ -1027,7 +1040,7 @@ function ligarLogin() {
     if (c === 'OK') return tenta();
     if (c === 'voltar') { V.modo = null; render(); return; }
     if (c === 'back') { if (await entrarBack(false)) render(); return; }
-    if (c === 'C') cod = ''; else if (c === '⌫') cod = cod.slice(0, -1); else if (cod.length < 12) cod += c;
+    if (c === 'C') cod = ''; else if (c === '⌫') cod = cod.slice(0, -1); else if (cod.length < 14) cod += c;
     vis();
   };
   document.querySelectorAll('[data-lk]').forEach(b => b.onclick = () => k(b.dataset.lk));
@@ -1070,6 +1083,19 @@ function mostrarBloqueio() {
   if (tr) tr.onclick = async () => { if (await confirmar('Trocar de funcionário?', 'Vai ser pedida a password do funcionário que entrar.', 'Trocar')) { desbloquear(); trocarFunc(); } };
 }
 function desbloquear() { localStorage.removeItem('cxi_bloq'); const o = $('#bloq'); if (o) { o.classList.add('sai'); setTimeout(() => o.remove(), 250); } }
+// ---------- fechar a caixa (código 12) e desligar o PC (código 15) ----------
+// Usa o programa imprimir-talao.bat (127.0.0.1:8765); sem ele, tenta fechar a janela.
+function pcLocal(acao) { return fetch('http://127.0.0.1:8765/' + acao, {method: 'POST', mode: 'no-cors', cache: 'no-store'}).then(() => true, () => false); }
+async function fecharApp() {
+  if (!(await confirmar('Fechar a caixa?', 'O programa fecha e volta ao Windows.', 'Fechar'))) return;
+  const ok = await pcLocal('fechar');
+  setTimeout(() => { try { window.close(); } catch (e) {} setTimeout(() => toast(ok ? 'A fechar…' : 'Não consegui fechar sozinho: carregue em Alt + F4.', 5000), 400); }, ok ? 1500 : 0);
+}
+async function desligarPC() {
+  if (!(await confirmar('Desligar o computador?', 'O PC da caixa vai desligar-se. Os pedidos e contas abertas ficam guardados.', 'Desligar'))) return;
+  if (await pcLocal('desligar')) toast('🔌 A desligar o computador…', 8000);
+  else toast('Para desligar o PC por aqui, o programa imprimir-talao.bat tem de estar aberto.', 6000);
+}
 async function sairFunc() {
   if (V.tela === 'venda' && V.mesa) { await sairDaMesa(); if (V.tela === 'venda') return; }
   if (V.modo === 'front' && !sairApos()) { V.acao = null; V.mesa = null; V.sel = null; V.pesq = ''; V.tela = 'mesas'; render(); mostrarBloqueio(); return; }
@@ -1315,7 +1341,7 @@ function pedirNumero({titulo, valor, sufixo = '', decimal = true, info = '', rap
     const d = $('#dlg2'); d.className = '';
     let s = valor != null && valor !== '' ? String(valor).replace('.', ',') : '', novo = true;
     d.innerHTML = `<h2>${esc(titulo)}</h2>${info ? `<p class="muted" style="margin:0 0 8px">${esc(info)}</p>` : ''}<div class="kv" id="kv"></div>${rapidos ? `<div class="rap">${rapidos.map(r => `<button data-r="${r[1]}">${esc(r[0])}</button>`).join('')}</div>` : ''}
-    <div class="kp">${['7', '8', '9', '4', '5', '6', '1', '2', '3', decimal ? ',' : 'C', '0', '⌫'].map(k => `<button data-k="${k}">${k}</button>`).join('')}<button data-k="X" style="grid-column:span 1">Cancelar</button><button data-k="C">Limpar</button><button data-k="OK" class="ok">OK</button></div>`;
+    <div class="kp">${['7', '8', '9', '4', '5', '6', '1', '2', '3', decimal ? ',' : 'C', '0', '⌫'].map(k => `<button data-k="${k}">${k === '⌫' ? '←' : k}</button>`).join('')}<button data-k="X" style="grid-column:span 1">Cancelar</button><button data-k="C">Limpar</button><button data-k="OK" class="ok">OK</button></div>`;
     const kv = d.querySelector('#kv'), pinta = () => { kv.innerHTML = codigo ? (s ? '•'.repeat(s.length) : '&nbsp;') : esc(s || '0') + (sufixo ? `<small>${esc(sufixo)}</small>` : ''); };
     let feito = false;
     const fim = v => { feito = true; document.removeEventListener('keydown', tecla, true); d.close(); res(v); };
@@ -1903,9 +1929,20 @@ function escposFicheiro(txt, dest) {
   parts.push(new Uint8Array([0x1B, 0x45, 0x00, 0x1D, 0x21, 0x00, 0x0D, 0x0A, 0x0A, 0x0A, 0x0A, 0x1D, 0x56, 0x42, 0x03]));
   baixar(parts, dest);
 }
+// Imprime pelo programa imprimir-talao.bat (servidor local 127.0.0.1:8765), sem a barra de transferências do Chrome.
+// Se o programa novo não estiver a correr, guarda o ficheiro nas Transferências (como o programa antigo).
+let impLocalFalhou = 0;
 function baixar(parts, dest) {
-  const b = new Blob(parts, {type: 'application/octet-stream'}), u = URL.createObjectURL(b), a = document.createElement('a');
-  a.href = u; a.download = 'cda-imprimir-' + (/^[a-z0-9]+$/.test(dest || '') ? dest : 'caixa') + '-' + Date.now() + '.txt'; a.style.display = 'none';
+  const d = /^[a-z0-9]+$/.test(dest || '') ? dest : 'caixa', b = new Blob(parts);
+  if (Date.now() - impLocalFalhou > 60000 && typeof fetch === 'function') {
+    fetch('http://127.0.0.1:8765/imprimir/' + d, {method: 'POST', mode: 'no-cors', body: b, cache: 'no-store'}).catch(() => { impLocalFalhou = Date.now(); transferirTalao(b, d); });
+    return;
+  }
+  transferirTalao(b, d);
+}
+function transferirTalao(b, d) {
+  const u = URL.createObjectURL(b), a = document.createElement('a');
+  a.href = u; a.download = 'cda-imprimir-' + d + '-' + Date.now() + '.txt'; a.style.display = 'none';
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(u); a.remove(); }, 4000);
 }
 
