@@ -342,6 +342,34 @@ tr.anul td{opacity:.45;text-decoration:line-through}
 /* ---------- diálogos ---------- */
 dialog{border:0;border-radius:16px;padding:18px;background:#20262e;color:var(--txt);width:min(460px,94vw);max-height:92vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.6)}
 dialog.lg{width:min(720px,96vw)}
+dialog.pagW{width:min(1100px,98vw);max-width:98vw;height:min(760px,96vh);max-height:96vh;padding:0;background:#3a3f46;border-radius:14px;overflow:hidden}
+dialog.pagW[open]{display:flex;flex-direction:column}
+.pagW .pwTop{display:flex;align-items:flex-start;gap:14px;padding:18px 22px 6px;background:#2f343a}
+.pagW .pwB{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;color:#fff;font-weight:700;font-size:13px;letter-spacing:.5px}
+.pagW .pwI{width:76px;height:76px;border-radius:50%;background:#555b63;display:grid;place-items:center;font-size:32px}
+.pagW .pwI.sair{background:#f26522;font-size:44px;font-weight:900}
+.pagW .pwB.on .pwI{background:#4e7d3a}
+.pagW .pwMesa{align-self:center;font:700 22px "Bricolage Grotesque",serif;color:#fff;margin-left:8px}
+.pagW .pwMesa small{display:block;font-size:14px;color:#c9ced4}
+.pagW .pwDir{margin-left:auto;text-align:right}
+.pagW .pwImp{display:inline-flex;align-items:center;gap:10px;border-radius:30px;border:0;background:#e9ecef;color:#555;font-weight:700;font-size:13px;padding:7px 18px 7px 8px}
+.pagW .pwImp i{width:22px;height:22px;border-radius:50%;background:#aaa}.pagW .pwImp.on i{background:#4cc24a}
+.pagW .pwFl{display:flex;gap:40px;justify-content:flex-end;margin-top:10px;font-weight:700}.pagW .pwFl span{color:#f5a623;font-size:18px}.pagW .pwFl em{font-style:normal;color:#fff;font-size:18px}
+.pagW .pwVal{font:800 64px/1 "Bricolage Grotesque",serif;color:#fff}.pagW .pwVal sup{color:#f5a623;font-size:40px;vertical-align:top;margin-left:4px}
+.pagW .pwSub{display:flex;gap:28px;flex-wrap:wrap;padding:6px 22px 10px;background:#2f343a;font-weight:700;font-size:15px;color:#f5a623}.pagW .pwSub b{color:#fff;margin-left:6px}.pagW .pwTr b{color:#7ee2a2;font-size:22px}
+.pagW .pwCli{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:10px 22px;background:#454b53}.pagW .pwCli label{display:flex;gap:8px;align-items:center;font-weight:700}
+.pagW .pwCli input{font-size:18px;padding:8px 10px;border-radius:8px;border:2px solid #666;background:#1a2027;color:#fff;width:200px}.pagW .pwCli input.alvo{border-color:#f5a623}
+.pagW .pwMeio{flex:1;display:grid;grid-template-columns:minmax(240px,1fr) 130px 1.6fr;min-height:0}
+.pagW .pwKp{display:grid;grid-template-columns:repeat(3,1fr);background:#41464d}
+.pagW .pwKp button{background:none;border:0;color:#fff;font:700 40px "Bricolage Grotesque",serif}.pagW .pwKp button:active{background:#555}
+.pagW .pwOk{border:0;background:#2e9e45;color:#fff;font-size:72px;font-weight:900;margin:0}.pagW .pwOk:active{background:#25803a}
+.pagW .pwMet{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(90px,1fr);gap:4px;padding:4px;background:#4a4f56}
+.pagW .pwMet button{border:3px solid transparent;border-radius:6px;background:#d9dde2;color:#222;font-weight:800;font-size:17px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.pagW .pwMet button span{font-size:40px}.pagW .pwMet button.on{border-color:#f5a623;background:#fff3dd}
+.pagW .pwNot{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:6px;background:#2f343a}
+.pagW .pwNot button{border:0;border-radius:6px;background:#d9dde2;color:#222;font-weight:700;font-size:18px;padding:16px 4px}.pagW .pwNot button b{font-size:26px}
+@media (max-width:760px){dialog.pagW{height:100vh;max-height:100vh;width:100vw;border-radius:0}.pagW .pwTop{flex-wrap:wrap;padding:10px}.pagW .pwI{width:54px;height:54px;font-size:24px}.pagW .pwDir{width:100%}.pagW .pwVal{font-size:48px}
+.pagW .pwMeio{grid-template-columns:1fr 1fr;grid-template-rows:auto auto}.pagW .pwOk{grid-column:span 2;font-size:48px;padding:6px;order:3}.pagW .pwKp button{font-size:28px;padding:10px}.pagW .pwNot{grid-template-columns:repeat(3,1fr)}}
 dialog::backdrop{background:rgba(5,8,12,.7)}
 dialog.lado{margin:auto;width:min(560px,94vw);background:#2b313a;border-radius:18px;padding:22px 24px}
 dialog.lado::backdrop{background:rgba(5,8,12,.55)}
@@ -1799,31 +1827,64 @@ async function pagar(mid = V.mesa, sel = null, contaN = 0, opts = {}) {
   const real = mesa(mid); if (!real || !real.linhas.length) return;
   const m = opts.parte != null ? parteComoConta(real, opts.parte) : sel ? {id: mid, t0: real.t0, desc: real.desc && real.desc.tipo === '%' ? real.desc : null, linhas: sel.map(s => { const l = real.linhas.find(x => x.id === s.id); return l ? {...l, qtd: s.qtd} : null; }).filter(Boolean)} : real;
   const tot = totalM(m);
-  const st = {m: 'dinheiro', entregue: '', nif: '', nome: '', imp: ls.get('cxi_impTalao', true)};
-  const d = $('#dlg'); d.className = 'lg';
+  const st = {m: 'dinheiro', entregue: '', nif: '', nome: '', imp: ls.get('cxi_impTalao', true), cli: false, alvo: 'ent'};
+  const d = $('#dlg'); d.className = 'pagW';
+  const tit = (opts.parte != null ? 'Parte ' + (opts.parte + 1) + ' de ' + real.div.n : contaN ? 'Conta ' + contaN : sel ? 'Pagamento parcial' : '') ;
+  const ICO = {dinheiro: '💶', mb: '💳', mbway: '📱'};
   const pinta = () => {
+    const tot = totalM(m), dv = descontoV(m);
     const ent = parseFloat(String(st.entregue).replace(',', '.')) || 0, troco = st.m === 'dinheiro' && ent > tot ? r2(ent - tot) : 0;
-    const notas = [...new Set([Math.ceil(tot / 5) * 5, Math.ceil(tot / 10) * 10, 5, 10, 20, 50, 100, 150, 200, 300, 500])].filter(n => n > tot + 0.004).sort((a, b) => a - b).slice(0, 4);
-    d.innerHTML = `<h2>${opts.parte != null ? 'Pagamento · Parte ' + (opts.parte + 1) + ' de ' + real.div.n : contaN ? 'Pagamento · Conta ' + contaN : sel ? 'Pagamento parcial' : 'Pagamento'} · ${esc(nomeMesa(mid))}</h2>
-    <div class="pg"><div><div class="muted">Total a pagar</div><div style="font:700 44px 'Bricolage Grotesque',serif;color:#fff">${eur(tot)}</div>
-      <div class="met">${METODOS.map(([k, l]) => `<button data-m="${k}" class="${st.m === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-      ${st.m === 'dinheiro' ? `<button class="btn" id="en" style="width:100%;text-align:left;font-size:18px">Entregue: <b>${ent ? eur(ent) : '—'}</b></button><div class="rap"><button data-e="${tot}">Certo</button>${notas.map(n => `<button data-e="${n}">${n} €</button>`).join('')}</div><div class="troco"><span>Troco</span><b>${eur(troco)}</b></div>` : '<p class="muted">Confirme o pagamento no terminal antes de fechar.</p>'}
-    </div><div>
-      <label class="fld">NIF do cliente (opcional)<input id="nif" inputmode="numeric" maxlength="9" value="${esc(st.nif)}" placeholder="999999990"></label>
-      <div id="nifm" class="muted" style="font-size:13px;min-height:18px;margin-top:3px"></div>
-      <label class="fld" style="margin-top:6px">Nome (opcional)<input id="nome" value="${esc(st.nome)}" maxlength="60"></label>
-      <label style="display:flex;gap:8px;align-items:center;margin-top:14px"><input type="checkbox" id="imp" ${st.imp ? 'checked' : ''} style="width:22px;height:22px"> Imprimir talão</label>
-    </div></div>
-    <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" id="px">Voltar</button><button class="btn ok" id="pf" style="font-size:20px;padding:14px 28px">✔ Fechar conta</button></div>`;
+    const falta = st.m === 'dinheiro' && ent ? Math.max(0, r2(tot - ent)) : tot;
+    const [fi, fd] = n2(falta).split(',');
+    d.innerHTML = `<div class="pwTop">
+      <button class="pwB" id="px"><span class="pwI sair">←</span>SAIR</button>
+      <button class="pwB${st.cli ? ' on' : ''}" id="pcli"><span class="pwI">👤</span>CLIENTES</button>
+      <button class="pwB" id="pdesc"><span class="pwI">％</span>DESCONTOS</button>
+      <div class="pwMesa">${esc(nomeMesa(mid))}${tit ? '<small>' + esc(tit) + '</small>' : ''}</div>
+      <div class="pwDir"><button class="pwImp${st.imp ? ' on' : ''}" id="imp"><i></i>IMPRIMIR TALÃO</button>
+        <div class="pwFl"><em>TOTAL ${eur(tot)}</em><span>EM FALTA:</span></div>
+        <div class="pwVal">${fi}<sup>${fd}</sup> €</div></div>
+    </div>
+    <div class="pwSub"><span>DESCONTO <b>${dv ? eur(dv) : '0,00 €'}</b></span>${st.nif || st.nome ? `<span>CLIENTE <b>${esc(st.nif || '')} ${esc(st.nome || '')}</b></span>` : ''}
+      ${st.m === 'dinheiro' ? `<span>ENTREGUE <b>${ent ? eur(ent) : '—'}</b></span><span class="pwTr">TROCO <b>${eur(troco)}</b></span>` : ''}</div>
+    ${st.cli ? `<div class="pwCli"><label>NIF <input id="nif" readonly class="${st.alvo === 'nif' ? 'alvo' : ''}" value="${esc(st.nif)}" placeholder="toque e use o teclado"></label><span id="nifm"></span>
+      <label>Nome <input id="nome" value="${esc(st.nome)}" maxlength="60"></label></div>` : ''}
+    <div class="pwMeio">
+      <div class="pwKp">${['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '.', 'C'].map(k => `<button data-k="${k}">${k}</button>`).join('')}</div>
+      <button class="pwOk" id="pf" title="Fechar conta">✔</button>
+      <div class="pwMet">${METODOS.map(([k, l]) => `<button data-m="${k}" class="${st.m === k ? 'on' : ''}"><span>${ICO[k] || '💶'}</span>${esc(l.replace(/^\S+\s/, '').toUpperCase())}</button>`).join('')}</div>
+    </div>
+    <div class="pwNot"><button data-e="certo">CERTO</button>${[1, 5, 10, 20, 50].map(n => `<button data-e="${n}"><b>${n}</b> €</button>`).join('')}</div>`;
     d.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { st.m = b.dataset.m; pinta(); });
-    d.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { st.entregue = b.dataset.e; pinta(); });
-    const en = d.querySelector('#en'); if (en) en.onclick = async () => { const v = await pedirNumero({titulo: 'Valor entregue', sufixo: '€', valor: st.entregue}); if (v != null) st.entregue = String(v); pinta(); };
-    const nf = d.querySelector('#nif'), nm = d.querySelector('#nifm');
-    const vn = () => { const v = nf.value.replace(/\D/g, ''); st.nif = v; nm.textContent = !v ? '' : v.length < 9 ? '' : chkNif(v) ? '✓ NIF válido' : '⚠️ NIF inválido'; nm.style.color = v.length === 9 && !chkNif(v) ? '#ffb4ab' : ''; };
-    nf.oninput = vn; vn();
-    d.querySelector('#nome').oninput = e => st.nome = e.target.value;
-    d.querySelector('#imp').onchange = e => { st.imp = e.target.checked; ls.set('cxi_impTalao', st.imp); };
+    d.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { st.m = 'dinheiro'; st.alvo = 'ent'; st.entregue = b.dataset.e === 'certo' ? String(tot) : String(r2(ent + (+b.dataset.e))); pinta(); });
+    d.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
+      const k = b.dataset.k;
+      if (st.alvo === 'nif') { st.nif = k === 'C' ? '' : k === '.' ? st.nif : (st.nif + k).slice(0, 9); pinta(); return; }
+      if (k === 'C') st.entregue = '';
+      else if (k === '.') { if (!/[.,]/.test(st.entregue)) st.entregue = (st.entregue || '0') + '.'; }
+      else if (!/[.,]\d\d$/.test(st.entregue)) st.entregue = (st.entregue === '0' ? '' : st.entregue) + k;
+      st.m = 'dinheiro'; pinta();
+    });
     d.querySelector('#px').onclick = () => d.close();
+    d.querySelector('#pcli').onclick = () => { st.cli = !st.cli; st.alvo = st.cli ? 'nif' : 'ent'; pinta(); };
+    d.querySelector('#imp').onclick = () => { st.imp = !st.imp; ls.set('cxi_impTalao', st.imp); pinta(); };
+    d.querySelector('#pdesc').onclick = async () => {
+      if (!(await exige('desconto'))) return;
+      const v = await pedirNumero({titulo: '€ Desconto (em euros)', sufixo: '€', decimal: true, valor: m.desc && m.desc.tipo === '€' ? m.desc.v : '', info: 'Subtotal ' + eur(subtotal(m)) + (m.desc ? ' · para tirar o desconto ponha 0' : '')});
+      if (v == null) return;
+      if (!(v > 0)) { if (m.desc) { m.desc = null; registo('desconto', 'Tirou o desconto', {mesa: nomeMesa(mid)}); } }
+      else { const x = Math.min(r2(v), subtotal(m)); m.desc = {tipo: '€', v: x}; registo('desconto', eur(x) + ' sobre ' + eur(subtotal(m)), {mesa: nomeMesa(mid)}); }
+      if (m === real) { Dados.guardarMesa(mid); render(); }
+      pinta(); abrirDlg(d);
+    };
+    const nf = d.querySelector('#nif');
+    if (nf) {
+      const nm = d.querySelector('#nifm'), v = st.nif;
+      nm.textContent = v.length === 9 ? (chkNif(v) ? '✓ NIF válido' : '⚠️ NIF inválido') : '';
+      nm.style.color = v.length === 9 && !chkNif(v) ? '#ffb4ab' : '#7ee2a2';
+      nf.onclick = () => { st.alvo = 'nif'; pinta(); };
+      const no = d.querySelector('#nome'); no.oninput = e => st.nome = e.target.value; no.onfocus = () => { st.alvo = 'nome'; nf.classList.remove('alvo'); };
+    }
     d.querySelector('#pf').onclick = async () => {
       if (st.nif && (st.nif.length !== 9 || !chkNif(st.nif)) && !(await confirmar('NIF inválido', 'O NIF ' + st.nif + ' não é válido. Fechar a conta sem NIF?', 'Fechar sem NIF'))) return;
       if (st.nif && !chkNif(st.nif)) st.nif = '';
@@ -2011,7 +2072,7 @@ function txtCozinha(m, novas, dest) {
   // agrupado por família, pela ordem dos separadores
   const vistos = new Set();
   novas = novas.filter(l => { if (!l.dg) return true; if (vistos.has(l.dg)) return false; vistos.add(l.dg); return true; }).map(l => l.dg ? {...l, nome: l.dn || l.nome, qtd: l.dq || 1, env: 0} : l);
-  const linha = l => { const q = l.qtd - (l.env || 0); wrapT(nq(q) + (l.un === 'kg' ? 'kg' : '') + ' ' + nomeCoz(l) + (nContas(m) > 1 && !l.dg ? ' (C' + contaDe(l) + ')' : '') + (dc.precos ? ' ' + n2(q * l.preco) : ''), W).forEach((x, k) => L(AL + (k ? '  ' : '') + x)); if (l.nota) wrapT('>> ' + l.nota, C).forEach(x => L(P + x)); };
+  const linha = l => { const q = l.qtd - (l.env || 0); wrapT(nq(q) + (l.un === 'kg' ? 'kg' : '') + ' ' + nomeCoz(l) + (dc.precos ? ' ' + n2(q * l.preco) : ''), W).forEach((x, k) => L(AL + (k ? '  ' : '') + x)); if (l.nota) wrapT('>> ' + l.nota, C).forEach(x => L(P + x)); };
   if (dc.familias) fams().concat([{id: null}]).forEach(f => {
     const ls_ = novas.filter(l => f.id ? l.fam === f.id : !famPorId(l.fam)); if (!ls_.length) return;
     if (f.nome) L(P + '[' + ascii(f.nome.toUpperCase()) + ']');
@@ -2156,8 +2217,42 @@ function ligarPainel() {
     const k = b.dataset.pn;
     if (k === 'sair') { V.tela = 'mesas'; V.painelDet = null; render(); return; }
     if (k === 'imprimir') { if (V.modo !== 'back' && !(await exige('fecho'))) return; registo('fecho', 'Imprimiu o resumo do dia (painel)'); imprimirDocumento('fecho', txtFecho()); return; }
+    if (k === 'vendidos' || k === 'pedidos') { janelaArtigos(k); return; }
     V.painelDet = V.painelDet === k ? null : k; render();
   });
+}
+// Junta as linhas por artigo: [[nome, qtd, valor]] ordenado pelo valor
+function juntarArtigos(linhas) {
+  const a = {};
+  linhas.forEach(l => { const n = meiaDe(l) ? '1/2 ' + meiaDe(l) : l.nome; a[n] = a[n] || {q: 0, t: 0, un: l.un}; a[n].q = r2(a[n].q + l.qtd); a[n].t = r2(a[n].t + l.qtd * l.preco); });
+  return Object.entries(a).sort((x, y) => y[1].t - x[1].t);
+}
+function janelaArtigos(k) {
+  const hoje = hojeISO(), pagos = k === 'vendidos';
+  const linhas = pagos ? S.vendas.filter(v => v.dia === hoje && !v.anulada).flatMap(v => v.linhas) : Object.values(S.mesas).filter(m => m && m.linhas && m.linhas.length).flatMap(m => m.linhas);
+  const art = juntarArtigos(linhas), tot = r2(art.reduce((s, x) => s + x[1].t, 0)), qt = r2(art.reduce((s, x) => s + x[1].q, 0));
+  const tit = pagos ? 'Artigos vendidos' : 'Artigos pedidos', sub = pagos ? 'Contas já pagas hoje' : 'Contas ainda por pagar (mesas abertas)';
+  const d = $('#dlg'); d.className = 'lg';
+  d.innerHTML = `<div class="row" style="align-items:center;margin-bottom:6px"><h2 style="flex:1;margin:0">${tit}<small class="muted" style="display:block;font-size:14px;font-weight:400">${sub}</small></h2>
+    <button class="btn" id="jaImp" title="Imprimir na impressora da caixa" style="font-size:26px;padding:8px 16px" ${art.length ? '' : 'disabled'}>🖨️</button></div>
+    ${art.length ? `<table><tr><th>Qtd</th><th>Artigo</th><th class="n">Valor</th></tr>${art.map(([n, o]) => `<tr><td><b>${nq(o.q)}</b>${o.un === 'kg' ? ' kg' : ''}</td><td>${esc(n)}</td><td class="n">${eur(o.t)}</td></tr>`).join('')}
+    <tr><td><b>${nq(qt)}</b></td><td><b>Total</b></td><td class="n"><b>${eur(tot)}</b></td></tr></table>` : `<p class="muted">${pagos ? 'Ainda não há artigos vendidos hoje.' : 'Não há artigos em contas por pagar.'}</p>`}
+    <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" id="jaX" style="font-size:18px;padding:12px 26px">Fechar</button></div>`;
+  d.querySelector('#jaX').onclick = () => d.close();
+  d.querySelector('#jaImp').onclick = () => {
+    const C = COLS(), A = t => ascii(String(t)), out = [], pts = '-'.repeat(C);
+    const lr = (a, b) => { a = A(a); b = A(b); return a.slice(0, C - b.length - 1).padEnd(C - b.length) + b; };
+    const ctr = t => { t = A(t); return ' '.repeat(Math.max(0, Math.floor((C / 2 - t.length) / 2))) + t; };
+    out.push('\x01' + ctr(tit.toUpperCase()));
+    out.push('\x02' + lr(pagos ? 'Contas pagas' : 'Contas por pagar', new Date().toLocaleDateString('pt-PT') + ' ' + hhmm(Date.now())));
+    out.push('\x02' + pts);
+    art.forEach(([n, o]) => { const q = nq(o.q).padEnd(5), v = n2(o.t), w = C - 5 - v.length - 1; wrapT(n, w).forEach((x, i) => out.push('\x02' + (i ? ' '.repeat(5) + x : q + x.padEnd(w) + ' ' + v))); });
+    out.push('\x02' + pts);
+    const h = Math.floor(C / 2), vt = n2(tot); out.push('\x01' + 'TOTAL'.padEnd(Math.max(6, h - vt.length)) + vt);
+    out.push('\x02' + 'Artigos: ' + nq(qt));
+    imprimir(out.join('\n'), 'caixa', true, false);
+  };
+  abrirDlg(d);
 }
 // ---------- vendas do dia ----------
 function telaVendas() {
