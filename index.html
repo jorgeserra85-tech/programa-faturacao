@@ -498,7 +498,10 @@ async function exige(k) {
   if (await pinConfere(v)) return true;
   toast('PIN errado.'); return false;
 }
-const sairApos = () => localStorage.getItem('cxi_sairApos') !== 'manter'; // por omissão: pede a password depois de registar
+// telemóvel = ecrã tátil pequeno (é do funcionário: pede a password só da primeira vez)
+const ehTelemovel = () => { try { return matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) <= 600; } catch (e) { return false; } };
+// por omissão: na caixa pede a password depois de registar; no telemóvel mantém o funcionário
+const sairApos = () => { const v = localStorage.getItem('cxi_sairApos'); return v ? v !== 'manter' : !ehTelemovel(); };
 const opAtual = () => (V.func && V.func.nome) || (V.modo === 'back' ? 'Responsável' : '') || S.op || '';
 const V = {pgF: 1, pgK: 2, eBtn: null, ePasta: null, aq: '', ag: '', func: null, modo: localStorage.getItem('cxi_modo') === 'front' ? 'front' : null, tela: 'mesas', mesa: null, fam: null, pasta: null, mult: 1, sel: null, verConta: false, gTab: 'art', gFam: null, pesq: '', setor: null, acao: null, eSetor: null, eMesa: null, arrastar: false};
 let DBW = null, F = null, FS = null; // ponte (wrapper) + funções Firestore + instância
@@ -929,7 +932,8 @@ function depoisDeRegistar() {
   setTimeout(() => { if ($('dialog[open]')) return; V.func = null; V.tela = 'mesas'; V.sel = null; render(); }, 900);
 }
 function porEnviarAgora() { const m = V.tela === 'venda' && V.mesa && S.mesas[V.mesa]; return !!(m && m.linhas.some(l => l.qtd > (l.env || 0))); }
-function sairFunc() {
+async function sairFunc() {
+  if (V.func && !sairApos() && funcs().length && !(await confirmar('Sair deste aparelho?', 'Para voltar a entrar vai ser preciso a password do funcionário.', 'Sair'))) return;
   V.acao = null; V.mesa = null; V.sel = null; V.pesq = ''; V.tela = 'mesas';
   if (funcs().length) { trocarFunc(); return; }
   V.func = null; localStorage.removeItem('cxi_func'); V.modo = null; render();
@@ -1721,7 +1725,7 @@ function telaGestao() {
     <div class="row" style="margin-top:12px"><button class="btn pri" data-g="novoFunc">＋ Novo funcionário</button></div></div>
     <div class="card"><h3>Neste aparelho, depois de registar</h3><p class="muted" style="margin-top:0">"Registar" = enviar o pedido ou fechar a conta.</p>
     <label style="display:flex;gap:10px;align-items:center;padding:8px 0"><input type="radio" name="sa" value="sair" ${sa ? 'checked' : ''} style="width:22px;height:22px"> <span><b>Pede a password outra vez</b><br><small class="muted">O funcionário sai e o seguinte entra com a sua password (bom para a caixa partilhada).</small></span></label>
-    <label style="display:flex;gap:10px;align-items:center;padding:8px 0"><input type="radio" name="sa" value="manter" ${sa ? '' : 'checked'} style="width:22px;height:22px"> <span><b>Mantém o funcionário aberto</b><br><small class="muted">Fica com o mesmo funcionário até carregar no nome dele no topo (bom para o telemóvel de cada empregado).</small></span></label></div>`;
+    <label style="display:flex;gap:10px;align-items:center;padding:8px 0"><input type="radio" name="sa" value="manter" ${sa ? '' : 'checked'} style="width:22px;height:22px"> <span><b>Mantém o funcionário aberto</b><br><small class="muted">Fica com o mesmo funcionário até carregar no nome dele no topo (bom para o telemóvel de cada empregado).</small></span></label>${localStorage.getItem('cxi_sairApos') ? '' : `<p class="muted" style="margin:6px 0 0;font-size:13px">Este aparelho ${ehTelemovel() ? 'é um telemóvel: por omissão mantém o funcionário (password só da primeira vez)' : 'é a caixa / PC: por omissão pede a password depois de registar'}.</p>`}</div>`;
   } else if (V.gTab === 'bot') {
     const at = botoesAtivos(), resto = BOTOES.filter(b => !at.includes(b));
     corpo = `<div class="g2" style="align-items:start"><div class="card"><h3>Na barra lateral (por esta ordem)</h3>${at.map((b, i) => `<div class="blin"><span style="font-size:22px;width:32px;text-align:center">${b.ic}</span><b style="flex:1">${esc(b.t)}</b><button class="btn sm" data-bu="${b.id}" ${i ? '' : 'disabled'}>▲</button><button class="btn sm" data-bd="${b.id}" ${i < at.length - 1 ? '' : 'disabled'}>▼</button><button class="btn sm red" data-br="${b.id}">Retirar</button></div>`).join('') || '<p class="muted">Nenhum botão. Acrescente da lista ao lado.</p>'}</div>
