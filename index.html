@@ -1366,7 +1366,7 @@ function telaVenda() {
   const lh = vis.length ? vis.map(l => {
     const cab = nc > 1 && !cAt && contaDe(l) !== ultC ? `<div class="chead">CONTA ${(ultC = contaDe(l))}</div>` : '';
     const nov = l.qtd - (l.env || 0);
-    return cab + `<div class="ln ${V.sel === l.id ? 'sel' : ''}" data-ln="${l.id}"><span class="q">${l.un === 'kg' ? nq(l.qtd) + '<small>kg</small>' : (meiaDe(l) ? (l.qtd === 1 ? '1/2' : nq(l.qtd) + '<small>×½</small>') : nq(l.qtd))}</span><span class="n"><b>${esc(meiaDe(l) || l.nome)}</b><small>${eur(l.preco)}${l.un === 'kg' ? '/kg' : ''}${l.nota ? ' · ' + esc(l.nota) : ''} ${nov > 0 && l.env ? `<span class="novo">+${nq(nov)} novo</span>` : (l.env ? '<span class="envm">✓ cozinha</span>' : '')}</small></span><span class="t">${eur(l.qtd * l.preco)}</span></div>`;
+    return cab + `<div class="ln ${V.sel === l.id ? 'sel' : ''}" data-ln="${l.id}"><span class="q">${l.un === 'kg' ? nq(l.qtd) + '<small>kg</small>' : (meiaDe(l) ? (l.qtd === 1 ? '1/2' : nq(l.qtd) + '<small>×½</small>') : nq(l.qtd))}</span><span class="n"><b>${esc(meiaDe(l) || l.nome)}</b><small>${eur(l.preco)}${l.un === 'kg' ? '/kg' : ''}${l.nota ? ' · ' + esc(l.nota) : ''} ${nov > 0 && l.env ? `<span class="novo">+${nq(nov)} novo</span>` : (l.env ? '<span class="envm">✓ ' + esc(nomesImp(destLinha(l)).toLowerCase() || 'enviado') + '</span>' : '')}</small></span><span class="t">${eur(l.qtd * l.preco)}</span></div>`;
   }).join('') : `<div class="vazio" style="color:var(--mut)">${cAt && m.linhas.length ? 'A conta ' + cAt + ' está vazia. Toque nos artigos para os pôr nesta conta.' : 'Toque nos artigos para os adicionar.'}</div>`;
   const totPagar = cAt ? totC(cAt) : tot, podePagar = cAt ? linhasConta(m, cAt).length : m.linhas.length;
   const fx = V.func && (S.cat.func || []).find(x => x.id === V.func.id), ladoE = fx && fx.lado === 'esq';
@@ -1471,7 +1471,8 @@ async function tocarProd(pid, el) {
   if (t === 'pasta') { V.pasta = p.id; V.pesq = ''; render(); return; }
   if (t === 'msg') { V.pasta = '__msg'; V.pesq = ''; render(); return; }
   if (t === 'desc') { if (await exige('desconto')) ACOES.desc(); return; }
-  let nome = A(p).nome || nomeBtn(p), qtd = V.mult, preco = 0;
+  const base0 = A(p).dConta || A(p).nome || nomeBtn(p), cozB = A(p).dCoz || '';
+  let nome = base0, qtd = V.mult, preco = 0;
   const ps = precosDe(p), usa = Array.isArray(p.usa) && p.usa.length ? p.usa : null;
   const vars = ps.map((v, i) => [i, v]).filter(v => v[1] > 0 && (!usa || usa.includes(v[0])));
   if (V.meia) {
@@ -1497,7 +1498,7 @@ async function tocarProd(pid, el) {
   const ex = m.linhas.find(l => l.pid === p.id && l.nome === nome && l.preco === preco && !l.nota && l.un !== 'kg' && contaDe(l) === cNova && !l.dg);
   const un = A(p).un || 'un';
   if (ex) { ex.qtd = r2(ex.qtd + qtd); V.sel = ex.id; }
-  else { const l = {id: uid(), c: cNova, pid: p.id, aid: p.ref || null, fam: p.fam, imp: impDe(p), nome, qtd, preco: r2(preco), iva: ivaDe(p), un, nota: '', env: 0}; m.linhas.push(l); V.sel = l.id; }
+  else { const l = {id: uid(), c: cNova, pid: p.id, aid: p.ref || null, fam: p.fam, imp: impDe(p), nome, ...(cozB ? {nc: nome.split(base0).join(cozB)} : {}), qtd, preco: r2(preco), iva: ivaDe(p), un, nota: '', env: 0}; m.linhas.push(l); V.sel = l.id; }
   V.mult = 1; V.meia = false;
   Dados.guardarMesa(V.mesa);
   render();
@@ -1716,13 +1717,17 @@ function editarLinha() {
   pinta(); abrirDlg(d);
 }
 const destLinha = l => l.imp || impDe(S.cat.prod.find(p => p.id === l.pid) || {fam: l.fam, ref: l.aid});
+// um artigo pode sair em mais que uma impressora (ex.: cozinha e bar): imp = 'cozinha' | ['cozinha','bar'] | 'nao'
+const impLista = v => v == null || v === '' ? [] : (Array.isArray(v) ? v.slice() : [v]);
+const destinos = l => { const a = impLista(destLinha(l)); return a.includes('nao') ? [] : a; };
+const nomesImp = v => impLista(v).map(x => x === 'nao' ? 'não imprime' : nomeImp(x)).join(' + ');
 // envia para a cozinha / bar o que ainda não foi (devolve as impressoras usadas, ou null se não havia nada)
 function enviarNovas(mid, quem) {
   const m = S.mesas[mid]; if (!m) return null;
   const novas = m.linhas.filter(l => l.qtd > (l.env || 0));
   if (!novas.length) return null;
   const grupos = {};
-  novas.forEach(l => { const d = destLinha(l); (grupos[d] = grupos[d] || []).push(l); });
+  novas.forEach(l => { const ds = destinos(l); (ds.length ? ds : ['nao']).forEach(d => (grupos[d] = grupos[d] || []).push(l)); });
   const foram = [], op0 = V.func;
   if (quem) V.func = {nome: quem};
   const pedOn = docCfg('pedido').on;
@@ -2142,7 +2147,7 @@ function txtTalao(v, tipo) {
   return acabarDoc(out.filter((x, i) => !(x === '\x02' + pts && out[i - 1] === '\x02' + pts)), dc);
 }
 // nome no talão da cozinha: meia dose como "(1/2) Espetada"
-function nomeCoz(l) { const b = meiaDe(l); return (b ? '(1/2) ' + b : String(l.nome)).replace(/\s*\bdoses?\b/gi, '').replace(/\s{2,}/g, ' ').trim(); }
+function nomeCoz(l) { if (l.nc) l = {...l, nome: l.nc}; const b = meiaDe(l); return (b ? '(1/2) ' + b : String(l.nome)).replace(/\s*\bdoses?\b/gi, '').replace(/\s{2,}/g, ' ').trim(); }
 // Talão de ANULAÇÃO para a cozinha / bar: artigos que já tinham ido e foram retirados
 function txtAnulacao(m, itens) {
   const dc = docCfg('pedido'), da = docCfg('anulacao'), ml = Math.max(0, Math.min(12, +dc.margemEsq || 0)), C = Math.max(24, (+dc.colunas || COLS()) - ml), h = Math.floor(C / 2), out = [], B = '\x01', P = '\x02';
@@ -2157,7 +2162,7 @@ function txtAnulacao(m, itens) {
 // manda a anulação para a impressora de cada artigo (só o que já tinha ido para a cozinha / bar)
 function anularEnviados(mid, itens) {
   const m = {id: mid}, grupos = {};
-  itens.filter(x => x.q > 0.0001).forEach(x => { const d = destLinha(x.l); if (d === 'nao') return; (grupos[d] = grupos[d] || []).push(x); });
+  itens.filter(x => x.q > 0.0001).forEach(x => destinos(x.l).forEach(d => (grupos[d] = grupos[d] || []).push(x)));
   if (!docCfg('anulacao').on) return;
   Object.keys(grupos).forEach(d => imprimirDocumento('anulacao', txtAnulacao(m, grupos[d]), d, true));
   if (Object.keys(grupos).length) toast('🧾 Anulação enviada: ' + Object.keys(grupos).map(nomeImp).join(' + '));
@@ -2365,14 +2370,31 @@ function janelaArtigos(k) {
 }
 
 
+
+// ---------- campos comuns dos editores de artigo: descritivos e impressoras ----------
+function descHtml(a, pref) {
+  return `<div class="xpr"><label class="fld">Descritivo cozinha / bar <small class="muted">(vazio = o nome)</small><input id="${pref}dCoz" value="${esc(a.dCoz || '')}" maxlength="40" placeholder="${esc(a.nome || '')}"></label>
+    <label class="fld">Descritivo conta / ecrã <small class="muted">(vazio = o nome)</small><input id="${pref}dConta" value="${esc(a.dConta || '')}" maxlength="40" placeholder="${esc(a.nome || '')}"></label></div>`;
+}
+function impHtml(lst, pref) {
+  const on = k => k === '' ? !lst.length : lst.includes(k);
+  return `<div class="fld" style="margin-top:12px">Pedido sai na <small class="muted">(pode escolher mais que uma)</small></div><div class="xseg">${[['', 'Da família'], ...impressoras().map(x => [x.id, x.nome]), ['nao', 'Não imprime']].map(([k, l]) => `<button type="button" data-${pref}i="${k}" class="${on(k) ? 'on' : ''}">${on(k) && k && k !== 'nao' ? '✔ ' : ''}${esc(l)}</button>`).join('')}</div>`;
+}
+function mexeImp(lst, k) {
+  if (k === '') return [];
+  if (k === 'nao') return ['nao'];
+  const r = lst.filter(x => x !== 'nao'); const i = r.indexOf(k); if (i >= 0) r.splice(i, 1); else r.push(k); return r;
+}
+const impGuardar = lst => !lst.length ? null : lst.length === 1 ? lst[0] : lst.slice();
 // ---------- 1/2 dose: qual dos preços é a meia dose ----------
 const ehMeiaRot = r => /1\/2|½|meia|meio/i.test(TROCA_ROT[r] || r || '');
 function meiaIdx(a) { const r = (a && a.rot) || []; for (let i = 0; i < 5; i++) if (ehMeiaRot(r[i])) return i; return -1; }
 // k = índice do preço da meia dose (-1 = não tem). Os botões que só usavam a dose passam a usar também a meia.
 function porMeia(a, k) {
   const ant = meiaIdx(a), rot = (a.rot ? a.rot.slice() : ['', '', '', '', '']); while (rot.length < 5) rot.push('');
+  const nomeAnt = ant >= 0 ? rot[ant] : '';
   rot.forEach((r, i) => { if (ehMeiaRot(r)) rot[i] = ''; });
-  if (k >= 0) { rot[k] = '1/2 dose'; if (k !== 0 && !rot[0]) rot[0] = 'Uma dose'; }
+  if (k >= 0) { rot[k] = nomeAnt || '1/2 dose'; if (k !== 0 && !rot[0]) rot[0] = 'Uma dose'; }
   else if (rot.filter(Boolean).length === 1 && /^(uma dose|dose)$/i.test(TROCA_ROT[rot[0]] || rot[0])) rot[0] = '';
   a.rot = rot.some(Boolean) ? rot : null;
   botoesDe(a.id).forEach(b => {
@@ -2426,22 +2448,23 @@ function editarRapido(p) {
   const a = novo ? {id: 'a' + uid(), cod: '', nome: '', precos: [0, 0, 0, 0, 0], rot: null, un: 'un', iva: fam.iva != null ? +fam.iva : 13, imp: null, grupo: fam.nome || ''} : (t === 'art' ? A(p) : null);
   if (t === 'art' && !a) return;
   const ps = a ? precosDe(a) : [], usa1 = p && Array.isArray(p.usa) && p.usa.length === 1 ? p.usa[0] : null;
-  const st = {cor: (p && p.cor) || '#e9e5d2', imp: a ? (a.imp || '') : '', rot: a && a.rot ? a.rot.slice() : null, meiaK: undefined, meiaOn: !!(a && meiaIdx(a) >= 0)};
+  const st = {cor: (p && p.cor) || '#e9e5d2', imp: a ? impLista(a.imp) : [], rot: a && a.rot ? a.rot.slice() : null, meiaK: undefined, meiaOn: !!(a && meiaIdx(a) >= 0)};
   const v = x => x > 0 ? String(x).replace('.', ',') : '';
   const campos = {};
   const d = $('#dlg'); d.className = 'lg xdlg';
   const pinta = () => {
     d.innerHTML = `<h2>${novo ? '＋ Novo artigo em ' + esc(fam.nome || '') : t === 'pasta' ? 'Pasta' : t === 'msg' ? 'Botão Mensagens' : t === 'desc' ? 'Botão Desconto' : '✏️ ' + esc(nomeBtn(p))}</h2>
     <label class="fld">Nome<input id="xn" value="${esc(t === 'art' ? (a.nome || '') : (p.nome || ''))}" maxlength="40" placeholder="Nome do artigo"></label>
+    ${t === 'art' ? descHtml(a, 'x') : ''}
     ${t === 'art' ? (usa1 != null ? `<div class="xpr"><label class="fld">Preço (${esc(rotPreco(a, usa1))})<input id="xp${usa1}" inputmode="decimal" value="${v(ps[usa1])}" placeholder="0,00"></label></div>${meiaHtml({rot: st.rot}, ps, 'xq')}`
       : `<label class="meiaL" style="cursor:pointer"><input type="checkbox" id="xMeia" ${st.meiaOn ? 'checked' : ''}> <b>Tem 1/2 dose</b> <span class="muted" style="font-size:13px">(ao tocar no artigo pergunta: dose ou 1/2 dose)</span></label>
         <div class="xpr"><label class="fld">Preço${st.meiaOn ? ' (' + (a.rot && a.rot[0] && !ehMeiaRot(a.rot[0]) ? esc(rotPreco(a, 0)) : 'dose') + ')' : ''}<input id="xp0" inputmode="decimal" value="${v(ps[0])}" placeholder="0,00"></label>${st.meiaOn ? `<label class="fld">Preço da 1/2 dose<input id="xp1" inputmode="decimal" value="${v(ps[1])}" placeholder="0,00"></label>` : ''}</div>`) : ''}
-    ${t === 'art' ? `<div class="fld" style="margin-top:12px">Pedido sai na</div><div class="xseg">${[['', 'Da família'], ...impressoras().map(x => [x.id, x.nome]), ['nao', 'Não imprime']].map(([k, l]) => `<button data-xi="${k}" class="${st.imp === k ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>` : ''}
+    ${t === 'art' ? impHtml(st.imp, 'x') : ''}
     <div class="fld" style="margin-top:12px">Cor</div><div class="chips">${CORES_BTN.map(c => `<button data-xc="${c}" style="background:${c};width:40px;height:40px;border-radius:8px;${c === st.cor ? 'outline:4px solid #fff;outline-offset:1px' : ''}"></button>`).join('')}</div>
     ${novo ? '' : `<div class="row" style="margin-top:14px"><button class="btn" data-xm="-1">◀ Mover</button><button class="btn" data-xm="1">Mover ▶</button><button class="btn" id="xoff">${p.off ? '👁️ Mostrar' : '🙈 Esconder'}</button>${t === 'art' ? '<button class="btn" id="xmais">⚙️ Mais (código, IVA, outros preços)</button>' : ''}<button class="btn red" id="xtir">Tirar do ecrã</button></div>`}
     <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" id="xx" style="font-size:18px;padding:12px 22px">Cancelar</button><button class="btn ok" id="xg" style="font-size:20px;padding:12px 30px">✔ Guardar</button></div>`;
     d.querySelectorAll('[data-xc]').forEach(b => b.onclick = () => { st.cor = b.dataset.xc; guardaCampos(); pinta(); });
-    d.querySelectorAll('[data-xi]').forEach(b => b.onclick = () => { st.imp = b.dataset.xi; guardaCampos(); pinta(); });
+    d.querySelectorAll('[data-xi]').forEach(b => b.onclick = () => { st.imp = mexeImp(st.imp, b.dataset.xi); guardaCampos(); pinta(); });
     const xm = d.querySelector('#xMeia'); if (xm) xm.onchange = () => { guardaCampos(); st.meiaOn = xm.checked; if (st.meiaOn && !num(campos.xp1) && ps[1] > 0) campos.xp1 = v(ps[1]); pinta(); setTimeout(() => { const i1 = d.querySelector('#xp1'); if (i1 && !i1.value) i1.focus(); }, 60); };
     const mOn = d.querySelector('#xqMeiaOn'), mK = d.querySelector('#xqMeiaK');
     if (mOn) { const ap = () => { guardaCampos(); const k = mOn.checked && mK.value !== '' ? +mK.value : -1; if (mOn.checked && k < 0) { toast('Este artigo só tem um preço. Use ⚙️ Mais para pôr o preço da 1/2 dose.'); mOn.checked = false; return; } st.meiaK = k; const tmp = {id: '__', rot: st.rot}; porMeia(tmp, k); st.rot = tmp.rot; pinta(); }; mOn.onchange = ap; mK.onchange = ap; }
@@ -2463,7 +2486,7 @@ function editarRapido(p) {
     if (t === 'art') {
       const pr = precosDe(a);
       ['xp0', 'xp1', 'xp2', 'xp3', 'xp4'].forEach((k, i) => { if (k in campos) pr[i] = num(campos[k]); });
-      a.nome = nome; a.precos = pr; a.imp = st.imp || null;
+      a.nome = nome; a.precos = pr; a.imp = impGuardar(st.imp); a.dCoz = (campos.xdCoz || '').trim(); a.dConta = (campos.xdConta || '').trim();
       if (st.meiaK !== undefined) porMeia(a, st.meiaK);
       if (usa1 == null && t === 'art') {
         if (st.meiaOn && !(pr[1] > 0)) { toast('Escreva o preço da 1/2 dose.'); return; }
@@ -2580,7 +2603,7 @@ function telaGestao() {
       <button class="btn pri" data-g="novoArt" style="height:46px">＋ Novo artigo</button></div>
       <p class="muted" style="margin:8px 0 0;font-size:13px">Aqui estão os <b>artigos</b> (nome, preços, IVA, impressora). Para pôr ou tirar botões dos separadores use <b>🖥️ Ecrã dos separadores</b>.</p></div>
     <div class="card"><table><tr><th>Código</th><th>Artigo</th><th>Preços</th><th class="n">IVA</th><th>Pedido</th><th>Nos separadores</th><th></th></tr>
-    ${l.map(a => { const bs = botoesDe(a.id), ps = precosDe(a).filter(x => x > 0); return `<tr><td><small class="muted">${esc(a.cod || '')}</small></td><td><b>${esc(a.nome)}</b>${a.grupo ? `<br><small class="muted">${esc(a.grupo)}</small>` : ''}</td><td>${ps.length ? ps.map(eur).join(' · ') : '<span class="pill warn">livre</span>'}</td><td class="n">${a.iva != null ? a.iva + '%' : ''}</td><td>${a.imp ? (a.imp === 'nao' ? '—' : esc(nomeImp(a.imp))) : '<small class="muted">da família</small>'}</td><td>${bs.length ? bs.map(b => esc((famPorId(b.fam) || {}).nome || '')).filter((x, k, arr) => arr.indexOf(x) === k).join(', ') : '<small class="muted">—</small>'}</td><td class="n"><button class="btn sm" data-ea="${a.id}">Editar</button></td></tr>`; }).join('') || '<tr><td colspan="7" class="muted">Nenhum artigo.</td></tr>'}</table>
+    ${l.map(a => { const bs = botoesDe(a.id), ps = precosDe(a).filter(x => x > 0); return `<tr><td><small class="muted">${esc(a.cod || '')}</small></td><td><b>${esc(a.nome)}</b>${a.grupo ? `<br><small class="muted">${esc(a.grupo)}</small>` : ''}</td><td>${ps.length ? ps.map(eur).join(' · ') : '<span class="pill warn">livre</span>'}</td><td class="n">${a.iva != null ? a.iva + '%' : ''}</td><td>${impLista(a.imp).length ? (impLista(a.imp).includes('nao') ? '—' : esc(nomesImp(a.imp))) : '<small class="muted">da família</small>'}</td><td>${bs.length ? bs.map(b => esc((famPorId(b.fam) || {}).nome || '')).filter((x, k, arr) => arr.indexOf(x) === k).join(', ') : '<small class="muted">—</small>'}</td><td class="n"><button class="btn sm" data-ea="${a.id}">Editar</button></td></tr>`; }).join('') || '<tr><td colspan="7" class="muted">Nenhum artigo.</td></tr>'}</table>
     ${todos.length > l.length ? `<p class="muted">A mostrar ${l.length} de ${todos.length}. Use a pesquisa ou o grupo para encontrar os outros.</p>` : ''}</div>`;
   } else if (V.gTab === 'ecra') {
     corpo = telaEcra();
@@ -2697,7 +2720,7 @@ function ligarGestao() {
     else if (ac === 'del') { if (!(await confirmar('Apagar ' + f.nome + '?', 'Deixa de conseguir entrar. As vendas dele não mudam.', 'Apagar'))) return; S.cat.func = S.cat.func.filter(x => x !== f); }
     Dados.guardarCat(); render();
   });
-  document.querySelectorAll('[data-impdel]').forEach(b => b.onclick = async () => { const id = b.dataset.impdel; if (!(await confirmar('Tirar a impressora ' + nomeImp(id) + '?', 'Os artigos que imprimiam nela passam a imprimir na primeira impressora da lista.', 'Tirar'))) return; S.cat.impressoras = impressoras().filter(x => x.id !== id); S.cat.fam.forEach(f => { if (f.imp === id) f.imp = null; }); S.cat.prod.forEach(p => { if (p.imp === id) p.imp = null; }); Dados.guardarCat(); render(); });
+  document.querySelectorAll('[data-impdel]').forEach(b => b.onclick = async () => { const id = b.dataset.impdel; if (!(await confirmar('Tirar a impressora ' + nomeImp(id) + '?', 'Os artigos que imprimiam nela passam a imprimir na primeira impressora da lista.', 'Tirar'))) return; S.cat.impressoras = impressoras().filter(x => x.id !== id); S.cat.fam.forEach(f => { if (f.imp === id) f.imp = null; }); S.cat.prod.forEach(p => { if (p.imp === id) p.imp = null; }); arts().forEach(a => { if (Array.isArray(a.imp)) { a.imp = a.imp.filter(x => x !== id); if (!a.imp.length) a.imp = null; } else if (a.imp === id) a.imp = null; }); Dados.guardarCat(); render(); });
   document.querySelectorAll('[data-np]').forEach(b => b.onclick = () => { const l = nomesPreco().slice(); l.splice(+b.dataset.np, 1); S.cat.nomesPreco = l; Dados.guardarCat(); render(); });
   const lg = $('#lgav'); if (lg) lg.onchange = () => { ls.set('cxi_gaveta', lg.checked); toast('Guardado neste aparelho.'); };
   ligarEditorSala();
@@ -2980,12 +3003,13 @@ function editarArtigo(id) {
   <div class="g2 edt3" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1.3fr)"><label class="fld">Nome<input id="an" value="${esc(a.nome)}" maxlength="40"></label>
   <label class="fld">Código<input id="acod" value="${esc(a.cod || '')}" maxlength="16"></label>
   <label class="fld">Grupo<input id="agr" value="${esc(a.grupo || '')}" list="agrl" maxlength="40"><datalist id="agrl">${grupos.map(x => `<option value="${esc(x)}">`).join('')}</datalist></label></div>
+  ${descHtml(a, 'a')}
   <div class="fld" style="margin-top:12px;display:block">Preços — escolha qual é a dose, a meia dose, etc. (os vazios não aparecem)</div>
   ${[0, 1, 2, 3, 4].map(k => { const r = (a.rot && a.rot[k]) ? (TROCA_ROT[a.rot[k]] || a.rot[k]) : '', lst = nomesPreco().includes(r) || !r ? nomesPreco() : nomesPreco().concat([r]); return `<div class="prl" style="grid-template-columns:62px minmax(0,1fr) minmax(0,1.3fr)"><span>Preço ${k + 1}</span><input id="ap${k}" inputmode="decimal" value="${v(ps[k])}" placeholder="${k ? '' : 'livre'}"><select id="ar${k}"><option value="">—</option>${lst.map(n => `<option ${n === r ? 'selected' : ''}>${esc(n)}</option>`).join('')}<option value="__novo">＋ Outro nome…</option></select></div>`; }).join('')}
   <div id="aMeiaBox"></div>
   <div class="g2" style="margin-top:10px;grid-template-columns:repeat(3,minmax(0,1fr))"><label class="fld">Vendido por<select id="au">${['un', 'dose', 'kg'].map(u => `<option ${u === a.un ? 'selected' : ''}>${u}</option>`).join('')}</select></label>
   <label class="fld">IVA<select id="ai">${[6, 13, 23].map(x => `<option value="${x}" ${+a.iva === x ? 'selected' : ''}>${x}%</option>`).join('')}</select></label>
-  <label class="fld">Pedido imprime em<select id="aim"><option value="">Da família do botão</option>${impressoras().map(x => `<option value="${x.id}" ${a.imp === x.id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}<option value="nao" ${a.imp === 'nao' ? 'selected' : ''}>Não imprime</option></select></label></div>
+  </div><div id="aImpBox"></div>
   <p class="muted" style="font-size:13px">${bs.length ? 'Tem botão em: ' + bs.map(b => esc((famPorId(b.fam) || {}).nome || '') + (b.pasta ? ' › ' + esc(nomeBtn(S.cat.prod.find(x => x.id === b.pasta) || {})) : '')).join(', ') + '.' : 'Ainda não tem botão em nenhum separador.'} Os botões mudam-se em 🖥️ Ecrã dos separadores.</p>
   <div class="row" style="justify-content:space-between;margin-top:8px"><div>${novo ? '' : '<button class="btn red" id="ad">Apagar artigo</button>'}</div><div class="row"><button class="btn" id="ax">Cancelar</button><button class="btn pri" id="as">Guardar</button></div></div>`;
   const num = x => r2(parseFloat(String(x).replace(',', '.')) || 0);
@@ -3007,11 +3031,14 @@ function editarArtigo(id) {
   };
   [0, 1, 2, 3, 4].forEach(k => { d.querySelector('#ap' + k).addEventListener('input', pintaMeia); d.querySelector('#ar' + k).addEventListener('change', pintaMeia); });
   pintaMeia();
+  let impSel = impLista(a.imp);
+  const pintaImp = () => { d.querySelector('#aImpBox').innerHTML = impHtml(impSel, 'a'); d.querySelectorAll('[data-ai]').forEach(b => b.onclick = () => { impSel = mexeImp(impSel, b.dataset.ai); pintaImp(); }); };
+  pintaImp();
   d.querySelector('#ax').onclick = () => d.close();
   d.querySelector('#as').onclick = () => {
     const nome = d.querySelector('#an').value.trim(); if (!nome) { toast('Escreva o nome.'); return; }
     const precos = [0, 1, 2, 3, 4].map(k => num(d.querySelector('#ap' + k).value)), rot = [0, 1, 2, 3, 4].map(k => d.querySelector('#ar' + k).value.trim());
-    Object.assign(a, {nome, cod: d.querySelector('#acod').value.trim(), grupo: d.querySelector('#agr').value.trim(), precos, rot: rot.some(Boolean) ? rot : null, un: d.querySelector('#au').value, iva: +d.querySelector('#ai').value, imp: d.querySelector('#aim').value || null});
+    Object.assign(a, {nome, cod: d.querySelector('#acod').value.trim(), grupo: d.querySelector('#agr').value.trim(), precos, rot: rot.some(Boolean) ? rot : null, un: d.querySelector('#au').value, iva: +d.querySelector('#ai').value, imp: impGuardar(impSel), dCoz: d.querySelector('#adCoz').value.trim(), dConta: d.querySelector('#adConta').value.trim()});
     if (novo) { S.cat.art = arts().concat([a]); }
     porMeia(a, meiaIdx(a));
     Dados.guardarCat(); d.close(); render();
