@@ -188,6 +188,24 @@ body.tPagto .top .sairF{display:none}
 .docsF{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}.docsF>*{min-width:0}.docsF select,.docsF input{width:100%}.dchk{display:flex;gap:8px;align-items:center;font-size:15px;grid-column:1/-1}.dchk input{width:22px;height:22px}
 .prevT{background:#fbfaf6;color:#111;border-radius:8px;padding:12px;font:12px/1.35 "Courier New",monospace;white-space:pre;overflow:auto;max-height:70vh;margin:0}.prevT .tg{font-size:1.5em;line-height:1.2}.prevT .ta{display:inline-block;transform:scaleY(1.7);transform-origin:top;margin-bottom:.6em}
 @media (max-width:1100px){.docsW{grid-template-columns:1fr}.docsF{grid-template-columns:1fr}}
+.pnW{max-width:1400px}.pnTop{display:flex;gap:14px;align-items:center;margin-bottom:12px}
+.pnB{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:96px;height:88px;border-radius:50%;border:0;color:#fff;font-weight:900;font-size:13px}.pnB span{font-size:30px}
+.pnB.sai{background:#e8562a}.pnB.imp{background:#5cb85c}
+.pnData{margin-left:auto;text-align:right;color:var(--mut)}.pnData b{display:block;color:#fff;font-size:18px}.pnData b::first-letter{text-transform:uppercase}
+body.tPainel .top .sairF{display:none}
+.pnG{display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px;align-items:start}
+.pnC1{display:flex;flex-direction:column;gap:8px}
+.pnS{font:800 15px "Source Sans 3",sans-serif;color:#dfe5ea;text-transform:uppercase;margin:6px 0 4px}
+.pnR4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.pnT{position:relative;background:#262c34;border-radius:6px;padding:8px 12px 10px;min-height:92px;display:flex;flex-direction:column;justify-content:space-between;cursor:default}
+.pnT[data-pn]{cursor:pointer}.pnT.on{outline:2px solid var(--acc)}
+.pnH{font:800 12px "Source Sans 3",sans-serif;text-transform:uppercase;color:#cfd6dd;border-left:3px solid var(--acc);padding-left:6px;display:flex;justify-content:space-between}.pnH i{font-style:normal;opacity:.8}
+.pnV{align-self:flex-end;font:800 38px "Source Sans 3",sans-serif;line-height:1}.pnV small{font-size:.55em;color:var(--acc);vertical-align:top;margin-left:2px}
+.pnL{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:3px 0}.pnL b{color:var(--acc)}
+.pnSub{font-size:12px;color:var(--mut);text-align:right}
+.pnPct{--p:0;align-self:center;width:66px;height:66px;border-radius:50%;background:conic-gradient(var(--acc) calc(var(--p)*1%),#3a434f 0);display:grid;place-items:center}.pnPct span{width:52px;height:52px;border-radius:50%;background:#262c34;display:grid;place-items:center;font-weight:800;color:var(--acc)}
+.pnDet{margin-top:14px;max-height:50vh;overflow:auto}.pnDet .pnL{font-size:15px;border-bottom:1px solid #2f3742;padding:7px 0}
+@media (max-width:900px){.pnG{grid-template-columns:1fr}.pnR4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .impEst{font-size:11px;margin-top:3px}.impEst.ok{color:#8fe3a1}.impEst.no{color:#ffb36b}
 .deco{position:absolute;pointer-events:none;filter:drop-shadow(0 3px 3px rgba(0,0,0,.35))}.deco svg{width:100%;height:100%;display:block}
 .pm .pn{position:absolute;left:-.55em;top:-.55em;background:#a6db6a;color:#1d3a0c;border-radius:99px;min-width:2.1em;height:2.1em;padding:0 .45em;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:calc(var(--u,8px)*1.25);box-shadow:0 1px 3px rgba(0,0,0,.45);white-space:nowrap}
@@ -653,7 +671,7 @@ const Dados = {
         const m = new Map(sn.docs.map(d => [d.id, d.data()]));
         locais.forEach(v => { if (!m.has(v.id)) m.set(v.id, v); });
         S.vendas = [...m.values()].sort((a, b) => a.t - b.t);
-        if (V.tela === 'vendas') render();
+        if (V.tela === 'vendas' || V.tela === 'painel') render();
       }, erroNuvem);
     }
     S.vendas.sort((a, b) => a.t - b.t);
@@ -941,7 +959,7 @@ async function botao(id) {
   V.acao = null;
   if (id === 'balcao' || id === 'take') return abrirMesa(id);
   if (id === 'gaveta') { if (!(await exige('gaveta'))) return; registo('gaveta', 'Abriu a gaveta (sem venda)'); return abrirGaveta(false); }
-  if (id === 'painel') return irPara('vendas');
+  if (id === 'painel') return irPara('painel');
   if (id === 'fecho' && !(await exige('fecho'))) return;
   if (id === 'gestao') return irPara('gestao');
   if (id === 'ultimo') { const hj = S.vendas.filter(v => v.dia === hojeISO() && !v.anulada); if (!hj.length) { toast('Ainda não há talões hoje.'); return; } const v = hj[hj.length - 1]; imprimir(txtTalao(v, 'segunda'), docCfg('talao').imp || 'caixa'); return; }
@@ -953,7 +971,7 @@ async function acaoMesa(id, mid) {
   const m = mesa(mid);
   if (!m || !m.linhas.length) { render(); toast(nomeMesa(mid) + ' está livre.'); return; }
   render();
-  if (id === 'consulta') { if (await exige('consulta')) imprimirDocumento('consulta', txtTalao({mesa: mid, linhas: m.linhas, desc: m.desc}, 'consulta')); }
+  if (id === 'consulta') { if (await exige('consulta')) imprimirDocumento('consulta', txtTalao({mesa: mid, linhas: m.linhas, desc: m.desc}, 'consulta')); if (!m.cp) { m.cp = Date.now(); Dados.guardarMesa(mid); } }
   else if (id === 'pagar') pagar(mid);
   else if (id === 'parcial') abrirPagto(mid);
   else if (id === 'transferir') transferir(mid);
@@ -1148,14 +1166,16 @@ function render() {
   if (!V.modo) { app.innerHTML = telaEntrada(); ligarEntrada(); return; }
   if (V.modo === 'front' && !V.func && funcs().length) { if (!restaurarFunc()) { app.innerHTML = telaLogin(); ligarLogin(); return; } }
   if (V.modo !== 'back' && ((V.tela === 'vendas' && !(V.vendasOk && pode('vendas'))) || V.tela === 'gestao' || V.tela === 'back')) V.tela = 'mesas';
-  const tl = (V.tela === 'mesas' || !V.tela || !{venda: 1, vendas: 1, gestao: 1, back: 1, pagto: 1, hist: 1}[V.tela]);
+  const tl = (V.tela === 'mesas' || !V.tela || !{venda: 1, vendas: 1, gestao: 1, back: 1, pagto: 1, hist: 1, painel: 1}[V.tela]);
   document.body.classList.toggle('tVenda', V.tela === 'venda');
   document.body.classList.toggle('tBack', V.modo === 'back');
   document.body.classList.toggle('tPagto', V.tela === 'pagto');
+  document.body.classList.toggle('tPainel', V.tela === 'painel');
   if (V.modo !== 'back' && V.tela === 'hist') V.tela = 'mesas';
-  app.innerHTML = topo(tl) + ({mesas: telaMesas, venda: telaVenda, vendas: telaVendas, gestao: telaGestao, back: telaBack, pagto: telaPagto, hist: telaHist}[V.tela] || telaMesas)();
+  app.innerHTML = topo(tl) + ({mesas: telaMesas, venda: telaVenda, vendas: telaVendas, gestao: telaGestao, back: telaBack, pagto: telaPagto, hist: telaHist, painel: telaPainel}[V.tela] || telaMesas)();
   ligar();
   if (V.tela === 'hist') ligarHist();
+  if (V.tela === 'painel') ligarPainel();
   ouvirFilaPend(V.tela === 'gestao' && V.gTab === 'def'); pintarFilaPend();
 }
 function topo(naMesas) {
@@ -1298,6 +1318,7 @@ async function irPara(t) {
   V.acao = null;
   if (t === 'mesas' && V.tela === 'venda' && V.mesa) { await sairDaMesa(); return; }
   if (V.tela === 'gestao' && V.gTab === 'ecra' && t !== 'gestao' && !(await ecPodeSair())) return;
+  if (t === 'painel') { if (V.modo !== 'back' && V.func && funcs().length && !(await exige('vendas'))) return; if (S.dia !== hojeISO()) { V.diaFixo = false; Dados.verVendas(hojeISO()); } V.painelDet = null; V.tela = 'painel'; render(); return; }
   if (t === 'vendas' && V.modo !== 'back' && V.func && funcs().length) { if (!(await exige('vendas'))) return; V.vendasOk = true; }
   else if ((t === 'gestao' || t === 'vendas' || t === 'back') && V.modo !== 'back' && !(await entrarBack(true))) return;
   if (t === 'vendas' && S.dia !== hojeISO() && !V.diaFixo) Dados.verVendas(hojeISO());
@@ -1890,6 +1911,7 @@ function acabarDoc(out, dc) {
   return r.join('\n');
 }
 function imprimirDocumento(k, txt, dest, calado) {
+  if (k === 'consulta' && V.mesa && S.mesas[V.mesa] && !S.mesas[V.mesa].cp) { S.mesas[V.mesa].cp = Date.now(); Dados.guardarMesa(V.mesa); }
   const c = docCfg(k), n = Math.max(1, Math.min(5, +c.copias || 1)), d = dest || c.imp || 'caixa';
   for (let i = 0; i < n; i++) imprimir(txt, d, true, calado || i > 0);
 }
@@ -2088,6 +2110,55 @@ function transferirTalao(b, d) {
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(u); a.remove(); }, 4000);
 }
 
+// ---------- Painel do dia (como no programa antigo) ----------
+function telaPainel() {
+  const hoje = hojeISO(), vs = S.vendas.filter(v => v.dia === hoje && !v.anulada), an = S.vendas.filter(v => v.dia === hoje && v.anulada);
+  const vendido = r2(vs.reduce((a, v) => a + v.total, 0));
+  const abertas = Object.values(S.mesas).filter(m => m && m.linhas && m.linhas.length);
+  const pedido = r2(abertas.reduce((a, m) => a + totalM(m), 0)), previsto = r2(vendido + pedido);
+  const porM = {}, porF = {};
+  vs.forEach(v => { porM[v.pag.m] = r2((porM[v.pag.m] || 0) + v.total); const f = v.op || '—'; porF[f] = r2((porF[f] || 0) + v.total); });
+  const nMet = k => (METODOS.find(x => x[0] === k) || ['', k])[1].replace(/^\S+\s/, '');
+  const todas = sala().mesas, ocup = todas.filter(m => aberta(m.id)).length, disp = todas.length - ocup, pct = todas.length ? Math.round(ocup / todas.length * 100) : 0;
+  const pedidas = abertas.filter(m => m.cp).length, nifs = vs.filter(v => v.nif).length;
+  const big = v => { const [i, d] = n2(v).split(','); return `<span class="pnV"><b>${i}</b><small>${d}</small></span>`; };
+  const tile = (k, t, val, extra) => `<div class="pnT ${V.painelDet === k ? 'on' : ''}" ${k ? `data-pn="${k}"` : ''}><div class="pnH">${t}${k ? '<i>🔍</i>' : ''}</div>${val}${extra || ''}</div>`;
+  const lista = o => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="pnL"><span>${esc(k)}</span><b>${n2(v)}</b></div>`).join('') || '<div class="pnL muted">—</div>';
+  let det = '';
+  if (V.painelDet === 'vendidos') { const a = {}; vs.forEach(v => v.linhas.forEach(l => { const n = (meiaDe(l) ? '1/2 ' + meiaDe(l) : l.nome); a[n] = a[n] || {q: 0, t: 0}; a[n].q = r2(a[n].q + l.qtd); a[n].t = r2(a[n].t + l.qtd * l.preco); })); det = `<h3>Artigos vendidos</h3>` + (Object.entries(a).sort((x, y) => y[1].t - x[1].t).map(([n, o]) => `<div class="pnL"><span><b>${nq(o.q)}</b> ${esc(n)}</span><b>${eur(o.t)}</b></div>`).join('') || '<p class="muted">Ainda não há vendas hoje.</p>'); }
+  if (V.painelDet === 'pedidos') det = `<h3>Artigos pedidos (mesas abertas)</h3>` + (abertas.map(m => `<div class="pnL"><span><b>${esc(nomeMesa(m.id))}</b> · desde ${hhmm(m.t0)}${m.cp ? ' · <span style="color:#ffc68a">conta pedida</span>' : ''}</span><b>${eur(totalM(m))}</b></div>`).join('') || '<p class="muted">Não há mesas abertas.</p>');
+  if (V.painelDet === 'docs') det = `<h3>Talões de hoje</h3>` + (S.vendas.filter(v => v.dia === hoje).slice().reverse().map(v => `<div class="pnL" style="${v.anulada ? 'opacity:.5;text-decoration:line-through' : ''}"><span><b>N.º ${v.num}</b> · ${hhmm(v.t)} · ${esc(v.mesaNome || '')} · ${esc(nMet(v.pag.m))}${v.op ? ' · ' + esc(v.op) : ''}</span><b>${eur(v.total)}</b></div>`).join('') || '<p class="muted">Ainda não há talões hoje.</p>');
+  if (V.painelDet === 'ocupadas') det = `<h3>Mesas ocupadas</h3>` + (abertas.map(m => `<div class="pnL"><span><b>${esc(nomeMesa(m.id))}</b> · ${hhmm(m.t0)}</span><b>${eur(totalM(m))}</b></div>`).join('') || '<p class="muted">Nenhuma.</p>');
+  if (V.painelDet === 'pedidas') det = `<h3>Contas pedidas</h3>` + (abertas.filter(m => m.cp).map(m => `<div class="pnL"><span><b>${esc(nomeMesa(m.id))}</b> · conta às ${hhmm(m.cp)}</span><b>${eur(totalM(m))}</b></div>`).join('') || '<p class="muted">Nenhuma.</p>');
+  return `<div class="pag"><div class="wrap pnW">
+  <div class="pnTop"><button class="pnB sai" data-pn="sair"><span>🚪</span>SAIR</button><button class="pnB imp" data-pn="imprimir"><span>🖨️</span>IMPRIMIR</button><div class="pnData">Painel do dia<b>${new Date().toLocaleDateString('pt-PT', {weekday: 'long', day: 'numeric', month: 'long'})}</b></div></div>
+  <div class="pnG">
+    <div class="pnC1">
+      ${tile('vendidos', 'Artigos vendidos', big(vendido))}
+      ${tile('pedidos', 'Artigos pedidos', big(pedido))}
+      ${tile('', 'Previsto', big(previsto))}
+      ${tile('', 'Meios de pagamento', lista(Object.fromEntries(Object.entries(porM).map(([k, v]) => [nMet(k), v]))))}
+      ${tile('', 'Funcionários', lista(porF))}
+    </div>
+    <div class="pnC2">
+      <div class="pnS">Documentos</div>
+      <div class="pnR4">${tile('docs', 'Total vendas', big(vendido))}${tile('docs', 'Talões', `<span class="pnV"><b>${vs.length}</b></span>`)}${tile('docs', 'Anulados', big(an.reduce((a, v) => a + v.total, 0)), `<div class="pnSub">${an.length} talão(ões)</div>`)}${tile('', 'Com NIF', `<span class="pnV"><b>${nifs}</b></span>`)}</div>
+      <div class="pnS">Estatísticas</div>
+      <div class="pnR4">${tile('', 'Talão médio', big(vs.length ? vendido / vs.length : 0))}${tile('', 'Transações', `<span class="pnV"><b>${vs.length}</b></span>`)}</div>
+      <div class="pnS">Mesas</div>
+      <div class="pnR4">${tile('', 'Ocupação', `<div class="pnPct" style="--p:${pct}"><span>${pct}%</span></div>`)}${tile('', 'Disponíveis', `<span class="pnV"><b>${disp}</b></span>`)}${tile('ocupadas', 'Ocupadas', `<span class="pnV"><b>${ocup}</b></span>`)}${tile('pedidas', 'Conta pedida', `<span class="pnV"><b>${pedidas}</b></span>`)}</div>
+      ${det ? `<div class="card pnDet">${det}</div>` : ''}
+    </div>
+  </div></div></div>`;
+}
+function ligarPainel() {
+  document.querySelectorAll('[data-pn]').forEach(b => b.onclick = async () => {
+    const k = b.dataset.pn;
+    if (k === 'sair') { V.tela = 'mesas'; V.painelDet = null; render(); return; }
+    if (k === 'imprimir') { if (V.modo !== 'back' && !(await exige('fecho'))) return; registo('fecho', 'Imprimiu o resumo do dia (painel)'); imprimirDocumento('fecho', txtFecho()); return; }
+    V.painelDet = V.painelDet === k ? null : k; render();
+  });
+}
 // ---------- vendas do dia ----------
 function telaVendas() {
   const vs = S.vendas.filter(v => !v.anulada), an = S.vendas.filter(v => v.anulada);
