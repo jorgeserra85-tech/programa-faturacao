@@ -951,6 +951,12 @@ function depoisDeRegistar() {
   if (V.modo !== 'front' || !V.func || !funcs().length || !sairApos()) return;
   setTimeout(() => { if ($('dialog[open]')) return; V.func = null; V.tela = 'mesas'; V.sel = null; render(); }, 900);
 }
+// meia dose: na conta mostra "1/2" na quantidade e só o nome do artigo
+function meiaDe(l) {
+  if (!l || l.un === 'kg' || l.dg) return '';
+  const n = String(l.nome || ''); let r = /^(?:1\/2|½|meia)(?: dose)?\s+(.+)$/i.exec(n) || /^(.+?)\s*\((?:1\/2|½|meia)(?: dose)?\)$/i.exec(n);
+  return r ? r[1] : '';
+}
 function porEnviarAgora() { const m = V.tela === 'venda' && V.mesa && S.mesas[V.mesa]; return !!(m && m.linhas.some(l => l.qtd > (l.env || 0))); }
 // ---------- ecrã bloqueado (telemóvel do funcionário): deslizar para entrar ----------
 function mostrarBloqueio() {
@@ -1075,7 +1081,7 @@ function telaVenda() {
   const lh = vis.length ? vis.map(l => {
     const cab = nc > 1 && !cAt && contaDe(l) !== ultC ? `<div class="chead">CONTA ${(ultC = contaDe(l))}</div>` : '';
     const nov = l.qtd - (l.env || 0);
-    return cab + `<div class="ln ${V.sel === l.id ? 'sel' : ''}" data-ln="${l.id}"><span class="q">${l.un === 'kg' ? nq(l.qtd) + '<small>kg</small>' : nq(l.qtd)}</span><span class="n"><b>${esc(l.nome)}</b><small>${eur(l.preco)}${l.un === 'kg' ? '/kg' : ''}${l.nota ? ' · ' + esc(l.nota) : ''} ${nov > 0 && l.env ? `<span class="novo">+${nq(nov)} novo</span>` : (l.env ? '<span class="envm">✓ cozinha</span>' : '')}</small></span><span class="t">${eur(l.qtd * l.preco)}</span></div>`;
+    return cab + `<div class="ln ${V.sel === l.id ? 'sel' : ''}" data-ln="${l.id}"><span class="q">${l.un === 'kg' ? nq(l.qtd) + '<small>kg</small>' : (meiaDe(l) ? (l.qtd === 1 ? '1/2' : nq(l.qtd) + '<small>×½</small>') : nq(l.qtd))}</span><span class="n"><b>${esc(meiaDe(l) || l.nome)}</b><small>${eur(l.preco)}${l.un === 'kg' ? '/kg' : ''}${l.nota ? ' · ' + esc(l.nota) : ''} ${nov > 0 && l.env ? `<span class="novo">+${nq(nov)} novo</span>` : (l.env ? '<span class="envm">✓ cozinha</span>' : '')}</small></span><span class="t">${eur(l.qtd * l.preco)}</span></div>`;
   }).join('') : `<div class="vazio" style="color:var(--mut)">${cAt && m.linhas.length ? 'A conta ' + cAt + ' está vazia. Toque nos artigos para os pôr nesta conta.' : 'Toque nos artigos para os adicionar.'}</div>`;
   const totPagar = cAt ? totC(cAt) : tot, podePagar = cAt ? linhasConta(m, cAt).length : m.linhas.length;
   return `<div class="venda"><div class="mult"><div class="vis">×${V.mult}</div>${mult}<button data-a="qtd">…</button></div>
