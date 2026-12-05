@@ -378,7 +378,7 @@ tr.anul td{opacity:.45;text-decoration:line-through}
 dialog{border:0;border-radius:16px;padding:18px;background:#20262e;color:var(--txt);width:min(460px,94vw);max-height:92vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.6)}
 dialog.lg{width:min(720px,96vw)}
 dialog.pagW{width:min(1100px,98vw);max-width:98vw;height:min(760px,96vh);max-height:96vh;padding:0;background:#3a3f46;border-radius:14px;overflow:hidden}
-dialog.pagW[open]{display:flex;flex-direction:column}
+dialog.pagW[open]{display:flex;flex-direction:column;position:fixed}
 .pagW .pwTop{display:flex;align-items:flex-start;gap:14px;padding:18px 22px 6px;background:#2f343a}
 .pagW .pwB{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;color:#fff;font-weight:700;font-size:13px;letter-spacing:.5px}
 .pagW .pwI{width:76px;height:76px;border-radius:50%;background:#555b63;display:grid;place-items:center;font-size:32px}
@@ -401,6 +401,11 @@ dialog.pagW[open]{display:flex;flex-direction:column}
 .pagW .pwMet{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(90px,1fr);gap:4px;padding:4px;background:#4a4f56}
 .pagW .pwMet button{border:3px solid transparent;border-radius:6px;background:#d9dde2;color:#222;font-weight:800;font-size:17px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
 .pagW .pwMet button span{font-size:40px}.pagW .pwMet button.on{border-color:#f5a623;background:#fff3dd}
+.pagW .pwTroco{position:absolute;inset:0;background:rgba(10,14,18,.82);display:flex;align-items:center;justify-content:center;z-index:5}
+.pagW .pwTrC{background:#2f343a;border:3px solid #7ee2a2;border-radius:20px;padding:26px 50px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.pagW .pwTrC span{display:block;color:#f5a623;font-weight:800;font-size:26px;letter-spacing:2px}
+.pagW .pwTrC b{display:block;font:800 92px/1.05 "Bricolage Grotesque",serif;color:#7ee2a2}
+.pagW .pwTrC small{display:block;color:#c9ced4;font-size:16px;margin-top:4px}
 .pagW .pwNot{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:6px;background:#2f343a}
 .pagW .pwNot button{border:0;border-radius:6px;background:#d9dde2;color:#222;font-weight:700;font-size:18px;padding:16px 4px}.pagW .pwNot button b{font-size:26px}
 @media (max-width:760px){dialog.pagW{height:100vh;max-height:100vh;width:100vw;border-radius:0}.pagW .pwTop{flex-wrap:wrap;padding:10px}.pagW .pwI{width:54px;height:54px;font-size:24px}.pagW .pwDir{width:100%}.pagW .pwVal{font-size:48px}
@@ -1967,47 +1972,71 @@ async function pagar(mid = V.mesa, sel = null, contaN = 0, opts = {}) {
   const real = mesa(mid); if (!real || !real.linhas.length) return;
   const m = opts.parte != null ? parteComoConta(real, opts.parte) : sel ? {id: mid, t0: real.t0, desc: real.desc && real.desc.tipo === '%' ? real.desc : null, linhas: sel.map(s => { const l = real.linhas.find(x => x.id === s.id); return l ? {...l, qtd: s.qtd} : null; }).filter(Boolean)} : real;
   const tot = totalM(m);
-  const st = {m: 'dinheiro', entregue: '', nif: '', nome: '', imp: ls.get('cxi_impTalao', true), cli: false, alvo: 'ent'};
+  // por defeito: dinheiro e sem talão. Teclado: escreve o valor, Enter mostra o troco, Enter fecha a conta.
+  const st = {m: 'dinheiro', entregue: '', nif: '', nome: '', imp: false, fase: 'valor'};
   const d = $('#dlg'); d.className = 'pagW';
   const tit = (opts.parte != null ? 'Parte ' + (opts.parte + 1) + ' de ' + real.div.n : contaN ? 'Conta ' + contaN : sel ? 'Pagamento parcial' : '') ;
   const ICO = {dinheiro: '💶', mb: '💳', mbway: '📱'};
+  const valores = () => { const tot = totalM(m), ent = parseFloat(String(st.entregue).replace(',', '.')) || 0; return {tot, ent, troco: st.m === 'dinheiro' && ent > tot ? r2(ent - tot) : 0}; };
+  let fechado = false;
+  const fechar = () => {
+    if (fechado) return; const {tot, ent, troco} = valores();
+    if (st.m === 'dinheiro' && ent && ent < tot - 0.004) { toast('O valor entregue é menor que o total.'); st.fase = 'valor'; pinta(); return; }
+    fechado = true; d.close(); fecharVenda(mid, m, st, ent, troco, sel, contaN, opts);
+  };
+  // ✔ / Enter: 1.º mostra o troco (se for dinheiro), 2.º fecha
+  const avancar = () => {
+    if (st.fase === 'troco') return fechar();
+    const {tot, ent} = valores();
+    if (st.m === 'dinheiro' && ent && ent < tot - 0.004) { toast('O valor entregue é menor que o total.'); return; }
+    if (st.m === 'dinheiro') { st.fase = 'troco'; pinta(); } else fechar();
+  };
+  const tecla = k => {
+    if (st.fase === 'troco') { if (k === 'C') { st.fase = 'valor'; pinta(); } return; }
+    if (k === 'C') st.entregue = '';
+    else if (k === '⌫') st.entregue = String(st.entregue).slice(0, -1);
+    else if (k === '.') { if (!/[.,]/.test(st.entregue)) st.entregue = (st.entregue || '0') + '.'; }
+    else if (!/[.,]\d\d$/.test(st.entregue)) st.entregue = (st.entregue === '0' ? '' : st.entregue) + k;
+    st.m = 'dinheiro'; pinta();
+  };
+  const teclado = e => {
+    if (!d.open || document.querySelector('#dlg2[open]')) return;
+    if (e.key === 'Enter' || e.key === 'NumpadEnter') { e.preventDefault(); e.stopPropagation(); avancar(); }
+    else if (/^[0-9]$/.test(e.key)) { e.preventDefault(); tecla(e.key); }
+    else if (e.key === '.' || e.key === ',' || e.key === 'Decimal') { e.preventDefault(); tecla('.'); }
+    else if (e.key === 'Backspace') { e.preventDefault(); st.fase === 'troco' ? tecla('C') : tecla('⌫'); }
+    else if (e.key === 'Delete') { e.preventDefault(); tecla('C'); }
+  };
+  document.addEventListener('keydown', teclado, true);
+  d.addEventListener('close', () => document.removeEventListener('keydown', teclado, true), {once: true});
   const pinta = () => {
     const tot = totalM(m), dv = descontoV(m);
-    const ent = parseFloat(String(st.entregue).replace(',', '.')) || 0, troco = st.m === 'dinheiro' && ent > tot ? r2(ent - tot) : 0;
+    const {ent, troco} = valores();
     const falta = st.m === 'dinheiro' && ent ? Math.max(0, r2(tot - ent)) : tot;
     const [fi, fd] = n2(falta).split(',');
     d.innerHTML = `<div class="pwTop">
       <button class="pwB" id="px"><span class="pwI sair">←</span>SAIR</button>
-      <button class="pwB${st.cli ? ' on' : ''}" id="pcli"><span class="pwI">👤</span>CLIENTES</button>
       <button class="pwB" id="pdesc"><span class="pwI">％</span>DESCONTOS</button>
       <div class="pwMesa">${esc(nomeMesa(mid))}${tit ? '<small>' + esc(tit) + '</small>' : ''}</div>
       <div class="pwDir"><button class="pwImp${st.imp ? ' on' : ''}" id="imp"><i></i>IMPRIMIR TALÃO</button>
         <div class="pwFl"><em>TOTAL ${eur(tot)}</em><span>EM FALTA:</span></div>
         <div class="pwVal">${fi}<sup>${fd}</sup> €</div></div>
     </div>
-    <div class="pwSub"><span>DESCONTO <b>${dv ? eur(dv) : '0,00 €'}</b></span>${st.nif || st.nome ? `<span>CLIENTE <b>${esc(st.nif || '')} ${esc(st.nome || '')}</b></span>` : ''}
+    <div class="pwSub"><span>DESCONTO <b>${dv ? eur(dv) : '0,00 €'}</b></span>
       ${st.m === 'dinheiro' ? `<span>ENTREGUE <b>${ent ? eur(ent) : '—'}</b></span><span class="pwTr">TROCO <b>${eur(troco)}</b></span>` : ''}</div>
-    ${st.cli ? `<div class="pwCli"><label>NIF <input id="nif" readonly class="${st.alvo === 'nif' ? 'alvo' : ''}" value="${esc(st.nif)}" placeholder="toque e use o teclado"></label><span id="nifm"></span>
-      <label>Nome <input id="nome" value="${esc(st.nome)}" maxlength="60"></label></div>` : ''}
     <div class="pwMeio">
       <div class="pwKp">${['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '.', 'C'].map(k => `<button data-k="${k}">${k}</button>`).join('')}</div>
-      <button class="pwOk" id="pf" title="Fechar conta">✔</button>
+      <button class="pwOk" id="pf" title="Fechar conta (Enter)">✔</button>
       <div class="pwMet">${METODOS.map(([k, l]) => `<button data-m="${k}" class="${st.m === k ? 'on' : ''}"><span>${ICO[k] || '💶'}</span>${esc(l.replace(/^\S+\s/, '').toUpperCase())}</button>`).join('')}</div>
     </div>
-    <div class="pwNot"><button data-e="certo">CERTO</button>${[1, 5, 10, 20, 50].map(n => `<button data-e="${n}"><b>${n}</b> €</button>`).join('')}</div>`;
-    d.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { st.m = b.dataset.m; pinta(); });
-    d.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { st.m = 'dinheiro'; st.alvo = 'ent'; st.entregue = b.dataset.e === 'certo' ? String(tot) : String(r2(ent + (+b.dataset.e))); pinta(); });
-    d.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
-      const k = b.dataset.k;
-      if (st.alvo === 'nif') { st.nif = k === 'C' ? '' : k === '.' ? st.nif : (st.nif + k).slice(0, 9); pinta(); return; }
-      if (k === 'C') st.entregue = '';
-      else if (k === '.') { if (!/[.,]/.test(st.entregue)) st.entregue = (st.entregue || '0') + '.'; }
-      else if (!/[.,]\d\d$/.test(st.entregue)) st.entregue = (st.entregue === '0' ? '' : st.entregue) + k;
-      st.m = 'dinheiro'; pinta();
-    });
+    <div class="pwNot"><button data-e="certo">CERTO</button>${[1, 5, 10, 20, 50].map(n => `<button data-e="${n}"><b>${n}</b> €</button>`).join('')}</div>
+    ${st.fase === 'troco' ? `<div class="pwTroco"><div class="pwTrC"><span>TROCO</span><b>${eur(troco)}</b><small>Entregue ${eur(ent || tot)} · Total ${eur(tot)}</small>
+      <div class="row" style="justify-content:center;gap:14px;margin-top:18px"><button class="btn" id="ptv" style="font-size:18px;padding:14px 22px">← Corrigir</button><button class="btn ok" id="ptf" style="font-size:24px;padding:14px 40px">✔ Fechar (Enter)</button></div></div></div>` : ''}`;
+    d.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { st.m = b.dataset.m; st.fase = 'valor'; pinta(); });
+    d.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { st.m = 'dinheiro'; st.fase = 'valor'; st.entregue = b.dataset.e === 'certo' ? String(tot) : String(r2(ent + (+b.dataset.e))); pinta(); });
+    d.querySelectorAll('[data-k]').forEach(b => b.onclick = () => tecla(b.dataset.k));
     d.querySelector('#px').onclick = () => d.close();
-    d.querySelector('#pcli').onclick = () => { st.cli = !st.cli; st.alvo = st.cli ? 'nif' : 'ent'; pinta(); };
-    d.querySelector('#imp').onclick = () => { st.imp = !st.imp; ls.set('cxi_impTalao', st.imp); pinta(); };
+    d.querySelector('#imp').onclick = () => { st.imp = !st.imp; pinta(); };
     d.querySelector('#pdesc').onclick = async () => {
       if (!(await exige('desconto'))) return;
       const v = await pedirNumero({titulo: '€ Desconto (em euros)', sufixo: '€', decimal: true, valor: m.desc && m.desc.tipo === '€' ? m.desc.v : '', info: 'Subtotal ' + eur(subtotal(m)) + (m.desc ? ' · para tirar o desconto ponha 0' : '')});
@@ -2017,20 +2046,10 @@ async function pagar(mid = V.mesa, sel = null, contaN = 0, opts = {}) {
       if (m === real) { Dados.guardarMesa(mid); render(); }
       pinta(); abrirDlg(d);
     };
-    const nf = d.querySelector('#nif');
-    if (nf) {
-      const nm = d.querySelector('#nifm'), v = st.nif;
-      nm.textContent = v.length === 9 ? (chkNif(v) ? '✓ NIF válido' : '⚠️ NIF inválido') : '';
-      nm.style.color = v.length === 9 && !chkNif(v) ? '#ffb4ab' : '#7ee2a2';
-      nf.onclick = () => { st.alvo = 'nif'; pinta(); };
-      const no = d.querySelector('#nome'); no.oninput = e => st.nome = e.target.value; no.onfocus = () => { st.alvo = 'nome'; nf.classList.remove('alvo'); };
-    }
-    d.querySelector('#pf').onclick = async () => {
-      if (st.nif && (st.nif.length !== 9 || !chkNif(st.nif)) && !(await confirmar('NIF inválido', 'O NIF ' + st.nif + ' não é válido. Fechar a conta sem NIF?', 'Fechar sem NIF'))) return;
-      if (st.nif && !chkNif(st.nif)) st.nif = '';
-      if (st.m === 'dinheiro' && ent && ent < tot - 0.004) { toast('O valor entregue é menor que o total.'); return; }
-      d.close(); fecharVenda(mid, m, st, ent, troco, sel, contaN, opts);
-    };
+    d.querySelector('#pf').onclick = avancar;
+    const tf = d.querySelector('#ptf'); if (tf) tf.onclick = fechar;
+    const tv = d.querySelector('#ptv'); if (tv) tv.onclick = () => { st.fase = 'valor'; pinta(); };
+    if (document.activeElement && d.contains(document.activeElement)) document.activeElement.blur();
   };
   pinta(); abrirDlg(d);
 }
