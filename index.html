@@ -48,7 +48,7 @@ h1,h2,h3{font-family:"Bricolage Grotesque",Georgia,serif,"Noto Color Emoji";marg
 .fam.on{box-shadow:inset 0 -6px 0 var(--acc),0 0 0 2px #fff inset;filter:saturate(1.15)}
 .fam:not(.on){filter:saturate(.9)}
 .prods{flex:1;min-height:0;overflow:auto;padding:4px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-rows:var(--tile-h);gap:3px;align-content:start}
-.prod{position:relative;background:var(--tile);color:var(--ink);border:2px solid #3a414b;border-radius:2px;text-align:left;vertical-align:top;display:flex;align-items:flex-start;padding:8px 10px;font:800 16px/1.15 "Source Sans 3",sans-serif;text-transform:uppercase;overflow:hidden;word-break:break-word;box-shadow:inset 0 -3px 0 rgba(0,0,0,.12)}
+.prod{position:relative;touch-action:manipulation;background:var(--tile);color:var(--ink);border:2px solid #3a414b;border-radius:2px;text-align:left;vertical-align:top;display:flex;align-items:flex-start;padding:8px 10px;font:800 16px/1.15 "Source Sans 3",sans-serif;text-transform:uppercase;overflow:hidden;word-break:break-word;box-shadow:inset 0 -3px 0 rgba(0,0,0,.12)}
 .prod .wcod{position:absolute;left:6px;bottom:3px;font-size:11px;font-weight:500;opacity:.6}
 .prod .wpn{position:absolute;right:6px;bottom:3px;font-size:12px;font-weight:800;opacity:.75}
 .jaVal{display:inline-flex;align-items:center;gap:10px;margin-right:12px;font-weight:700;cursor:pointer;user-select:none}
@@ -1359,6 +1359,9 @@ function telaVenda() {
 }
 
 // ---------- ligações de eventos ----------
+let toqueFeito = 0;
+// o "click" que o telemóvel manda depois do toque rápido não pode carregar noutro botão (ex.: na janela da dose que abriu por cima)
+document.addEventListener('click', e => { if (Date.now() - toqueFeito < 600 && !e.target.closest('[data-prod]')) { e.stopPropagation(); e.preventDefault(); } }, true);
 function ligar() {
   document.querySelectorAll('[data-tela]').forEach(b => b.onclick = () => irPara(b.dataset.tela));
   document.querySelectorAll('[data-modo]').forEach(b => b.onclick = async () => {
@@ -1389,7 +1392,19 @@ function ligar() {
   document.querySelectorAll('[data-cta]').forEach(b => b.onclick = () => { V.conta = +b.dataset.cta; V.sel = null; render(); });
   document.querySelectorAll('[data-nota]').forEach(b => b.onclick = () => juntarNota((S.cat.notas || [])[+b.dataset.nota]));
   document.querySelectorAll('[data-mult]').forEach(b => b.onclick = () => { if (b.dataset.mult === 'meia') { V.meia = !V.meia; V.mult = 1; } else { V.meia = false; V.mult = +b.dataset.mult; } render(); });
-  document.querySelectorAll('[data-prod]').forEach(b => b.onclick = () => tocarProd(b.dataset.prod, b));
+  // toque rápido: regista logo ao levantar o dedo (no iPhone o 1.º toque às vezes perdia-se com a conta aberta)
+  document.querySelectorAll('[data-prod]').forEach(b => {
+    let t0 = null;
+    b.onpointerdown = e => { if (e.pointerType === 'mouse') return; t0 = {x: e.clientX, y: e.clientY, t: Date.now()}; };
+    b.onpointercancel = () => { t0 = null; };
+    b.onpointerup = e => {
+      if (!t0 || e.pointerType === 'mouse') return;
+      const ok = Math.abs(e.clientX - t0.x) < 12 && Math.abs(e.clientY - t0.y) < 12 && Date.now() - t0.t < 800; t0 = null;
+      if (!ok) return;
+      e.preventDefault(); toqueFeito = Date.now(); tocarProd(b.dataset.prod, b);
+    };
+    b.onclick = () => { if (Date.now() - toqueFeito < 700) return; tocarProd(b.dataset.prod, b); };
+  });
   document.querySelectorAll('[data-ln]').forEach(b => b.onclick = () => { V.sel = V.sel === b.dataset.ln ? null : b.dataset.ln; render(); });
   document.querySelectorAll('[data-ln]').forEach(b => b.ondblclick = () => { V.sel = b.dataset.ln; editarLinha(); });
   document.querySelectorAll('[data-a]').forEach(b => b.onclick = ev => { const f = ACOES[b.dataset.a]; if (f) f(b, ev); });
