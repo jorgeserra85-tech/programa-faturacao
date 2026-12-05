@@ -353,7 +353,8 @@ tr.anul td{opacity:.45;text-decoration:line-through}
 .sbTabs .tb{padding:11px 22px;font-size:17px;font-weight:800}.setBar .ltRes{margin-left:auto;font-size:14px}.setBar .sbSair{padding:9px 26px;font-size:18px;order:2}.setBar .sbTabs{order:1}.setBar .ltRes{order:3}
 @media (max-width:700px){.setBar{display:none}}
 .ltSet b{font:700 20px "Bricolage Grotesque",serif;color:#f1f4f7}.ltTabs{display:flex;flex-wrap:wrap;gap:5px}.ltTabs .tb{padding:7px 9px;font-size:13px}.ltRes{color:#dfe5ea;font-size:12px}
-.lateral .lb{padding:12px 12px}
+.lateral .lb{padding:16px 12px}
+@media (min-width:701px){.lateral .lb{margin:6px 8px 0;border:2px solid #3f4955;border-radius:12px;background:#2f3741;box-shadow:0 3px 0 #161a1f}.lateral .lb:active{transform:translateY(2px);box-shadow:none}.lateral .lb.on{border-color:var(--acc)}}
 @media (min-width:701px){.top.tMesas,.soMob{display:none!important}.salaW{grid-template-columns:220px minmax(0,1fr)}.salaC{padding:6px}}
 @media (max-width:700px){.ladoTopo,.ltSet{display:none!important}
  body:not(.tBack) .top [data-modo="back"],.top.tMesas [data-tela="mesas"]{display:none!important}.top.tMesas .modoTag{display:none}.top.tMesas{gap:6px}}
@@ -753,7 +754,11 @@ async function exige(k) {
 // telemóvel = ecrã tátil pequeno (é do funcionário: pede a password só da primeira vez)
 const ehTelemovel = () => { try { return matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) <= 600; } catch (e) { return false; } };
 // por omissão: na caixa pede a password depois de registar; no telemóvel mantém o funcionário
-const sairApos = () => { const v = localStorage.getItem('cxi_sairApos'); return v ? v !== 'manter' : !ehTelemovel(); };
+// Saída de cada funcionário (só no PC; no telemóvel fica sempre aberto e o SAIR mostra o ecrã "deslize para entrar")
+//  aberto = fica sempre aberto nas mesas · 2min = fica nas mesas só 2 min · logo = ao registar volta logo à password
+const SAIDAS = [['aberto', '🖥️ Fica sempre aberto'], ['2min', '⏱️ Aberto só 2 min'], ['logo', '🔒 Sai logo para a password']];
+const saidaDe = () => { if (ehTelemovel()) return 'tel'; const f = V.func && (S.cat.func || []).find(x => x.id === V.func.id); return (f && f.saida) || 'aberto'; };
+const sairApos = () => saidaDe() === 'logo';
 const opAtual = () => (V.func && V.func.nome) || (V.modo === 'back' ? 'Responsável' : '') || S.op || '';
 const V = {pgF: 1, pgK: 2, eBtn: null, ePasta: null, aq: '', ag: '', func: null, modo: localStorage.getItem('cxi_modo') === 'front' ? 'front' : null, tela: 'mesas', mesa: null, fam: null, pasta: null, mult: 1, sel: null, verConta: false, gTab: 'art', gFam: null, pesq: '', setor: null, acao: null, eSetor: null, eMesa: null, arrastar: false};
 let DBW = null, F = null, FS = null; // ponte (wrapper) + funções Firestore + instância
@@ -1187,6 +1192,7 @@ function telaBack() {
 function restaurarFunc() {
   if (sairApos()) return false;
   const id = localStorage.getItem('cxi_func'), f = id && funcs().find(x => x.id === id);
+  if (f && !ehTelemovel() && f.saida === 'logo') return false;
   if (f) { V.func = {id: f.id, nome: f.nome}; return true; }
   return false;
 }
@@ -1274,10 +1280,21 @@ async function desligarPC() {
   if (await pcLocal('desligar')) toast('🔌 A desligar o computador…', 8000);
   else toast('Para desligar o PC por aqui, o programa imprimir-talao.bat tem de estar aberto.', 6000);
 }
+let ultimaMexida = Date.now();
+['pointerdown', 'keydown', 'wheel'].forEach(t => document.addEventListener(t, () => { ultimaMexida = Date.now(); }, true));
+setInterval(() => {   // "Aberto só 2 min": ao fim de 2 min parado no ecrã das mesas volta à password
+  if (V.modo !== 'front' || !V.func || saidaDe() !== '2min' || V.tela !== 'mesas' || document.querySelector('dialog[open]')) return;
+  if (Date.now() - ultimaMexida >= 2 * 60000) { registo('sair', 'Saiu (2 min sem mexer)'); trocarFunc(); }
+}, 10000);
 async function sairFunc() {
   if (V.tela === 'pagto') { V.tela = 'mesas'; V.mesa = null; render(); return; }
-  if (V.tela === 'venda' && V.mesa) { await sairDaMesa(); if (V.tela === 'venda') return; }
-  if (V.modo === 'front' && !sairApos()) { V.acao = null; V.mesa = null; V.sel = null; V.pesq = ''; V.tela = 'mesas'; render(); mostrarBloqueio(); return; }
+  const saiuMesa = V.tela === 'venda' && V.mesa;
+  if (saiuMesa) { await sairDaMesa(); if (V.tela === 'venda') return; }
+  const sd = saidaDe();
+  // telemóvel: fica aberto e mostra o "deslize para entrar"
+  if (V.modo === 'front' && sd === 'tel') { V.acao = null; V.mesa = null; V.sel = null; V.pesq = ''; V.tela = 'mesas'; render(); mostrarBloqueio(); return; }
+  // PC: ao sair de uma mesa fica nas mesas (a não ser "sai logo"); o SAIR no ecrã das mesas volta à password
+  if (V.modo === 'front' && saiuMesa && sd !== 'logo') { ultimaMexida = Date.now(); return; }
   if (V.func) registo('sair', 'Saiu da caixa');
   V.acao = null; V.mesa = null; V.sel = null; V.pesq = ''; V.tela = 'mesas';
   if (funcs().length) { trocarFunc(); return; }
@@ -1296,7 +1313,7 @@ document.addEventListener('keydown', ev => {
 function trocarFunc() { V.func = null; localStorage.removeItem('cxi_func'); V.tela = 'mesas'; render(); }
 
 function render() {
-  if (V.modo === 'front' && localStorage.getItem('cxi_bloq') && !$('#bloq')) setTimeout(mostrarBloqueio, 0);
+  if (V.modo === 'front' && localStorage.getItem('cxi_bloq') && !$('#bloq')) { if (ehTelemovel()) setTimeout(mostrarBloqueio, 0); else localStorage.removeItem('cxi_bloq'); }
   const app = $('#app');
   if (!V.modo) { app.innerHTML = telaEntrada(); ligarEntrada(); return; }
   if (V.tela !== 'painel') V.painelLivre = false;
@@ -1769,7 +1786,7 @@ function enviarNovas(mid, quem) {
   if (quem) V.func = {nome: quem};
   const pedOn = docCfg('pedido').on;
   try { Object.keys(grupos).forEach(d => { if (d === 'nao' || !pedOn) return; imprimirDocumento('pedido', txtCozinha(m, grupos[d], d), d, true); foram.push(nomeImp(d)); }); } finally { V.func = op0; }
-  registo('pedido', (quem ? '(automático, 2 min parada) ' : '') + descLinhas(novas.map(l => ({...l, qtd: r2(l.qtd - (l.env || 0))}))) + (foram.length ? ' → ' + foram.join(' + ') : ''), {mesa: nomeMesa(mid)});
+  registo('pedido', (quem ? '(automático, 4 min parada) ' : '') + descLinhas(novas.map(l => ({...l, qtd: r2(l.qtd - (l.env || 0))}))) + (foram.length ? ' → ' + foram.join(' + ') : ''), {mesa: nomeMesa(mid)});
   novas.forEach(l => l.env = l.qtd);
   Dados.guardarMesa(mid);
   return foram;
@@ -1790,7 +1807,7 @@ async function sairDaMesa(auto) {
   if (porEnviarAgora()) {
     if (auto ? pode('pedido') : await exige('pedido')) {
       const foram = enviarNovas(mid);
-      if (foram) toast((auto ? '⏱️ 2 min sem mexer: ' : '') + (foram.length ? '📤 Pedido enviado: ' + foram.join(' + ') : 'Marcado como enviado.'));
+      if (foram) toast((auto ? '⏱️ 4 min sem mexer: ' : '') + (foram.length ? '📤 Pedido enviado: ' + foram.join(' + ') : 'Marcado como enviado.'));
     } else if (!auto) return;
   }
   document.querySelectorAll('dialog[open]').forEach(d => { try { d.close(); } catch (e) {} });
@@ -1874,9 +1891,9 @@ function pintarFilaPend() {
   };
 }
 // ---------- 2 minutos sem mexer numa mesa: regista o pedido e sai ----------
-const INATIVO_MS = 2 * 60 * 1000;
+const INATIVO_MS = 4 * 60 * 1000;
 function verInatividade() {
-  if (V.tela === 'venda' && V.mesa && Date.now() - ultimoToque >= INATIVO_MS) sairDaMesa(true);
+  if (V.tela === 'venda' && V.mesa && Date.now() - ultimoToque >= INATIVO_MS) sairDaMesa(true).then(() => { if (V.tela === 'mesas' && V.modo === 'front' && saidaDe() === 'logo' && V.func) trocarFunc(); else ultimaMexida = Date.now(); });
   vigiarMesasParadas();
 }
 setInterval(verInatividade, 10000);
@@ -2133,6 +2150,9 @@ function acabarDoc(out, dc) {
 function imprimirDocumento(k, txt, dest, calado) {
   if (k === 'consulta' && V.mesa && S.mesas[V.mesa] && !S.mesas[V.mesa].cp) { S.mesas[V.mesa].cp = Date.now(); Dados.guardarMesa(V.mesa); }
   const c = docCfg(k), n = Math.max(1, Math.min(5, +c.copias || 1)), d = dest || c.imp || 'caixa';
+  // este PC tem a sua própria impressora para a consulta de mesa (partilha do Windows, pelo imprimir-talao.bat deste PC)
+  const cl = k === 'consulta' && localStorage.getItem('cxi_consLocal');
+  if (cl) { for (let i = 0; i < n; i++) escposFicheiro(txt, cl); toast('🖨️ Consulta enviada para a impressora deste PC (' + cl + ').'); return; }
   for (let i = 0; i < n; i++) imprimir(txt, d, true, calado || i > 0);
 }
 function txtTalao(v, tipo) {
@@ -2670,11 +2690,9 @@ function telaGestao() {
   } else if (V.gTab === 'func') {
     const fl = Array.isArray(S.cat.func) ? S.cat.func : [], sa = sairApos();
     corpo = `<div class="card"><h3>Funcionários</h3><p class="muted" style="margin-top:0">No frontoffice, cada funcionário entra com a sua password (só algarismos, para o teclado do ecrã). O nome fica nos talões, nos pedidos e nas vendas. ${fl.length ? '' : '<b>Enquanto não houver funcionários, o frontoffice abre sem password.</b>'}</p>
-    ${fl.map(f => `<div class="blin" style="${f.off ? 'opacity:.5' : ''}"><span style="font-size:22px">👤</span><b style="flex:1">${esc(f.nome)}${f.off ? ' <span class="pill">desativado</span>' : ''} <small class="muted" style="font-weight:400">· ${PERMS.filter(([k, , dft]) => ((f.perm || {})[k] != null ? f.perm[k] : dft)).length}/${PERMS.length} permissões</small></b><button class="btn sm" data-fu="nome:${f.id}">Nome</button><button class="btn sm" data-fu="pin:${f.id}">Password</button><button class="btn sm" data-fu="perm:${f.id}">🔑 Permissões</button><button class="btn sm" data-fu="lado:${f.id}" title="De que lado do ecrã fica a conta (na caixa)">${f.lado === 'esq' ? '◧ Conta à esquerda' : 'Conta à direita ◨'}</button><button class="btn sm" data-fu="off:${f.id}">${f.off ? 'Ativar' : 'Desativar'}</button><button class="btn sm red" data-fu="del:${f.id}">Apagar</button></div>`).join('') || '<p class="muted">Ainda não há funcionários.</p>'}
+    ${fl.map(f => `<div class="blin" style="${f.off ? 'opacity:.5' : ''}"><span style="font-size:22px">👤</span><b style="flex:1">${esc(f.nome)}${f.off ? ' <span class="pill">desativado</span>' : ''} <small class="muted" style="font-weight:400">· ${PERMS.filter(([k, , dft]) => ((f.perm || {})[k] != null ? f.perm[k] : dft)).length}/${PERMS.length} permissões</small></b><button class="btn sm" data-fu="nome:${f.id}">Nome</button><button class="btn sm" data-fu="pin:${f.id}">Password</button><button class="btn sm" data-fu="perm:${f.id}">🔑 Permissões</button><button class="btn sm" data-fu="lado:${f.id}" title="De que lado do ecrã fica a conta (na caixa)">${f.lado === 'esq' ? '◧ Conta à esquerda' : 'Conta à direita ◨'}</button><button class="btn sm" data-fu="saida:${f.id}" title="No PC: o que acontece depois de registar / sair da mesa">${esc((SAIDAS.find(x => x[0] === (f.saida || 'aberto')) || SAIDAS[0])[1])}</button><button class="btn sm" data-fu="off:${f.id}">${f.off ? 'Ativar' : 'Desativar'}</button><button class="btn sm red" data-fu="del:${f.id}">Apagar</button></div>`).join('') || '<p class="muted">Ainda não há funcionários.</p>'}
     <div class="row" style="margin-top:12px"><button class="btn pri" data-g="novoFunc">＋ Novo funcionário</button></div></div>
-    <div class="card"><h3>Neste aparelho, depois de registar</h3><p class="muted" style="margin-top:0">"Registar" = enviar o pedido ou fechar a conta.</p>
-    <label style="display:flex;gap:10px;align-items:center;padding:8px 0"><input type="radio" name="sa" value="sair" ${sa ? 'checked' : ''} style="width:22px;height:22px"> <span><b>Pede a password outra vez</b><br><small class="muted">O funcionário sai e o seguinte entra com a sua password (bom para a caixa partilhada).</small></span></label>
-    <label style="display:flex;gap:10px;align-items:center;padding:8px 0"><input type="radio" name="sa" value="manter" ${sa ? '' : 'checked'} style="width:22px;height:22px"> <span><b>Mantém o funcionário aberto</b><br><small class="muted">Fica com o mesmo funcionário até carregar no nome dele no topo (bom para o telemóvel de cada empregado).</small></span></label>${localStorage.getItem('cxi_sairApos') ? '' : `<p class="muted" style="margin:6px 0 0;font-size:13px">Este aparelho ${ehTelemovel() ? 'é um telemóvel: por omissão mantém o funcionário (password só da primeira vez)' : 'é a caixa / PC: por omissão pede a password depois de registar'}.</p>`}</div>`;
+    <div class="card"><h3>Depois de registar / sair da mesa</h3><p class="muted" style="margin:0">No <b>PC</b>, cada funcionário tem o seu botão (na lista acima): <b>🖥️ Fica sempre aberto</b> nas mesas · <b>⏱️ Aberto só 2 min</b> (depois volta à password) · <b>🔒 Sai logo para a password</b>. O SAIR no ecrã das mesas volta sempre à password.<br>Nos <b>telemóveis</b> fica sempre aberto e o SAIR mostra o ecrã "deslize para entrar".<br>Se um pedido ficar a meio <b>4 minutos</b> sem mexer, é enviado para a cozinha/bar e sai da mesa (em todos os aparelhos).</p></div>`;
   } else if (V.gTab === 'bot') {
     const at = botoesAtivos(), resto = BOTOES.filter(b => !at.includes(b));
     corpo = `<div class="g2" style="align-items:start"><div class="card"><h3>Na barra lateral (por esta ordem)</h3>${at.map((b, i) => `<div class="blin"><span style="font-size:22px;width:32px;text-align:center">${b.ic}</span><b style="flex:1">${esc(b.t)}</b><button class="btn sm" data-bu="${b.id}" ${i ? '' : 'disabled'}>▲</button><button class="btn sm" data-bd="${b.id}" ${i < at.length - 1 ? '' : 'disabled'}>▼</button><button class="btn sm red" data-br="${b.id}">Retirar</button></div>`).join('') || '<p class="muted">Nenhum botão. Acrescente da lista ao lado.</p>'}</div>
@@ -2692,6 +2710,8 @@ function telaGestao() {
       <option value="fila" ${mi === 'fila' ? 'selected' : ''}>Enviar ao PC da caixa pela internet</option>
       <option value="sistema" ${mi === 'sistema' ? 'selected' : ''}>Impressora do sistema (janela de impressão)</option>
       <option value="nao" ${mi === 'nao' ? 'selected' : ''}>Não imprimir</option></select></label>
+      <label class="fld" style="margin-top:10px">Consulta de mesa (botão CONTA) — imprimir sempre na impressora deste PC<input id="lcons" value="${esc(localStorage.getItem('cxi_consLocal') || '')}" placeholder="nome da partilha da impressora, ex.: pos (vazio = normal)"></label>
+      <p class="muted" style="font-size:13px;margin:4px 0 0">Precisa do <b>imprimir-talao.bat</b> aberto neste PC. Os outros talões (pedidos, pagamento) seguem o que está escolhido em "Para onde vão os talões".</p>
       <label class="fld" style="margin-top:10px">Largura do papel<select id="lcol">${[[32, '58 mm (32 colunas)'], [42, '80 mm (42 colunas)'], [48, '80 mm (48 colunas)']].map(([c, l]) => `<option value="${c}" ${COLS() === c ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="lgav" ${ls.get('cxi_gaveta', true) ? 'checked' : ''} style="width:20px;height:20px"> Abrir a gaveta quando recebe em dinheiro</label>
       <p class="muted" style="margin-bottom:0">No PC das impressoras escolha "Este é o PC da caixa" e deixe o imprimir-talao.bat aberto. Nos telemóveis e tablets escolha "Enviar ao PC da caixa": esses talões só saem enquanto a caixa estiver aberta nesse PC.</p></div>
@@ -2759,6 +2779,7 @@ function ligarGestao() {
   document.querySelectorAll('[data-dn]').forEach(b => b.onclick = () => moverP(b.dataset.dn, 1));
   document.querySelectorAll('[data-fup]').forEach(b => b.onclick = () => mover(fams(), b.dataset.fup, -1));
   document.querySelectorAll('[data-fdn]').forEach(b => b.onclick = () => mover(fams(), b.dataset.fdn, 1));
+  const lcons = $('#lcons'); if (lcons) lcons.onchange = () => { const v = lcons.value.trim().toLowerCase().replace(/[^a-z0-9]/g, ''); lcons.value = v; if (v) localStorage.setItem('cxi_consLocal', v); else localStorage.removeItem('cxi_consLocal'); toast(v ? 'Neste aparelho a consulta de mesa sai na partilha "' + v + '".' : 'Consulta de mesa: normal.'); };
   const imp = $('#limp'); if (imp) imp.onchange = () => { if (imp.value) localStorage.setItem('cxi_imp', imp.value); else localStorage.removeItem('cxi_imp'); vigiarFila(); toast('Guardado neste aparelho.'); render(); };
   document.querySelectorAll('input[name="sa"]').forEach(r => r.onchange = () => { localStorage.setItem('cxi_sairApos', r.value); if (r.value === 'sair') localStorage.removeItem('cxi_func'); toast('Guardado neste aparelho.'); });
   document.querySelectorAll('[data-fu]').forEach(b => b.onclick = async () => {
@@ -2766,6 +2787,7 @@ function ligarGestao() {
     if (ac === 'nome') { const n = await pedirTexto('Nome do funcionário', f.nome); if (!n) return; f.nome = n; }
     else if (ac === 'perm') { return editarPermissoes(f); }
     else if (ac === 'lado') { f.lado = f.lado === 'esq' ? 'dir' : 'esq'; toast(f.nome + ': a conta passa a ficar à ' + (f.lado === 'esq' ? 'esquerda' : 'direita') + '.'); }
+    else if (ac === 'saida') { const i = SAIDAS.findIndex(x => x[0] === (f.saida || 'aberto')); f.saida = SAIDAS[(i + 1) % SAIDAS.length][0]; toast(f.nome + ' (no PC): ' + SAIDAS.find(x => x[0] === f.saida)[1].replace(/^\S+\s/, '') + '.', 3500); }
     else if (ac === 'pin') { const h = await novaPassFunc(f.id); if (!h) return; f.pin = h; toast('Password mudada.'); }
     else if (ac === 'off') f.off = !f.off;
     else if (ac === 'del') { if (!(await confirmar('Apagar ' + f.nome + '?', 'Deixa de conseguir entrar. As vendas dele não mudam.', 'Apagar'))) return; S.cat.func = S.cat.func.filter(x => x !== f); }
