@@ -74,6 +74,7 @@ dialog.lg.xdlg{width:min(1000px,97vw)}
 .meiaL label{display:flex;gap:8px;align-items:center}.meiaL input[type=checkbox]{width:24px;height:24px}
 .meiaL select{flex:1;min-width:150px;font-size:16px;padding:8px;border-radius:8px;background:#11161b;color:#fff;border:1px solid #3b4654}.meiaL select:disabled{opacity:.4}
 .escP{display:grid;gap:10px}.escP button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:18px 20px;border-radius:14px;border:2px solid #3b4654;background:#2c3541;color:#fff;font-size:22px;font-weight:800;text-align:left}.escP button small{font-size:14px;font-weight:500;color:#c9ced4}.escP button:active{border-color:var(--acc)}
+.cxFech{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:6px 8px;padding:12px 16px;border-radius:12px;background:#4a1f1f;border:2px solid #e2554a;font-size:18px}.cxFech span{color:#f3c3be;font-size:14px;flex:1}.cxFech .btn{font-size:20px;padding:12px 26px}
 .prod .seta{position:absolute;right:8px;bottom:4px;font-size:22px;opacity:.6}
 .prod.voltar{background:#2b313a!important;color:#fff;border-style:dashed;align-items:center;justify-content:center;font-size:18px}
 .prods.cols{grid-auto-rows:minmax(var(--tile-h),1fr)}
@@ -1097,7 +1098,38 @@ function ligarPagto() {
     else if (a === 'semDiv') { delete m.div; Dados.guardarMesa(V.mesa); render(); }
   });
 }
-function abrirMesa(id) { V.conta = 1; V.mesa = id; V.pasta = null; V.sel = null; V.mult = 1; V.meia = false; V.pesq = ''; V.verConta = false; V.acao = null; V.tela = 'venda'; render(); }
+
+// ---------- abrir / fechar caixa ----------
+// S.cat.caixa = {aberta, dia, t, op}. Sem registo (instalações antigas) conta como aberta.
+const caixaAberta = () => !S.cat.caixa || S.cat.caixa.aberta !== false;
+const mesasAbertas = () => Object.entries(S.mesas).filter(([, m]) => m && m.linhas && m.linhas.length).map(([id]) => id);
+async function abrirCaixa() {
+  if (caixaAberta()) return true;
+  if (!(await exige('fecho'))) return false;
+  S.cat.caixa = {aberta: true, dia: hojeISO(), t: Date.now(), op: opAtual() || ''};
+  Dados.guardarCat(); registo('caixa', 'Abriu a caixa (' + dataPT(hojeISO()) + ')'); render(); toast('🔓 Caixa aberta. Bom serviço!'); return true;
+}
+// fecho do dia: só com todas as mesas fechadas. Imprime o talão e fecha a caixa.
+async function fecharDia() {
+  const ab = mesasAbertas();
+  if (ab.length) {
+    const d = $('#dlg2'); d.className = 'lado';
+    d.innerHTML = `<h2 style="margin-top:0">🚫 Não dá para fechar o dia</h2><p>Ainda há <b>${ab.length} mesa(s) aberta(s)</b>. Feche-as (pague ou anule) antes do fecho:</p>
+      <div class="row" style="flex-wrap:wrap;gap:6px">${ab.map(id => `<span class="pill" style="font-size:16px;padding:6px 12px">${esc(nomeMesa(id))} · ${eur(totalM(S.mesas[id]))}</span>`).join('')}</div>
+      <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn pri" id="fdok" style="font-size:18px;padding:12px 26px">OK</button></div>`;
+    d.querySelector('#fdok').onclick = () => d.close(); abrirDlg(d); return;
+  }
+  if (!caixaAberta()) { toast('A caixa já está fechada. O fecho já foi feito.'); return; }
+  if (!(await confirmar('Fechar o dia?', 'Imprime o fecho de caixa e fecha a caixa. Para trabalhar outra vez é preciso "Abrir caixa".', 'Fechar o dia'))) return;
+  if (S.dia !== hojeISO()) { V.diaFixo = false; await Dados.verVendas(hojeISO()); }
+  registo('fecho', 'Fechou o dia (fecho de caixa)');
+  imprimirDocumento('fecho', txtFecho());
+  S.cat.caixa = {aberta: false, dia: hojeISO(), t: Date.now(), op: opAtual() || ''};
+  Dados.guardarCat(); render(); toast('🔒 Dia fechado. Caixa fechada.');
+}
+function abrirMesa(id) {
+  if (!caixaAberta() && !(S.mesas[id] && S.mesas[id].linhas && S.mesas[id].linhas.length)) { if (ehTelemovel() || V.modo !== 'front') { toast('🔒 A caixa está fechada. É preciso abrir a caixa no PC primeiro.', 4000); return; } abrirCaixa().then(ok => { if (ok) abrirMesa(id); }); return; }
+  V.conta = 1; V.mesa = id; V.pasta = null; V.sel = null; V.mult = 1; V.meia = false; V.pesq = ''; V.verConta = false; V.acao = null; V.tela = 'venda'; render(); }
 async function botao(id) {
   const b = BOTOES.find(x => x.id === id); if (!b) return;
   if (b.mesa) { V.acao = V.acao === id ? null : id; render(); return; }
@@ -1108,7 +1140,7 @@ async function botao(id) {
   if (id === 'fecho' && !(await exige('fecho'))) return;
   if (id === 'gestao') return irPara('gestao');
   if (id === 'ultimo') { const hj = S.vendas.filter(v => v.dia === hojeISO() && !v.anulada); if (!hj.length) { toast('Ainda não há talões hoje.'); return; } const v = hj[hj.length - 1]; imprimir(txtTalao(v, 'segunda'), docCfg('talao').imp || 'caixa'); return; }
-  if (id === 'fecho') { if (S.dia !== hojeISO()) { V.diaFixo = false; Dados.verVendas(hojeISO()); } registo('fecho', 'Imprimiu o fecho do dia'); imprimirDocumento('fecho', txtFecho()); return; }
+  if (id === 'fecho') return fecharDia();
   if (id === 'sair') { if (typeof window.cdaSair !== 'function') { toast('Não há sessão iniciada.'); return; } if (await confirmar('Terminar a sessão?', 'Para voltar a entrar é preciso o nome e a palavra-passe.', 'Sair')) window.cdaSair(); }
 }
 async function acaoMesa(id, mid) {
@@ -1381,7 +1413,7 @@ function telaMesas() {
   const acao = V.acao && BOTOES.find(b => b.id === V.acao);
   const b = (id, esp) => { const m = S.mesas[id], ab = m && m.linhas.length; return `<button class="mesa ${esp ? 'esp' : ''} ${ab ? 'aberta' : ''}" data-mesa="${id}"><b>${esc(nomeMesa(id))}</b>${ab ? `<small>desde ${hhmm(m.t0)} · ${m.linhas.reduce((s, l) => s + (l.un === 'kg' ? 1 : l.qtd), 0)} art.</small><span class="v">${eur(totalM(m))}</span>` : '<small>livre</small><span></span>'}</button>`; };
   const stL = `<div class="setBar">${V.modo === 'front' ? `<button class="tb sairF sbSair ${''}" data-modo="sairF" title="Sair (tecla Esc)">🚪<span class="tl"> SAIR</span></button>` : ''}${sl.setores.length > 1 ? `<div class="sbTabs">${sl.setores.map(s => { const n = sl.mesas.filter(m => m.setor === s.id && aberta(m.id)).length; return `<button class="tb ${s.id === V.setor ? 'on' : ''}" data-setor="${s.id}">${esc(s.nome)}${n ? ' · ' + n : ''}</button>`; }).join('')}</div>` : ''}<div class="ltRes">${abertas.length ? abertas.length + ' conta(s) aberta(s)' : 'Todas as mesas livres'}</div></div>`;
-  return `<div class="salaW ${acao ? 'escolher' : ''}"><div class="lateral">${topo('lado')}${bts || '<div class="muted" style="padding:12px;font-size:13px">Sem botões. Acrescente em ⚙️ Gestão › Botões.</div>'}</div><div class="salaC">${stL}<div class="soMob ${V.modo === 'front' ? 'sairFixo' : ''}">${V.modo === 'front' ? `<button class="tb sairF sairG" data-modo="sairF">🚪<span class="tl"> SAIR</span></button>` : st}</div>
+  return `<div class="salaW ${acao ? 'escolher' : ''}"><div class="lateral">${topo('lado')}${bts || '<div class="muted" style="padding:12px;font-size:13px">Sem botões. Acrescente em ⚙️ Gestão › Botões.</div>'}</div><div class="salaC">${stL}${caixaAberta() ? '' : `<div class="cxFech">🔒 <b>Caixa fechada</b><span>${S.cat.caixa && S.cat.caixa.dia ? 'Último fecho: ' + esc(dataPT(S.cat.caixa.dia)) + ' ' + hhmm(S.cat.caixa.t) : ''}</span>${V.modo === 'front' && !ehTelemovel() ? '<button class="btn ok" data-abrircx="1">🔓 ABRIR CAIXA</button>' : '<span>Abra a caixa no PC para começar.</span>'}</div>`}<div class="soMob ${V.modo === 'front' ? 'sairFixo' : ''}">${V.modo === 'front' ? `<button class="tb sairF sairG" data-modo="sairF">🚪<span class="tl"> SAIR</span></button>` : st}</div>
 
   <div class="resumo soMob">${abertas.length ? abertas.length + ' conta(s) aberta(s)' : 'Todas as mesas livres'}</div>
   <div class="planoW"><div class="plano">${(sl.deco || []).filter(d => d.setor === V.setor).map(d => `<div class="deco deco-${d.tipo}" style="${px_(d)}" aria-hidden="true">${DECO_SVG[d.tipo] || ''}</div>`).join('')}${plano || '<div class="vazio">Sem mesas neste setor. Crie-as em ⚙️ Gestão › Sala.</div>'}</div></div>
@@ -1459,7 +1491,7 @@ function ligar() {
   document.querySelectorAll('[data-bk]').forEach(b => b.onclick = () => {
     const k = b.dataset.bk;
     if (k === 'vendas') { V.diaFixo = false; irPara('vendas'); }
-    else if (k === 'fecho') { if (S.dia !== hojeISO()) { V.diaFixo = false; Dados.verVendas(hojeISO()); } registo('fecho', 'Imprimiu o fecho do dia'); imprimirDocumento('fecho', txtFecho()); }
+    else if (k === 'fecho') fecharDia();
     else if (k === 'csv') { if (S.dia !== hojeISO()) Dados.verVendas(hojeISO()); exportarCSV(); }
     else if (k === 'caixa') irPara('mesas');
     else if (k === 'editar') { V.pasta = null; V.tela = 'editar'; render(); }
@@ -1468,6 +1500,7 @@ function ligar() {
     else if (k === 'fila') { V.gTab = 'def'; irPara('gestao').then(() => setTimeout(() => { const c = document.getElementById('filaPend'); if (c) c.scrollIntoView({block: 'center'}); }, 60)); }
     else { V.gTab = k; irPara('gestao'); }
   });
+  document.querySelectorAll('[data-abrircx]').forEach(b => b.onclick = () => abrirCaixa());
   document.querySelectorAll('[data-mesa]').forEach(b => b.onclick = () => { if (V.acao) acaoMesa(V.acao, b.dataset.mesa); else abrirMesa(b.dataset.mesa); });
   document.querySelectorAll('[data-bt]').forEach(b => b.onclick = () => botao(b.dataset.bt));
   document.querySelectorAll('[data-setor]').forEach(b => b.onclick = () => { V.setor = b.dataset.setor; render(); });
@@ -1820,7 +1853,7 @@ async function sairDaMesa(auto) {
   V.tela = 'mesas'; V.mesa = null; V.sel = null; V.verConta = false; V.acao = null; render();
 }
 // ---------- histórico de operações (guardado em cxv com tipo "hist" e sem "dia", para não se misturar com as vendas) ----------
-const HIST = {entrar: ['🔑', 'Entrou'], sair: ['🚪', 'Saiu'], back: ['🔒', 'Backoffice'], pedido: ['📤', 'Pedido'], apagar: ['🗑️', 'Apagou'], preco: ['🏷️', 'Preço'], oferta: ['🎁', 'Oferta'], desconto: ['％', 'Desconto'], pagar: ['💶', 'Pagamento'], limpar: ['🧹', 'Limpou mesa'], transferir: ['⇄', 'Transferiu'], anular: ['⛔', 'Anulou talão'], reabrir: ['↩️', 'Reabriu talão'], gaveta: ['💰', 'Gaveta'], fecho: ['🖨️', 'Fecho do dia'], aut: ['✔️', 'Autorização'], fila: ['❌', 'Talão cancelado']};
+const HIST = {entrar: ['🔑', 'Entrou'], caixa: ['🔓', 'Caixa'], sair: ['🚪', 'Saiu'], back: ['🔒', 'Backoffice'], pedido: ['📤', 'Pedido'], apagar: ['🗑️', 'Apagou'], preco: ['🏷️', 'Preço'], oferta: ['🎁', 'Oferta'], desconto: ['％', 'Desconto'], pagar: ['💶', 'Pagamento'], limpar: ['🧹', 'Limpou mesa'], transferir: ['⇄', 'Transferiu'], anular: ['⛔', 'Anulou talão'], reabrir: ['↩️', 'Reabriu talão'], gaveta: ['💰', 'Gaveta'], fecho: ['🖨️', 'Fecho do dia'], aut: ['✔️', 'Autorização'], fila: ['❌', 'Talão cancelado']};
 function registo(acao, txt, extra) {
   try {
     const t = Date.now(), e = Object.assign({id: 'h-' + t + '-' + Math.random().toString(36).slice(2, 6), tipo: 'hist', hd: hojeISO(), t, quem: opAtual() || '—', acao, txt: String(txt || '')}, extra || {});
@@ -2438,7 +2471,7 @@ function ligarPainel() {
   document.querySelectorAll('[data-pn]').forEach(b => b.onclick = async () => {
     const k = b.dataset.pn;
     if (k === 'sair') { V.tela = 'mesas'; V.painelDet = null; render(); return; }
-    if (k === 'imprimir') { if (V.modo !== 'back' && !(await exige('fecho'))) return; registo('fecho', 'Imprimiu o resumo do dia (painel)'); imprimirDocumento('fecho', txtFecho()); return; }
+    if (k === 'imprimir') { if (V.modo !== 'back' && !(await exige('fecho'))) return; registo('fecho', 'Imprimiu o resumo do dia (painel)'); imprimirDocumento('fecho', txtFecho(true)); return; }
     if (k === 'vendidos' || k === 'pedidos') { janelaArtigos(k); return; }
     V.painelDet = V.painelDet === k ? null : k; render();
   });
