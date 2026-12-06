@@ -76,6 +76,7 @@ dialog.lg.xdlg{width:min(1000px,97vw)}
 .escP{display:grid;gap:10px}.escP button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:18px 20px;border-radius:14px;border:2px solid #3b4654;background:#2c3541;color:#fff;font-size:22px;font-weight:800;text-align:left}.escP button small{font-size:14px;font-weight:500;color:#c9ced4}.escP button:active{border-color:var(--acc)}
 .cxFech{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:6px 8px;padding:12px 16px;border-radius:12px;background:#4a1f1f;border:2px solid #e2554a;font-size:18px}.cxFech span{color:#f3c3be;font-size:14px;flex:1}.cxFech .btn{font-size:20px;padding:12px 26px}
 @media (max-width:760px){.cxFech{gap:8px;padding:10px 12px;font-size:16px}.cxFech span{flex-basis:100%;order:3;font-size:13px}.cxFech .btn{margin-left:auto;font-size:17px;padding:10px 16px}}
+.lgFech{margin:0 0 10px;padding:12px;border-radius:10px;background:#5a1d1d;border:2px solid #e2554a;color:#ffb4ab;font-weight:900;font-size:22px;text-align:center;letter-spacing:1px}.lgFech small{display:block;font-size:14px;font-weight:600;color:#f3c3be;letter-spacing:0;margin-top:2px}
 .prod .seta{position:absolute;right:8px;bottom:4px;font-size:22px;opacity:.6}
 .prod.voltar{background:#2b313a!important;color:#fff;border-style:dashed;align-items:center;justify-content:center;font-size:18px}
 .prods.cols{grid-auto-rows:minmax(var(--tile-h),1fr)}
@@ -1106,7 +1107,7 @@ const caixaAberta = () => !S.cat.caixa || S.cat.caixa.aberta !== false;
 const mesasAbertas = () => Object.entries(S.mesas).filter(([, m]) => m && m.linhas && m.linhas.length).map(([id]) => id);
 async function abrirCaixa() {
   if (caixaAberta()) return true;
-  if (!(await exige('fecho'))) return false;
+  if (V.modo !== 'back' && !(await exige('fecho'))) return false;
   S.cat.caixa = {aberta: true, dia: hojeISO(), t: Date.now(), op: opAtual() || ''};
   Dados.guardarCat(); registo('caixa', 'Abriu a caixa (' + dataPT(hojeISO()) + ')'); render(); toast('🔓 Caixa aberta. Bom serviço!'); return true;
 }
@@ -1129,7 +1130,7 @@ async function fecharDia() {
   Dados.guardarCat(); render(); toast('🔒 Dia fechado. Caixa fechada.');
 }
 function abrirMesa(id) {
-  if (!caixaAberta() && !(S.mesas[id] && S.mesas[id].linhas && S.mesas[id].linhas.length)) { abrirCaixa().then(ok => { if (ok) abrirMesa(id); }); return; }
+  if (!caixaAberta() && V.modo === 'front' && !(S.mesas[id] && S.mesas[id].linhas && S.mesas[id].linhas.length)) { toast('🔒 A caixa está fechada. Abra a caixa no Backoffice.', 4000); return; }
   V.conta = 1; V.mesa = id; V.pasta = null; V.sel = null; V.mult = 1; V.meia = false; V.pesq = ''; V.verConta = false; V.acao = null; V.tela = 'venda'; render(); }
 async function botao(id) {
   const b = BOTOES.find(x => x.id === id); if (!b) return;
@@ -1211,6 +1212,7 @@ function telaBack() {
   <div class="kpis"><div class="kpi"><small>Vendido hoje</small><b>${eur(tot)}</b></div><div class="kpi"><small>Talões hoje</small><b>${vs.length}</b></div><div class="kpi"><small>Contas abertas</small><b>${abertas.length}</b></div><div class="kpi"><small>Em aberto</small><b>${eur(abertas.reduce((s, m) => s + totalM(m), 0))}</b></div></div>
   <div class="bkg">
    ${t('vendas', '📊', 'Vendas do dia', 'Totais, por pagamento e família, talões, anular e 2.ª via.')}
+   ${caixaAberta() ? '' : t('abrircx', '🔓', 'Abrir caixa', 'A caixa está fechada. Abra para começar o dia.')}
    ${t('fecho', '🖨️', 'Fecho do dia', 'Imprime o resumo do dia (totais, IVA, pagamentos).')}
    ${t('csv', '⬇️', 'Exportar vendas', 'Ficheiro para Excel com todas as linhas do dia.')}
    ${t('art', '🏷️', 'Artigos', 'A lista de artigos: nomes, códigos, preços (dose, 1/2 dose…), IVA e impressora.')}
@@ -1238,6 +1240,7 @@ function restaurarFunc() {
 function telaLogin() {
   return `<div class="login" id="lg"><img src="logo-v3-escuro.png" alt="" onerror="this.remove()"><div class="cx wtk">
   <div class="wtH"><span>INDIQUE PASSWORD</span><button data-lk="C" title="Limpar">✕</button></div>
+  ${caixaAberta() ? '' : '<div class="lgFech">🔒 CAIXA FECHADA<small>Abra a caixa no Backoffice (99 + password)</small></div>'}
   <div class="kv" id="lgv">&nbsp;</div>
   <div class="wtKp">${['7', '8', '9', '4', '5', '6', '1', '2', '3', '0'].map(k => `<button data-lk="${k}">${k}</button>`).join('')}<button data-lk="OK" class="wtOk" title="Entrar">✔</button><button data-lk="⌫" class="wtBs" title="Apagar">←</button></div>
   <div class="row" style="justify-content:space-between;margin-top:14px">${localStorage.getItem('cxi_modo') === 'front' ? '<span></span>' : '<button class="btn" data-lk="voltar">◀ Voltar</button>'}<button class="btn" data-lk="back" style="border-color:var(--acc);color:var(--acc)">🔒 Backoffice</button></div>
@@ -1258,6 +1261,7 @@ function ligarLogin() {
     if (!f && cod === '15') { cod = ''; vis(); desligarPC(); return; }
     if (!f && cod === '23') { cod = ''; V.painelLivre = true; V.painelDet = null; if (S.dia !== hojeISO()) { V.diaFixo = false; Dados.verVendas(hojeISO()); } V.tela = 'painel'; render(); return; } // 23 = painel do dia
     if (!f) { cod = ''; vis(); const l = $('#lg'); l.classList.remove('erro'); void l.offsetWidth; l.classList.add('erro'); toast('Password errada.'); return; }
+    if (!caixaAberta()) { cod = ''; vis(); const l = $('#lg'); l.classList.remove('erro'); void l.offsetWidth; l.classList.add('erro'); toast('🔒 A caixa está fechada. Abra a caixa no Backoffice.', 4000); return; }
     V.func = {id: f.id, nome: f.nome}; if (!sairApos()) localStorage.setItem('cxi_func', f.id); registo('entrar', 'Entrou na caixa');
     V.tela = 'mesas'; render(); toast('Olá, ' + f.nome + '!');
   };
@@ -1357,6 +1361,8 @@ function render() {
   if (!V.modo) { app.innerHTML = telaEntrada(); ligarEntrada(); return; }
   if (V.tela !== 'painel') V.painelLivre = false;
   if (V.modo === 'front' && !V.func && funcs().length && !(V.painelLivre && V.tela === 'painel')) { if (!restaurarFunc()) { app.innerHTML = telaLogin(); ligarLogin(); return; } }
+  // caixa fechada: no frontoffice não se passa da password (abre-se a caixa no Backoffice)
+  if (V.modo === 'front' && !caixaAberta() && !(V.painelLivre && V.tela === 'painel')) { app.innerHTML = telaLogin(); ligarLogin(); return; }
   if (V.modo !== 'back' && ((V.tela === 'vendas' && !(V.vendasOk && pode('vendas'))) || V.tela === 'gestao' || V.tela === 'back' || V.tela === 'editar')) V.tela = 'mesas';
   const tl = (V.tela === 'mesas' || !V.tela || !{venda: 1, vendas: 1, gestao: 1, back: 1, pagto: 1, hist: 1, painel: 1, editar: 1}[V.tela]);
   document.body.classList.toggle('tVenda', V.tela === 'venda');
@@ -1414,7 +1420,7 @@ function telaMesas() {
   const acao = V.acao && BOTOES.find(b => b.id === V.acao);
   const b = (id, esp) => { const m = S.mesas[id], ab = m && m.linhas.length; return `<button class="mesa ${esp ? 'esp' : ''} ${ab ? 'aberta' : ''}" data-mesa="${id}"><b>${esc(nomeMesa(id))}</b>${ab ? `<small>desde ${hhmm(m.t0)} · ${m.linhas.reduce((s, l) => s + (l.un === 'kg' ? 1 : l.qtd), 0)} art.</small><span class="v">${eur(totalM(m))}</span>` : '<small>livre</small><span></span>'}</button>`; };
   const stL = `<div class="setBar">${V.modo === 'front' ? `<button class="tb sairF sbSair ${''}" data-modo="sairF" title="Sair (tecla Esc)">🚪<span class="tl"> SAIR</span></button>` : ''}${sl.setores.length > 1 ? `<div class="sbTabs">${sl.setores.map(s => { const n = sl.mesas.filter(m => m.setor === s.id && aberta(m.id)).length; return `<button class="tb ${s.id === V.setor ? 'on' : ''}" data-setor="${s.id}">${esc(s.nome)}${n ? ' · ' + n : ''}</button>`; }).join('')}</div>` : ''}<div class="ltRes">${abertas.length ? abertas.length + ' conta(s) aberta(s)' : 'Todas as mesas livres'}</div></div>`;
-  return `<div class="salaW ${acao ? 'escolher' : ''}"><div class="lateral">${topo('lado')}${bts || '<div class="muted" style="padding:12px;font-size:13px">Sem botões. Acrescente em ⚙️ Gestão › Botões.</div>'}</div><div class="salaC">${stL}${caixaAberta() ? '' : `<div class="cxFech">🔒 <b>Caixa fechada</b><span>${S.cat.caixa && S.cat.caixa.dia ? 'Último fecho: ' + esc(dataPT(S.cat.caixa.dia)) + ' ' + hhmm(S.cat.caixa.t) : ''}</span><button class="btn ok" data-abrircx="1">🔓 ABRIR CAIXA</button></div>`}<div class="soMob ${V.modo === 'front' ? 'sairFixo' : ''}">${V.modo === 'front' ? `<button class="tb sairF sairG" data-modo="sairF">🚪<span class="tl"> SAIR</span></button>` : st}</div>
+  return `<div class="salaW ${acao ? 'escolher' : ''}"><div class="lateral">${topo('lado')}${bts || '<div class="muted" style="padding:12px;font-size:13px">Sem botões. Acrescente em ⚙️ Gestão › Botões.</div>'}</div><div class="salaC">${stL}<div class="soMob ${V.modo === 'front' ? 'sairFixo' : ''}">${V.modo === 'front' ? `<button class="tb sairF sairG" data-modo="sairF">🚪<span class="tl"> SAIR</span></button>` : st}</div>
 
   <div class="resumo soMob">${abertas.length ? abertas.length + ' conta(s) aberta(s)' : 'Todas as mesas livres'}</div>
   <div class="planoW"><div class="plano">${(sl.deco || []).filter(d => d.setor === V.setor).map(d => `<div class="deco deco-${d.tipo}" style="${px_(d)}" aria-hidden="true">${DECO_SVG[d.tipo] || ''}</div>`).join('')}${plano || '<div class="vazio">Sem mesas neste setor. Crie-as em ⚙️ Gestão › Sala.</div>'}</div></div>
@@ -1493,6 +1499,7 @@ function ligar() {
     const k = b.dataset.bk;
     if (k === 'vendas') { V.diaFixo = false; irPara('vendas'); }
     else if (k === 'fecho') fecharDia();
+    else if (k === 'abrircx') abrirCaixa();
     else if (k === 'csv') { if (S.dia !== hojeISO()) Dados.verVendas(hojeISO()); exportarCSV(); }
     else if (k === 'caixa') irPara('mesas');
     else if (k === 'editar') { V.pasta = null; V.tela = 'editar'; render(); }
@@ -1501,7 +1508,6 @@ function ligar() {
     else if (k === 'fila') { V.gTab = 'def'; irPara('gestao').then(() => setTimeout(() => { const c = document.getElementById('filaPend'); if (c) c.scrollIntoView({block: 'center'}); }, 60)); }
     else { V.gTab = k; irPara('gestao'); }
   });
-  document.querySelectorAll('[data-abrircx]').forEach(b => b.onclick = () => abrirCaixa());
   document.querySelectorAll('[data-mesa]').forEach(b => b.onclick = () => { if (V.acao) acaoMesa(V.acao, b.dataset.mesa); else abrirMesa(b.dataset.mesa); });
   document.querySelectorAll('[data-bt]').forEach(b => b.onclick = () => botao(b.dataset.bt));
   document.querySelectorAll('[data-setor]').forEach(b => b.onclick = () => { V.setor = b.dataset.setor; render(); });
