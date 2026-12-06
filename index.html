@@ -77,6 +77,8 @@ dialog.lg.xdlg{width:min(1000px,97vw)}
 .cxFech{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:6px 8px;padding:12px 16px;border-radius:12px;background:#4a1f1f;border:2px solid #e2554a;font-size:18px}.cxFech span{color:#f3c3be;font-size:14px;flex:1}.cxFech .btn{font-size:20px;padding:12px 26px}
 @media (max-width:760px){.cxFech{gap:8px;padding:10px 12px;font-size:16px}.cxFech span{flex-basis:100%;order:3;font-size:13px}.cxFech .btn{margin-left:auto;font-size:17px;padding:10px 16px}}
 .lgFech{margin:0 0 10px;padding:12px;border-radius:10px;background:#5a1d1d;border:2px solid #e2554a;color:#ffb4ab;font-weight:900;font-size:22px;text-align:center;letter-spacing:1px}.lgFech small{display:block;font-size:14px;font-weight:600;color:#f3c3be;letter-spacing:0;margin-top:2px}
+.prod.marc{box-shadow:inset 0 0 0 4px rgba(0,0,0,.45),inset 0 0 0 200px rgba(0,0,0,.18)}
+.prod .qMarc{position:absolute;bottom:6px;right:6px;min-width:30px;height:30px;padding:0 6px;border-radius:15px;background:#1a1f26;color:#fff;font-size:17px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.4)}
 .prod .seta{position:absolute;right:8px;bottom:4px;font-size:22px;opacity:.6}
 .prod.voltar{background:#2b313a!important;color:#fff;border-style:dashed;align-items:center;justify-content:center;font-size:18px}
 .prods.cols{grid-auto-rows:minmax(var(--tile-h),1fr)}
@@ -869,14 +871,16 @@ async function ligarNuvem() {
       const pend = ls.get('cxi_vendas', []);
       if (pend.length) { pend.forEach(v => F.setDoc(F.doc(FS, 'cxv', v.id), limpo(v)).then(() => { ls.set('cxi_vendas', ls.get('cxi_vendas', []).filter(x => x.id !== v.id)); }).catch(() => {})); }
     }
+    // só refaz os artigos quando o documento dos artigos mudou (nos PCs mais antigos cada atualização fica mais rápida)
+    const mudouCat = !S.catRecebido || sn.docChanges().some(c => c.doc.id === 'cat');
     S.catRecebido = true;
-    if (docs.has('cat')) copiaDiaria(docs.get('cat'));
-    if (docs.has('cat') && !V.arrastar && !V.ecSujo) { S.cat = Object.assign(catalogoInicialLeve(), docs.get('cat')); if (migrarCat()) { Dados.guardarCat(); setTimeout(() => toast('✔ Artigos atualizados para a lista nova.', 4000), 300); } }
+    if (mudouCat && docs.has('cat')) copiaDiaria(docs.get('cat'));
+    if (mudouCat && docs.has('cat') && !V.arrastar && !V.ecSujo) { S.cat = Object.assign(catalogoInicialLeve(), docs.get('cat')); if (migrarCat()) { Dados.guardarCat(); setTimeout(() => toast('✔ Artigos atualizados para a lista nova.', 4000), 300); } }
     if (docs.has('num')) S.num = Math.max(S.num, docs.get('num').n || 0);
     const ms = {};
     docs.forEach((d, k) => { if (k.startsWith('m-')) ms[k.slice(2)] = d; });
     S.mesas = ms;
-    ls.set('cxi_cat', S.cat); ls.set('cxi_mesas', S.mesas); ls.set('cxi_num', S.num);
+    if (mudouCat) ls.set('cxi_cat', S.cat); ls.set('cxi_mesas', S.mesas); ls.set('cxi_num', S.num);
     if (!filaUnsub && meuPosto()) vigiarFila();
     if (!$('dialog[open]') && !V.arrastar) render(); else V.pendente = true;
   }, e => { erroNuvem(e); if (S.modo === 'nuvem' && primeiro) arrancarLocal(); });
@@ -887,7 +891,7 @@ async function ligarNuvem() {
 function catalogoInicialLeve() { return {fam: [], prod: [], mesas: 20, loja: {nome: 'Cozinha do Ave'}, pin: ''}; }
 function arrancarLocal() { if (S.modo === 'nuvem') return; S.modo = 'local'; Dados.verVendas(S.dia); fimCarregar(); }
 function fimCarregar() { const c = $('#carregar'); if (c) c.remove(); render(); }
-$('#dlg').addEventListener('close', () => { if (V.pendente) { V.pendente = false; render(); } });
+['#dlg', '#dlg2'].forEach(q => $(q).addEventListener('close', () => { if (V.pendente && !$('dialog[open]')) { V.pendente = false; render(); } }));
 
 // ---------- disposição dos botões (colunas x linhas): os botões ajustam-se ao espaço ----------
 function gradeEstilo(fam, preview) {
@@ -1458,9 +1462,11 @@ function telaVenda() {
   const cor = p => p.cor || 'var(--tile)', tx = p => p.cor ? contraste(p.cor) : 'var(--ink)';
   const voltar = V.pasta && !V.pesq ? `<button class="prod voltar" data-a="voltarPasta">◀ ${esc(V.pasta === '__msg' ? 'Mensagens' : (pasta ? pasta.nome : ''))}</button>` : '';
   const notas = V.pasta === '__msg' && !V.pesq ? (S.cat.notas || []).map((n, i) => `<button class="prod" data-nota="${i}" style="background:#a9bed9;color:#141a20">${esc(n)}</button>`).join('') : '';
+  // artigos já lançados nesta mesa e ainda não enviados (SAIR): ficam marcados, com a quantidade
+  const porEnv = {}; ((mesa(V.mesa) || {}).linhas || []).forEach(l => { const q = r2(l.qtd - (l.env || 0)); if (q > 0 && l.pid) porEnv[l.pid] = r2((porEnv[l.pid] || 0) + q); });
   const ph = voltar + notas + (lista.length || notas ? lista.map(p => {
-    const t = tipoDe(p);
-    return `<button class="prod" data-prod="${p.id}" style="background:${esc(cor(p))};color:${tx(p)}">${esc(nomeBtn(p))}${t === 'pasta' || t === 'msg' ? '<span class="seta">»</span>' : ''}</button>`;
+    const t = tipoDe(p), qm = porEnv[p.id] || 0;
+    return `<button class="prod ${qm ? 'marc' : ''}" data-prod="${p.id}" style="background:${esc(cor(p))};color:${tx(p)}">${esc(nomeBtn(p))}${qm ? `<span class="qMarc">${nq(qm)}</span>` : ''}${t === 'pasta' || t === 'msg' ? '<span class="seta">»</span>' : ''}</button>`;
   }).join('') : `<div class="vazio">${V.pesq ? 'Nenhum artigo encontrado.' : 'Sem artigos aqui. Adicione em ⚙️ Gestão.'}</div>`);
   const gridSt = V.pesq ? '' : gradeEstilo(fam, false);
   const sub = subtotal(m), dv = descontoV(m), tot = r2(sub - dv);
@@ -1954,7 +1960,7 @@ function verInatividade() {
   vigiarMesasParadas();
 }
 setInterval(verInatividade, 10000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) verInatividade(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { verInatividade(); if (!$('dialog[open]')) render(); } });   // ao voltar à app mostra logo o estado atual
 // O PC da caixa (o que imprime) também envia os pedidos de mesas paradas há mais de 2 min
 // (ex.: o funcionário fechou o telemóvel sem sair da mesa).
 function vigiarMesasParadas() {
