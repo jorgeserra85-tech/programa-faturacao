@@ -191,7 +191,7 @@ body.tPagto .top .sairF{display:none}
 .mesa b{font:700 20px "Bricolage Grotesque",serif}
 .mesa small{color:var(--mut);font-size:13px}
 .mesa .v{font-weight:700;font-size:18px}
-.mesa.aberta{background:#f28c28;border-color:#ffb36b;color:#1a1208}.mesa.aberta small{color:#4a2a08}
+.mesa.aberta{background:#e2382c;border-color:#ff7a6e;color:#fff}.mesa.aberta small{color:#ffe1dc!important}.mesa.aberta.cp{background:#f5d327;border-color:#fff07a;color:#1a1208}.mesa.aberta.cp small{color:#4a3a00!important}.mesa.aberta small{color:#4a2a08}
 .mesa.esp{background:#33506b;border-color:#4a7194}
 .mesa.esp.aberta{background:#f28c28;border-color:#ffb36b}
 .sec{color:#e7ebf0;font-weight:700;margin:4px 2px 10px;font-size:15px;text-transform:uppercase;letter-spacing:.5px}
@@ -240,7 +240,7 @@ body.tPainel .top .sairF{display:none}
 .impEst{font-size:11px;margin-top:3px}.impEst.ok{color:#8fe3a1}.impEst.no{color:#ffb36b}
 .deco{position:absolute;pointer-events:none;filter:drop-shadow(0 3px 3px rgba(0,0,0,.35))}.deco svg{width:100%;height:100%;display:block}
 .pm .pn{position:absolute;left:-.55em;top:-.55em;background:#a6db6a;color:#1d3a0c;border-radius:99px;min-width:2.1em;height:2.1em;padding:0 .45em;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:calc(var(--u,8px)*1.25);box-shadow:0 1px 3px rgba(0,0,0,.45);white-space:nowrap}
-.pm.aberta{background:#f6a04d;border-color:#c8650f}.pm.aberta .pn{background:#fff3e0;color:#7a3c00}
+.pm.aberta{background:#e2382c;border-color:#9e1d14;color:#fff}.pm.aberta.cp{background:#f5d327;border-color:#b89a00;color:#1a1208}.pm.aberta .pn{background:#fff3e0;color:#7a3c00}
 .pm .pv{font-weight:800}.pm .pt{font-size:.8em;opacity:.75}
 .salaW.escolher .pm:not(.aberta){opacity:.55}
 .salaW.escolher .pm.aberta{animation:pulse 1.2s infinite}
@@ -249,7 +249,7 @@ body.tPainel .top .sairF{display:none}
 .listaM{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;padding-bottom:12px}
 .mm{position:relative;min-height:66px;border-radius:12px;border:2px solid #b9a77c;background:#efe3c2;color:#1d232b;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px;box-shadow:0 2px 0 rgba(0,0,0,.25)}
 .mm b{font:800 22px "Source Sans 3",sans-serif;line-height:1}.mm small{font-size:12px;font-weight:700}
-.mm.aberta{background:#f6a04d;border-color:#c8650f;color:#3a1c00}
+.mm.aberta{background:#e2382c;border-color:#9e1d14;color:#fff}.mm.aberta.cp{background:#f5d327;border-color:#b89a00;color:#2a2000}
 .mm.toalha-verde{background-color:#3fbf3f;background-image:linear-gradient(90deg,rgba(255,255,255,.55) 50%,transparent 50%),linear-gradient(rgba(255,255,255,.55) 50%,transparent 50%);background-size:14px 14px;border-color:#1f7a1f}
 .mm.toalha-verde b{background:#fff;border-radius:8px;padding:2px 6px}
 .plano.ed .pm{cursor:grab;touch-action:none}
@@ -695,6 +695,12 @@ function migrarCat() {
   if (v < 13) sobremesasWintouch(S.cat);
   if (v < 15) { delete S.cat.nomeCaixa; if (!S.cat.consNomeCaixa) S.cat.consNomeCaixa = 'Impressora Balcão'; }
   // v13 -> v14: nomes das impressoras para a escolha da conta
+  // v14 -> v15: Sobremesas saem no Bar (as Rabanadas no Bar e na Cozinha)
+  if (v < 15) {
+    const fs = (S.cat.fam || []).find(f => f.id === 'sobremesas'); if (fs) fs.imp = 'bar';
+    const refs = new Set((S.cat.prod || []).filter(b => b.fam === 'sobremesas' && b.ref).map(b => b.ref));
+    (S.cat.art || []).forEach(a => { if (refs.has(a.id)) a.imp = /rabanad/i.test(a.nome || '') ? ['bar', 'cozinha'] : 'bar'; });
+  }
   if (v < 14) { if (!S.cat.consNomeCaixa) S.cat.consNomeCaixa = 'Impressora Balcão'; (S.cat.postos || []).forEach(p => { if (/^pos2/i.test(p.nome || '')) p.nome = 'Impressora Sala'; }); }
   S.cat.v = CAT_V; return true;
 }
@@ -775,6 +781,8 @@ let DBW = null, F = null, FS = null; // ponte (wrapper) + funções Firestore + 
 const Dados = {
   guardarCat() {
     ls.set('cxi_cat', S.cat);
+    // nunca escrever na nuvem antes de ter recebido os artigos de lá (um aparelho novo apagava as alterações dos outros)
+    if (S.modo === 'nuvem' && !S.catRecebido) { toast('⏳ Ainda a carregar os artigos da base de dados. Tente outra vez daqui a pouco.', 4000); return; }
     if (S.modo === 'nuvem') F.setDoc(F.doc(FS, 'cx', 'cat'), limpo(S.cat)).catch(erroNuvem);
   },
   guardarMesa(id) {
@@ -861,6 +869,8 @@ async function ligarNuvem() {
       const pend = ls.get('cxi_vendas', []);
       if (pend.length) { pend.forEach(v => F.setDoc(F.doc(FS, 'cxv', v.id), limpo(v)).then(() => { ls.set('cxi_vendas', ls.get('cxi_vendas', []).filter(x => x.id !== v.id)); }).catch(() => {})); }
     }
+    S.catRecebido = true;
+    if (docs.has('cat')) copiaDiaria(docs.get('cat'));
     if (docs.has('cat') && !V.arrastar && !V.ecSujo) { S.cat = Object.assign(catalogoInicialLeve(), docs.get('cat')); if (migrarCat()) { Dados.guardarCat(); setTimeout(() => toast('✔ Artigos atualizados para a lista nova.', 4000), 300); } }
     if (docs.has('num')) S.num = Math.max(S.num, docs.get('num').n || 0);
     const ms = {};
@@ -1416,15 +1426,15 @@ function telaMesas() {
   const bx0 = Math.min(...ms.map(m => m.x)), by0 = Math.min(...ms.map(m => m.y)), bx1 = Math.max(...ms.map(m => m.x + m.w)), by1 = Math.max(...ms.map(m => m.y + m.h));
   const MG = 2.5, sx = ms.length ? (100 - 2 * MG) / Math.max(1, bx1 - bx0) : 1, sy = ms.length ? (100 - 2 * MG) / Math.max(1, by1 - by0) : 1;
   const px_ = m => `left:${MG + (m.x - bx0) * sx}%;top:${MG + (m.y - by0) * sy}%;width:${m.w * sx}%;height:${m.h * sy}%`;
-  const plano = ms.map(m => { const c = S.mesas[m.id], ab = c && c.linhas.length, nc = ab ? nContas(c) : 1; return `<button class="pm ${m.forma === 'red' ? 'red' : ''} ${ab ? 'aberta' : ''} ${m.toalha ? 'toalha-' + m.toalha : ''}" data-mesa="${m.id}" style="${px_(m)}"><span class="pn">${esc(m.nome)}</span>${ab ? `<span class="pv">${eur(totalM(c))}</span><span class="pt">${nc > 1 ? nc + ' contas' : hhmm(c.t0)}</span>` : ''}</button>`; }).join('');
+  const plano = ms.map(m => { const c = S.mesas[m.id], ab = c && c.linhas.length, nc = ab ? nContas(c) : 1; return `<button class="pm ${m.forma === 'red' ? 'red' : ''} ${ab ? 'aberta' + (c.cp ? ' cp' : '') : ''} ${m.toalha ? 'toalha-' + m.toalha : ''}" data-mesa="${m.id}" style="${px_(m)}"><span class="pn">${esc(m.nome)}</span>${ab ? `<span class="pv">${eur(totalM(c))}</span><span class="pt">${nc > 1 ? nc + ' contas' : hhmm(c.t0)}</span>` : ''}</button>`; }).join('');
   const acao = V.acao && BOTOES.find(b => b.id === V.acao);
-  const b = (id, esp) => { const m = S.mesas[id], ab = m && m.linhas.length; return `<button class="mesa ${esp ? 'esp' : ''} ${ab ? 'aberta' : ''}" data-mesa="${id}"><b>${esc(nomeMesa(id))}</b>${ab ? `<small>desde ${hhmm(m.t0)} · ${m.linhas.reduce((s, l) => s + (l.un === 'kg' ? 1 : l.qtd), 0)} art.</small><span class="v">${eur(totalM(m))}</span>` : '<small>livre</small><span></span>'}</button>`; };
+  const b = (id, esp) => { const m = S.mesas[id], ab = m && m.linhas.length; return `<button class="mesa ${esp ? 'esp' : ''} ${ab ? 'aberta' + (m.cp ? ' cp' : '') : ''}" data-mesa="${id}"><b>${esc(nomeMesa(id))}</b>${ab ? `<small>desde ${hhmm(m.t0)} · ${m.linhas.reduce((s, l) => s + (l.un === 'kg' ? 1 : l.qtd), 0)} art.</small><span class="v">${eur(totalM(m))}</span>` : '<small>livre</small><span></span>'}</button>`; };
   const stL = `<div class="setBar">${V.modo === 'front' ? `<button class="tb sairF sbSair ${''}" data-modo="sairF" title="Sair (tecla Esc)">🚪<span class="tl"> SAIR</span></button>` : ''}${sl.setores.length > 1 ? `<div class="sbTabs">${sl.setores.map(s => { const n = sl.mesas.filter(m => m.setor === s.id && aberta(m.id)).length; return `<button class="tb ${s.id === V.setor ? 'on' : ''}" data-setor="${s.id}">${esc(s.nome)}${n ? ' · ' + n : ''}</button>`; }).join('')}</div>` : ''}<div class="ltRes">${abertas.length ? abertas.length + ' conta(s) aberta(s)' : 'Todas as mesas livres'}</div></div>`;
   return `<div class="salaW ${acao ? 'escolher' : ''}"><div class="lateral">${topo('lado')}${bts || '<div class="muted" style="padding:12px;font-size:13px">Sem botões. Acrescente em ⚙️ Gestão › Botões.</div>'}</div><div class="salaC">${stL}<div class="soMob ${V.modo === 'front' ? 'sairFixo' : ''}">${V.modo === 'front' ? `<button class="tb sairF sairG" data-modo="sairF">🚪<span class="tl"> SAIR</span></button>` : st}</div>
 
   <div class="resumo soMob">${abertas.length ? abertas.length + ' conta(s) aberta(s)' : 'Todas as mesas livres'}</div>
   <div class="planoW"><div class="plano">${(sl.deco || []).filter(d => d.setor === V.setor).map(d => `<div class="deco deco-${d.tipo}" style="${px_(d)}" aria-hidden="true">${DECO_SVG[d.tipo] || ''}</div>`).join('')}${plano || '<div class="vazio">Sem mesas neste setor. Crie-as em ⚙️ Gestão › Sala.</div>'}</div></div>
-  <div class="listaM">${ms.slice().sort((a, c) => (parseInt(a.nome, 10) || 1e9) - (parseInt(c.nome, 10) || 1e9) || String(a.nome).localeCompare(c.nome)).map(m => { const c = S.mesas[m.id], ab = c && c.linhas.length; return `<button class="mm ${ab ? 'aberta' : ''} ${m.toalha && !ab ? 'toalha-' + m.toalha : ''}" data-mesa="${m.id}"><b>${esc(m.nome)}</b>${ab ? `<small>${eur(totalM(c))}</small>` : ''}</button>`; }).join('')}</div></div></div>`;
+  <div class="listaM">${ms.slice().sort((a, c) => (parseInt(a.nome, 10) || 1e9) - (parseInt(c.nome, 10) || 1e9) || String(a.nome).localeCompare(c.nome)).map(m => { const c = S.mesas[m.id], ab = c && c.linhas.length; return `<button class="mm ${ab ? 'aberta' + (c.cp ? ' cp' : '') : ''} ${m.toalha && !ab ? 'toalha-' + m.toalha : ''}" data-mesa="${m.id}"><b>${esc(m.nome)}</b>${ab ? `<small>${eur(totalM(c))}</small>` : ''}</button>`; }).join('')}</div></div></div>`;
 }
 function ajustarPlano() {
   document.querySelectorAll('.planoW').forEach(w => {
@@ -1816,7 +1826,8 @@ function editarLinha() {
   d.onclose = () => { if (d.open) return; d.onclose = null; Dados.guardarMesa(V.mesa); render(); };
   pinta(); abrirDlg(d);
 }
-const destLinha = l => l.imp || impDe(S.cat.prod.find(p => p.id === l.pid) || {fam: l.fam, ref: l.aid});
+// impressora de cada linha: a que o artigo tem AGORA (assim uma mudança no Backoffice vale logo); se o botão já não existir, a que ficou guardada na linha
+const destLinha = l => { const p = S.cat.prod.find(x => x.id === l.pid); return p && tipoDe(p) === 'art' ? impDe(p) : (l.imp || impDe({fam: l.fam, ref: l.aid})); };
 // um artigo pode sair em mais que uma impressora (ex.: cozinha e bar): imp = 'cozinha' | ['cozinha','bar'] | 'nao'
 const impLista = v => v == null || v === '' ? [] : (Array.isArray(v) ? v.slice() : [v]);
 const destinos = l => { const a = impLista(destLinha(l)); return a.includes('nao') ? [] : a; };
@@ -2327,7 +2338,7 @@ function txtCozinha(m, novas, dest) {
   // agrupado por família, pela ordem dos separadores
   const vistos = new Set();
   novas = novas.filter(l => { if (!l.dg) return true; if (vistos.has(l.dg)) return false; vistos.add(l.dg); return true; }).map(l => l.dg ? {...l, nome: l.dn || l.nome, qtd: l.dq || 1, env: 0} : l);
-  const linha = l => { const q = l.qtd - (l.env || 0); wrapT(nq(q) + (l.un === 'kg' ? 'kg' : '') + ' ' + nomeCoz(l) + (dc.precos ? ' ' + n2(q * l.preco) : ''), W).forEach((x, k) => L(AL + (k ? '  ' : '') + x)); if (l.nota) wrapT('>> ' + l.nota, C).forEach(x => L(P + x)); };
+  const linha = l => { const q = l.qtd - (l.env || 0); wrapT(nq(q) + (l.un === 'kg' ? 'kg' : '') + ' ' + nomeCoz(l) + (dc.precos ? ' ' + n2(q * l.preco) : ''), W).forEach((x, k) => L(AL + (k ? '  ' : '') + x)); if (l.nota) wrapT('>> ' + l.nota, W).forEach(x => L(AL + x)); };   // mensagem do mesmo tamanho que o artigo
   if (dc.familias) fams().concat([{id: null}]).forEach(f => {
     const ls_ = novas.filter(l => f.id ? l.fam === f.id : !famPorId(l.fam)); if (!ls_.length) return;
     if (f.nome) L(P + '[' + ascii(f.nome.toUpperCase()) + ']');
@@ -2525,6 +2536,12 @@ function janelaArtigos(k) {
 
 
 
+// se o catálogo foi atualizado pela internet enquanto a janela estava aberta, as alterações vão para os objetos atuais (não se perdem)
+function reporNoAtual(a, p) {
+  const cp = o => JSON.parse(JSON.stringify(o));
+  if (a && a.id) { const ac = arts().find(x => x.id === a.id); if (ac && ac !== a) Object.assign(ac, cp(a)); else if (!ac) S.cat.art = arts().concat([a]); }
+  if (p && p.id) { const pc = (S.cat.prod || []).find(x => x.id === p.id); if (pc && pc !== p) Object.assign(pc, cp(p)); }
+}
 // ---------- campos comuns dos editores de artigo: descritivos e impressoras ----------
 function descHtml(a, pref) {
   return `<div class="xpr"><label class="fld">Descritivo cozinha / bar <small class="muted">(vazio = o nome)</small><input id="${pref}dCoz" value="${esc(a.dCoz || '')}" maxlength="40" placeholder="${esc(a.nome || '')}"></label>
@@ -2655,6 +2672,7 @@ function editarRapido(p) {
         S.cat.prod.push({id: 'b' + uid(), fam: V.fam, pasta: V.pasta || null, tipo: 'art', ref: a.id, cor: st.cor, ord: irm.length ? Math.max(...irm.map(x => +x.ord || 0)) + 1 : 0});
       } else { p.cor = st.cor; if (p.nome && p.nome !== nome) delete p.nome; }
     } else { p.nome = nome; p.cor = st.cor; }
+    if (!novo) reporNoAtual(t === 'art' ? a : null, p);
     Dados.guardarCat(); d.close(); render(); toast('✔ Guardado: ' + nome);
   }
   pinta();
@@ -2770,6 +2788,31 @@ function txtFecho(previa) {
   if (!previa && S.dia === hojeISO()) { S.cat.nFecho = nF; try { Dados.guardarCat(); } catch (e) {} }
   return out.join('\n');
 }
+
+// cópia diária dos artigos (cxv/catbak-AAAA-MM-DD), para poder voltar atrás se alguma alteração se perder
+function copiaDiaria(cat) {
+  const d = hojeISO(); if (localStorage.getItem('cxi_bakDia') === d || S.modo !== 'nuvem') return;
+  localStorage.setItem('cxi_bakDia', d);
+  const ref = F.doc(FS, 'cxv', 'catbak-' + d);
+  F.getDoc(ref).then(sn => { if (!sn.exists()) return F.setDoc(ref, {tipo: 'bak', bk: d, t: Date.now(), cat: JSON.stringify(cat)}); }).catch(() => {});
+}
+async function recuperarArtigos() {
+  if (S.modo !== 'nuvem') { toast('Precisa de ligação à base de dados.'); return; }
+  let lst = [];
+  try { const sn = await F.getDocs(F.query(F.collection(FS, 'cxv'), F.where('tipo', '==', 'bak'))); lst = sn.docs.map(x => x.data()).sort((a, b) => String(b.bk).localeCompare(a.bk)).slice(0, 30); } catch (e) { toast('Não foi possível ler as cópias.'); return; }
+  if (!lst.length) { toast('Ainda não há cópias guardadas. A primeira é feita hoje.', 4000); return; }
+  const d = $('#dlg'); d.className = '';
+  d.innerHTML = `<h2>♻️ Recuperar artigos</h2><p class="muted">Cada dia guarda-se uma cópia dos artigos (preços, impressoras, botões) como estavam no início do dia. Escolha o dia para onde quer voltar.</p>
+    <div class="escP">${lst.map(b => `<button data-bk2="${esc(b.bk)}">📅 ${esc(dataPT(b.bk))}<small>cópia das ${hhmm(b.t)}</small></button>`).join('')}</div>
+    <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" id="rbx">Fechar</button></div>`;
+  d.querySelector('#rbx').onclick = () => d.close();
+  d.querySelectorAll('[data-bk2]').forEach(b => b.onclick = async () => {
+    const bk = lst.find(x => x.bk === b.dataset.bk2); d.close();
+    if (!(await confirmar('Voltar aos artigos de ' + dataPT(bk.bk) + '?', 'As alterações feitas aos artigos depois desse dia perdem-se. As vendas e as mesas não mudam.', 'Recuperar'))) return;
+    try { const c = JSON.parse(bk.cat); const cx = S.cat.caixa, nf = S.cat.nFecho; S.cat = Object.assign(catalogoInicialLeve(), c); if (cx) S.cat.caixa = cx; if (nf) S.cat.nFecho = Math.max(nf, S.cat.nFecho || 0); migrarCat(); Dados.guardarCat(); registo('preco', 'Recuperou os artigos de ' + dataPT(bk.bk)); render(); toast('♻️ Artigos de ' + dataPT(bk.bk) + ' recuperados.', 4000); } catch (e) { toast('A cópia está estragada.'); }
+  });
+  abrirDlg(d);
+}
 function exportarCSV() {
   const q = s => '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"', n = v => String(r2(v)).replace('.', ',');
   const rows = [['Talao', 'Data', 'Hora', 'Mesa', 'Artigo', 'Familia', 'Qtd', 'Preco unit', 'Total linha', 'IVA %', 'Pagamento', 'NIF', 'Total talao', 'Anulado', 'Operador'].map(q).join(';')];
@@ -2848,7 +2891,7 @@ function telaGestao() {
     <div class="chips">${nomesPreco().map((n, i) => `<button data-np="${i}" title="Tirar">${esc(n)} ✕</button>`).join('')}</div>
     <div class="row" style="margin-top:10px"><button class="btn" data-g="novoNomePreco">＋ Acrescentar nome</button></div></div>
     <div class="card"><h3>PIN do backoffice</h3><p class="muted" style="margin-top:0">Pedido para entrar no backoffice e, no frontoffice, para limpar mesas, anular e reabrir talões. ${S.cat.pin ? '<b style="color:#7ee2a2">PIN ativo.</b>' : 'Sem PIN.'}</p><div class="row"><button class="btn" data-g="pin">${S.cat.pin ? 'Mudar PIN' : 'Definir PIN'}</button>${S.cat.pin ? '<button class="btn red" data-g="semPin">Tirar PIN</button>' : ''}</div></div>
-    <div class="card"><h3>Cópia de segurança dos artigos</h3><div class="row"><button class="btn" data-g="exp">⬇️ Guardar cópia (JSON)</button><label class="btn">⤒ Restaurar cópia (ou dados-*.json das encomendas)<input type="file" id="impj" accept=".json,application/json" hidden></label><button class="btn red" data-g="reset">Repor artigos de origem</button></div></div>`;
+    <div class="card"><h3>Cópia de segurança dos artigos</h3><p class="muted" style="margin-top:0">Todos os dias é guardada sozinha uma cópia dos artigos na base de dados.</p><div class="row"><button class="btn pri" data-recbk="1">♻️ Recuperar artigos de um dia anterior</button><button class="btn" data-g="exp">⬇️ Guardar cópia (JSON)</button><label class="btn">⤒ Restaurar cópia (ou dados-*.json das encomendas)<input type="file" id="impj" accept=".json,application/json" hidden></label><button class="btn red" data-g="reset">Repor artigos de origem</button></div></div>`;
   }
   return `<div class="pag"><div class="wrap" style="${V.gTab === 'sala' ? 'max-width:1400px' : ''}"><div class="tabs">${t('art', '🏷️ Artigos')}${t('ecra', '🖥️ Ecrã dos separadores')}${t('fam', '🎨 Famílias')}${t('sala', '🪑 Sala e mesas')}${t('bot', '🔘 Botões')}${t('func', '👥 Funcionários')}${t('docs', '🧾 Documentos')}${t('def', '🔧 Definições')}</div>${corpo}</div></div>`;
 }
@@ -2921,6 +2964,7 @@ function ligarGestao() {
   const lcnome = $('#lcnome'); if (lcnome) lcnome.onchange = () => { registaPosto(); toast(lcnome.value.trim() ? 'Os telemóveis já podem mandar a conta para "' + lcnome.value.trim() + '".' : 'Este PC deixou de aparecer nos telemóveis.'); };
   const lccol = $('#lccol'); if (lccol) lccol.onchange = () => { const v = Math.max(24, Math.min(48, +lccol.value || 42)); lccol.value = v; localStorage.setItem('cxi_consCols', v); toast('Consulta neste PC: ' + v + ' caracteres por linha.'); registaPosto(); };
   const lcmar = $('#lcmar'); if (lcmar) lcmar.onchange = () => { const v = Math.max(0, Math.min(8, +lcmar.value || 0)); lcmar.value = v; localStorage.setItem('cxi_consMarg', v); registaPosto(); };
+  const rbk = document.querySelector('[data-recbk]'); if (rbk) rbk.onclick = () => recuperarArtigos();
   const lcons = $('#lcons'); if (lcons) lcons.onchange = () => { const v = lcons.value.trim().toLowerCase().replace(/[^a-z0-9]/g, ''); lcons.value = v; if (v) localStorage.setItem('cxi_consLocal', v); else localStorage.removeItem('cxi_consLocal'); toast(v ? 'Neste aparelho a consulta de mesa sai na partilha "' + v + '".' : 'Consulta de mesa: normal.'); registaPosto(); };
   const imp = $('#limp'); if (imp) imp.onchange = () => { if (imp.value) localStorage.setItem('cxi_imp', imp.value); else localStorage.removeItem('cxi_imp'); vigiarFila(); toast('Guardado neste aparelho.'); render(); };
   document.querySelectorAll('input[name="sa"]').forEach(r => r.onchange = () => { localStorage.setItem('cxi_sairApos', r.value); if (r.value === 'sair') localStorage.removeItem('cxi_func'); toast('Guardado neste aparelho.'); });
@@ -3260,7 +3304,7 @@ function editarArtigo(id) {
     const precos = [0, 1, 2, 3, 4].map(k => num(d.querySelector('#ap' + k).value)), rot = [0, 1, 2, 3, 4].map(k => d.querySelector('#ar' + k).value.trim());
     Object.assign(a, {nome, cod: d.querySelector('#acod').value.trim(), grupo: d.querySelector('#agr').value.trim(), precos, rot: rot.some(Boolean) ? rot : null, un: d.querySelector('#au').value, iva: +d.querySelector('#ai').value, imp: impGuardar(impSel), dCoz: d.querySelector('#adCoz').value.trim(), dConta: d.querySelector('#adConta').value.trim()});
     if (novo) { S.cat.art = arts().concat([a]); }
-    porMeia(a, meiaIdx(a));
+    reporNoAtual(a, null); porMeia(arts().find(x => x.id === a.id) || a, meiaIdx(a));
     Dados.guardarCat(); d.close(); render();
     if (novo) toast('Artigo criado. Para lhe pôr um botão: 🖥️ Ecrã dos separadores › ＋ Pôr artigo.', 5000);
   };
