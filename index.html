@@ -1562,6 +1562,25 @@ function topo(naMesas) {
 }
 setInterval(() => { document.querySelectorAll('#relogio,.relogio').forEach(r => r.textContent = hhmm(Date.now())); }, 15000);
 
+// disposição do telemóvel: a do PC com cada mesa alargada para os lados (até metade do espaço livre ao vizinho)
+function alargarTel(ms) {
+  const sobY = (a, b) => a.y < b.y + b.h + 2 && b.y < a.y + a.h + 2;
+  return ms.map(m => {
+    let gE = Infinity, gD = Infinity;
+    ms.forEach(n => { if (n === m || !sobY(m, n)) return; if (n.x + n.w <= m.x) gE = Math.min(gE, m.x - (n.x + n.w)); else if (n.x >= m.x + m.w) gD = Math.min(gD, n.x - (m.x + m.w)); });
+    const cap = m.w * 0.7, e = Math.max(0, Math.min(cap, gE / 2 - 1)), d = Math.max(0, Math.min(cap, gD / 2 - 1));
+    return {...m, x: m.x - e, w: m.w + e + d};
+  });
+}
+// cria a disposição do telemóvel (0–100 nos dois sentidos) para as mesas que ainda não a têm
+function prepTel(ms) {
+  if (!ms.length || ms.every(m => m.tel)) return false;
+  const a = alargarTel(ms), x0 = Math.min(...a.map(m => m.x)), y0 = Math.min(...a.map(m => m.y)), x1 = Math.max(...a.map(m => m.x + m.w)), y1 = Math.max(...a.map(m => m.y + m.h));
+  const MG = 2, sx = (100 - 2 * MG) / Math.max(1, x1 - x0), sy = (100 - 2 * MG) / Math.max(1, y1 - y0), r1 = v => Math.round(v * 2) / 2;
+  a.forEach((g, i) => { if (!ms[i].tel) ms[i].tel = {x: r1(MG + (g.x - x0) * sx), y: r1(MG + (g.y - y0) * sy), w: r1(g.w * sx), h: r1(g.h * sy)}; });
+  return true;
+}
+const G = m => V.eDisp === 'tel' ? (m.tel || (m.tel = {x: m.x, y: m.y, w: m.w, h: m.h})) : m;
 function telaMesas() {
   const sl = sala(); if (!V.setor || !sl.setores.find(s => s.id === V.setor)) V.setor = sl.setores[0].id;
   const abertas = Object.values(S.mesas).filter(m => m.linhas.length);
@@ -1569,16 +1588,10 @@ function telaMesas() {
   const setAtual = sl.setores.find(s => s.id === V.setor) || sl.setores[0];
   const st = `<div class="setores">${sl.setores.length > 1 ? sl.setores.map(s => { const n = sl.mesas.filter(m => m.setor === s.id && aberta(m.id)).length; return `<button class="tb ${s.id === V.setor ? 'on' : ''}" data-setor="${s.id}">${esc(s.nome)}${n ? ' · ' + n : ''}</button>`; }).join('') : ''}</div>`;
   let ms = sl.mesas.filter(m => m.setor === V.setor);
-  // telemóvel: a planta é a mesma do PC, mas cada mesa alarga para os lados (até metade do espaço livre ao vizinho), para não ficar tão estreita
-  if (innerWidth <= 700 && ms.length > 1) {
-    const sobY = (a, b) => a.y < b.y + b.h + 2 && b.y < a.y + a.h + 2;
-    ms = ms.map(m => {
-      let gE = Infinity, gD = Infinity;
-      ms.forEach(n => { if (n === m || !sobY(m, n)) return; if (n.x + n.w <= m.x) gE = Math.min(gE, m.x - (n.x + n.w)); else if (n.x >= m.x + m.w) gD = Math.min(gD, n.x - (m.x + m.w)); });
-      const cap = m.w * 0.7, e = Math.max(0, Math.min(cap, gE / 2 - 1)), d = Math.max(0, Math.min(cap, gD / 2 - 1));
-      return {...m, x: m.x - e, w: m.w + e + d};
-    });
-  }
+  // telemóvel: usa a disposição própria do telemóvel (Gestão › Sala › 📱) ou, se não houver, a do PC com as mesas mais largas
+  const usaTel = innerWidth <= 700 && ms.length && ms.every(m => m.tel);
+  if (usaTel) ms = ms.map(m => ({...m, ...m.tel}));
+  else if (innerWidth <= 700 && ms.length > 1) ms = alargarTel(ms);
   // esticar: o conjunto das mesas ocupa a área toda (margem pequena à volta)
   const bx0 = Math.min(...ms.map(m => m.x)), by0 = Math.min(...ms.map(m => m.y)), bx1 = Math.max(...ms.map(m => m.x + m.w)), by1 = Math.max(...ms.map(m => m.y + m.h));
   const MG = 2.5, sx = ms.length ? (100 - 2 * MG) / Math.max(1, bx1 - bx0) : 1, sy = ms.length ? (100 - 2 * MG) / Math.max(1, by1 - by0) : 1;
@@ -1590,16 +1603,17 @@ function telaMesas() {
   return `<div class="salaW ${acao ? 'escolher' : ''}"><div class="lateral">${topo('lado')}${bts || '<div class="muted" style="padding:12px;font-size:13px">Sem botões. Acrescente em ⚙️ Gestão › Botões.</div>'}</div><div class="salaC">${stL}<div class="soMob ${V.modo === 'front' ? 'sairFixo' : ''}">${V.modo === 'front' ? `<button class="tb sairF sairG" data-modo="sairF">🚪<span class="tl"> SAIR</span></button>` : st}</div>
 
   <div class="resumo soMob">${abertas.length ? abertas.length + ' conta(s) aberta(s)' : 'Todas as mesas livres'}</div>
-  <div class="planoW"><div class="plano">${(sl.deco || []).filter(d => d.setor === V.setor).map(d => `<div class="deco deco-${d.tipo}" style="${px_(d)}" aria-hidden="true">${DECO_SVG[d.tipo] || ''}</div>`).join('')}${plano || '<div class="vazio">Sem mesas neste setor. Crie-as em ⚙️ Gestão › Sala.</div>'}</div></div>
+  <div class="planoW"><div class="plano">${(sl.deco || []).filter(d => d.setor === V.setor && !usaTel).map(d => `<div class="deco deco-${d.tipo}" style="${px_(d)}" aria-hidden="true">${DECO_SVG[d.tipo] || ''}</div>`).join('')}${plano || '<div class="vazio">Sem mesas neste setor. Crie-as em ⚙️ Gestão › Sala.</div>'}</div></div>
   <div class="listaM">${ms.slice().sort((a, c) => (parseInt(a.nome, 10) || 1e9) - (parseInt(c.nome, 10) || 1e9) || String(a.nome).localeCompare(c.nome)).map(m => { const c = S.mesas[m.id], ab = c && c.linhas.length; return `<button class="mm ${ab ? 'aberta' + (c.cp ? ' cp' : '') : ''} ${m.toalha && !ab ? 'toalha-' + m.toalha : ''}" data-mesa="${m.id}"><b>${esc(m.nome)}</b>${ab ? `<small>${eur(totalM(c))}</small>` : ''}${lkT(m.id)}</button>`; }).join('')}</div></div></div>`;
 }
 function ajustarPlano() {
   document.querySelectorAll('.planoW').forEach(w => {
     const p = w.querySelector('.plano'); if (!p) return;
     const W = w.clientWidth - 12, H = w.clientHeight - 12; if (W <= 0 || H <= 0) return;
-    let pw = W, ph = W / PLANO_R; if (ph > H) { ph = H; pw = H * PLANO_R; }
+    const PR = p.classList.contains('edTel') ? 0.5 : PLANO_R;
+    let pw = W, ph = W / PR; if (ph > H) { ph = H; pw = H * PR; }
     if (!p.classList.contains('ed')) { const u = Math.min(W / 100, H * PLANO_R / 100) * 1.15; p.style.width = (W + 6) + 'px'; p.style.height = (H + 6) + 'px'; p.style.setProperty('--u', u + 'px'); return; }
-    p.style.width = pw + 'px'; p.style.height = ph + 'px'; p.style.setProperty('--u', (pw / 100) + 'px');
+    p.style.width = pw + 'px'; p.style.height = ph + 'px'; p.style.setProperty('--u', (pw / 100) * (PR < 1 ? 2.2 : 1) + 'px');
   });
 }
 
@@ -3320,16 +3334,19 @@ function ligarGestao() {
 function telaEditorSala() {
   const sl = sala(); if (!V.eSetor || !sl.setores.find(s => s.id === V.eSetor)) V.eSetor = sl.setores[0].id;
   const ms = sl.mesas.filter(m => m.setor === V.eSetor), sm = ms.find(m => m.id === V.eMesa);
+  if (V.eDisp === 'tel') prepTel(ms);
   const painel = sm ? `<h3>${esc(nomeMesa(sm.id))}</h3>
     <label class="fld">Número da mesa (ou nome)<input id="emn" value="${esc(sm.nome)}" maxlength="16" inputmode="text" style="font-size:22px;font-weight:700"></label><small class="muted">Escreva o número novo e toque fora da caixa.</small>
     <div class="fld" style="margin-top:10px">Forma<div class="row"><button class="btn ${sm.forma !== 'red' ? 'pri' : ''}" data-ef2="ret">▭ Retangular</button><button class="btn ${sm.forma === 'red' ? 'pri' : ''}" data-ef2="red">◯ Redonda</button></div></div>
-    <div class="g2" style="margin-top:10px;grid-template-columns:1fr 1fr"><label class="fld">Largura<input id="emw" type="number" min="3" max="100" step="0.5" value="${sm.w}"></label><label class="fld">Altura<input id="emh" type="number" min="3" max="100" step="0.5" value="${sm.h}"></label></div>
+    <div class="g2" style="margin-top:10px;grid-template-columns:1fr 1fr"><label class="fld">Largura<input id="emw" type="number" min="3" max="100" step="0.5" value="${G(sm).w}"></label><label class="fld">Altura<input id="emh" type="number" min="3" max="100" step="0.5" value="${G(sm).h}"></label></div>
     <label class="fld" style="margin-top:10px">Setor<select id="ems">${sl.setores.map(s => `<option value="${s.id}" ${s.id === sm.setor ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select></label>
     <div class="row" style="margin-top:14px"><button class="btn" data-g="mesaDup">⧉ Duplicar</button><button class="btn red" data-g="mesaDel">🗑️ Apagar</button></div>`
     : `<h3>Como mexer</h3><p class="muted" style="margin:0">• Arraste uma mesa para a mudar de sítio.<br>• Puxe o quadradinho laranja ◢ para mudar o tamanho.<br>• Toque numa mesa para mudar o nome, a forma ou o setor.<br>• Os setores (Sala, Esplanada…) aparecem como separadores no ecrã das mesas.</p>`;
   return `<div class="row" style="margin-bottom:8px">${sl.setores.map(s => `<button class="btn ${s.id === V.eSetor ? 'pri' : ''}" data-es="${s.id}">${esc(s.nome)} <small style="opacity:.7">(${sl.mesas.filter(m => m.setor === s.id).length})</small></button>`).join('')}<button class="btn" data-g="novoSetor">＋ Setor</button><button class="btn" data-g="renSetor">✎ Nome do setor</button>${sl.setores.length > 1 ? '<button class="btn red" data-g="delSetor">Apagar setor</button>' : ''}</div>
+  <div class="row" style="margin-bottom:10px"><div class="xseg" style="margin:0"><button type="button" data-edisp="pc" class="${V.eDisp !== 'tel' ? 'on' : ''}">🖥️ PC</button><button type="button" data-edisp="tel" class="${V.eDisp === 'tel' ? 'on' : ''}">📱 Telemóvel</button></div>${V.eDisp === 'tel' ? '<button class="btn" data-g="telReset">↺ Copiar a disposição do PC</button>' : ''}</div>
+  ${V.eDisp === 'tel' ? '<p class="muted" style="margin:-4px 0 10px">📱 Está a mexer na disposição <b>do telemóvel</b>. A do PC não muda.</p>' : ''}
   <div class="row" style="margin-bottom:10px"><button class="btn pri" data-g="mesaRet">＋ Mesa ▭</button><button class="btn pri" data-g="mesaRed">＋ Mesa ◯</button><button class="btn" data-g="autoOrg">▦ Arrumar em grelha</button></div>
-  <div class="edW"><div class="planoW" style="height:min(64vh,680px);background:#14181d;border-radius:12px"><div class="plano ed">${ms.map(m => `<div class="pm ${m.forma === 'red' ? 'red' : ''} ${m.toalha ? 'toalha-' + m.toalha : ''} ${m.id === V.eMesa ? 'selm' : ''}" data-em="${m.id}" style="left:${m.x}%;top:${m.y}%;width:${m.w}%;height:${m.h}%"><span class="pn">${esc(m.nome)}</span>${aberta(m.id) ? '<span class="pt">conta aberta</span>' : ''}<span class="rz" data-rz="1"></span></div>`).join('')}</div></div>
+  <div class="edW"><div class="planoW" style="height:min(64vh,680px);background:#14181d;border-radius:12px"><div class="plano ed ${V.eDisp === 'tel' ? 'edTel' : ''}">${ms.map(m => `<div class="pm ${m.forma === 'red' ? 'red' : ''} ${m.toalha ? 'toalha-' + m.toalha : ''} ${m.id === V.eMesa ? 'selm' : ''}" data-em="${m.id}" style="left:${G(m).x}%;top:${G(m).y}%;width:${G(m).w}%;height:${G(m).h}%"><span class="pn">${esc(m.nome)}</span>${aberta(m.id) ? '<span class="pt">conta aberta</span>' : ''}<span class="rz" data-rz="1"></span></div>`).join('')}</div></div>
   <div><div class="card">${painel}</div>
   <div class="card"><h3>Mesas deste setor</h3><p class="muted" style="margin:0 0 8px;font-size:13px">Toque numa mesa para mudar o número.</p><div class="chips">${ms.slice().sort((a, b) => (parseInt(a.nome, 10) || 9999) - (parseInt(b.nome, 10) || 9999) || a.nome.localeCompare(b.nome)).map(m => `<button data-eml="${m.id}" style="min-width:52px;font-weight:800;font-size:16px;${m.id === V.eMesa ? 'background:var(--acc);color:#1a1208;border-color:var(--acc)' : ''}">${esc(m.nome)}</button>`).join('') || '<span class="muted">Sem mesas.</span>'}</div></div></div></div>`;
 }
@@ -3353,14 +3370,16 @@ function novaMesa(forma) {
   let pos = null; for (let i = 0; i < 24 && !pos; i++) { const g = gradePos(i), p = {x: g.x, y: g.y}; if (livre(p)) pos = p; }
   pos = pos || {x: 44, y: 42};
   const m = {id, nome: String(num), setor: V.eSetor, forma, x: pos.x, y: pos.y, w, h};
+  if (doSetor.some(o => o.tel)) m.tel = {x: 40, y: 44, w: 22, h: 9};
   sl.mesas.push(m); V.eMesa = id; Dados.guardarCat(); render();
 }
 const ACOES_SALA = {
+  async telReset() { if (!(await confirmar('Copiar a disposição do PC?', 'A disposição do telemóvel deste setor volta a ser igual à do PC (com as mesas mais largas).', 'Copiar'))) return; sala().mesas.filter(m => m.setor === V.eSetor).forEach(m => delete m.tel); prepTel(sala().mesas.filter(m => m.setor === V.eSetor)); Dados.guardarCat(); render(); },
   mesaRet() { novaMesa('ret'); },
   mesaRed() { novaMesa('red'); },
   async autoOrg() {
     if (!(await confirmar('Arrumar as mesas em grelha?', 'As mesas deste setor ficam alinhadas por número. Depois pode arrastá-las.', 'Arrumar'))) return;
-    sala().mesas.filter(m => m.setor === V.eSetor).sort((a, b) => (parseInt(a.nome, 10) || 999) - (parseInt(b.nome, 10) || 999) || a.nome.localeCompare(b.nome)).forEach((m, i) => { const g = gradePos(i); m.x = g.x; m.y = Math.min(g.y, 100 - m.h); if (m.forma !== 'red') { m.w = g.w; m.h = g.h; } });
+    sala().mesas.filter(m => m.setor === V.eSetor).sort((a, b) => (parseInt(a.nome, 10) || 999) - (parseInt(b.nome, 10) || 999) || a.nome.localeCompare(b.nome)).forEach((m, i) => { if (V.eDisp === 'tel') { const c = 4, cw = 100 / c; m.tel = {x: (i % c) * cw + 2, y: Math.floor(i / c) * 13 + 2, w: cw - 4, h: 10}; return; } const g = gradePos(i); m.x = g.x; m.y = Math.min(g.y, 100 - m.h); if (m.forma !== 'red') { m.w = g.w; m.h = g.h; } });
     Dados.guardarCat(); render();
   },
   async novoSetor() { const n = await pedirTexto('Nome do novo setor', 'Esplanada'); if (!n) return; const s = {id: 's' + uid(), nome: n}; sala().setores.push(s); V.eSetor = s.id; V.eMesa = null; Dados.guardarCat(); render(); },
@@ -3382,13 +3401,14 @@ const ACOES_SALA = {
 };
 function ligarEditorSala() {
   document.querySelectorAll('[data-es]').forEach(b => b.onclick = () => { V.eSetor = b.dataset.es; V.eMesa = null; render(); });
+  document.querySelectorAll('[data-edisp]').forEach(b => b.onclick = () => { V.eDisp = b.dataset.edisp; V.eMesa = null; if (V.eDisp === 'tel' && prepTel(sala().mesas.filter(m => m.setor === V.eSetor))) Dados.guardarCat(); render(); });
   const sm = sala().mesas.find(m => m.id === V.eMesa);
   if (sm) {
     const guarda = () => { Dados.guardarCat(); render(); };
     const n = $('#emn'); if (n) n.onchange = () => { const v = n.value.trim(); if (!v) { n.value = sm.nome; return; } const rep_ = sala().mesas.find(m => m !== sm && norm(m.nome) === norm(v)); if (rep_) { toast('Já existe a mesa ' + v + ' (' + ((sala().setores.find(s => s.id === rep_.setor) || {}).nome || '') + '). Escolha outro número.', 4500); n.value = sm.nome; return; } sm.nome = v; guarda(); toast('Mesa renumerada para ' + v + '. Contas abertas mantêm-se.'); };
-    document.querySelectorAll('[data-ef2]').forEach(b => b.onclick = () => { sm.forma = b.dataset.ef2; if (sm.forma === 'red' && Math.abs(sm.h - sm.w * PLANO_R) > 2 && sm.w < 20) sm.h = Math.min(100 - sm.y, r2(sm.w * PLANO_R)); guarda(); });
-    const w = $('#emw'); if (w) w.onchange = () => { sm.w = Math.max(3, Math.min(100 - sm.x, +w.value || sm.w)); guarda(); };
-    const h = $('#emh'); if (h) h.onchange = () => { sm.h = Math.max(3, Math.min(100 - sm.y, +h.value || sm.h)); guarda(); };
+    document.querySelectorAll('[data-ef2]').forEach(b => b.onclick = () => { sm.forma = b.dataset.ef2; if (V.eDisp !== 'tel' && sm.forma === 'red' && Math.abs(sm.h - sm.w * PLANO_R) > 2 && sm.w < 20) sm.h = Math.min(100 - sm.y, r2(sm.w * PLANO_R)); guarda(); });
+    const w = $('#emw'); if (w) w.onchange = () => { const g = G(sm); g.w = Math.max(3, Math.min(100 - g.x, +w.value || g.w)); guarda(); };
+    const h = $('#emh'); if (h) h.onchange = () => { const g = G(sm); g.h = Math.max(3, Math.min(100 - g.y, +h.value || g.h)); guarda(); };
     const s = $('#ems'); if (s) s.onchange = () => { sm.setor = s.value; V.eSetor = s.value; guarda(); };
   }
   document.querySelectorAll('[data-eml]').forEach(b => b.onclick = () => { V.eMesa = b.dataset.eml; render(); setTimeout(() => { const n = $('#emn'); if (n) { n.scrollIntoView({block: 'center'}); n.focus(); n.select(); } }, 60); });
@@ -3396,7 +3416,7 @@ function ligarEditorSala() {
   pl.onclick = ev => { if (ev.target === pl && V.eMesa) { V.eMesa = null; render(); } };
   pl.querySelectorAll('[data-em]').forEach(el => {
     el.onpointerdown = ev => {
-      const m = sala().mesas.find(x => x.id === el.dataset.em); if (!m) return;
+      const m0 = sala().mesas.find(x => x.id === el.dataset.em); if (!m0) return; const m = G(m0);
       const rz = !!ev.target.dataset.rz;
       ev.preventDefault(); try { el.setPointerCapture(ev.pointerId); } catch (e) {}
       const r = pl.getBoundingClientRect(), x0 = ev.clientX, y0 = ev.clientY, o = {x: m.x, y: m.y, w: m.w, h: m.h};
@@ -3411,7 +3431,7 @@ function ligarEditorSala() {
       el.onpointerup = el.onpointercancel = () => {
         el.onpointermove = null; el.onpointerup = el.onpointercancel = null; V.arrastar = false;
         if (mexeu) Dados.guardarCat();
-        V.eMesa = m.id; render();
+        V.eMesa = m0.id; render();
       };
     };
   });
