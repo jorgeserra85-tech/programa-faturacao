@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Caixa · Cozinha do Ave</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="caixa-icone-192.png" type="image/png">
-<link rel="apple-touch-icon" href="caixa-icone-iphone.png">
+<link rel="icon" href="icone-c-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icone-c-iphone.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1b2027">
@@ -287,6 +287,7 @@ body.tPainel .top .sairF{display:none}
 .mm.toalha-verde{background-color:#3fbf3f;background-image:linear-gradient(90deg,rgba(255,255,255,.55) 50%,transparent 50%),linear-gradient(rgba(255,255,255,.55) 50%,transparent 50%);background-size:14px 14px;border-color:#1f7a1f}
 .mm.toalha-verde b{background:#fff;border-radius:8px;padding:2px 6px}
 .plano.ed .pm{cursor:grab;touch-action:none}
+.plano.ed .pm.edDeco{background:none!important;border:0!important;box-shadow:none!important;padding:0;filter:drop-shadow(0 3px 3px rgba(0,0,0,.35))}.plano.ed .pm.edDeco svg{width:100%;height:100%;display:block;pointer-events:none}
 .plano.ed .pm.selm{outline:3px solid #fff;outline-offset:2px;z-index:2}
 .rz{position:absolute;right:-8px;bottom:-8px;width:20px;height:20px;background:var(--acc);border:2px solid #fff;border-radius:5px;cursor:nwse-resize;touch-action:none}
 .edW{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:12px;align-items:start}
@@ -1623,7 +1624,7 @@ function telaMesas() {
   return `<div class="salaW ${acao ? 'escolher' : ''}"><div class="lateral">${topo('lado')}${bts || '<div class="muted" style="padding:12px;font-size:13px">Sem botões. Acrescente em ⚙️ Gestão › Botões.</div>'}</div><div class="salaC">${stL}<div class="soMob ${V.modo === 'front' ? 'sairFixo' : ''}">${V.modo === 'front' ? `<button class="tb sairF sairG" data-modo="sairF">🚪<span class="tl"> SAIR</span></button>` : st}</div>
 
   <div class="resumo soMob">${abertas.length ? abertas.length + ' conta(s) aberta(s)' : 'Todas as mesas livres'}</div>
-  <div class="planoW"><div class="plano">${(sl.deco || []).filter(d => d.setor === V.setor && !usaTel).map(d => `<div class="deco deco-${d.tipo}" style="${px_(d)}" aria-hidden="true">${DECO_SVG[d.tipo] || ''}</div>`).join('')}${plano || '<div class="vazio">Sem mesas neste setor. Crie-as em ⚙️ Gestão › Sala.</div>'}</div></div>
+  <div class="planoW"><div class="plano">${(sl.deco || []).filter(d => d.setor === V.setor && (!usaTel || d.tel)).map(d => usaTel ? {...d, ...d.tel} : d).map(d => `<div class="deco deco-${d.tipo}" style="${px_(d)}" aria-hidden="true">${DECO_SVG[d.tipo] || ''}</div>`).join('')}${plano || '<div class="vazio">Sem mesas neste setor. Crie-as em ⚙️ Gestão › Sala.</div>'}</div></div>
   <div class="listaM">${ms.slice().sort((a, c) => (parseInt(a.nome, 10) || 1e9) - (parseInt(c.nome, 10) || 1e9) || String(a.nome).localeCompare(c.nome)).map(m => { const c = S.mesas[m.id], ab = c && c.linhas.length; return `<button class="mm ${ab ? 'aberta' + (c.cp ? ' cp' : '') : ''} ${m.toalha && !ab ? 'toalha-' + m.toalha : ''}" data-mesa="${m.id}"><b>${esc(m.nome)}</b>${ab ? `<small>${eur(totalM(c))}</small>` : ''}${lkT(m.id)}</button>`; }).join('')}</div></div></div>`;
 }
 function ajustarPlano() {
@@ -3372,7 +3373,9 @@ function telaEditorSala() {
   const sl = sala(); if (!V.eSetor || !sl.setores.find(s => s.id === V.eSetor)) V.eSetor = sl.setores[0].id;
   const ms = sl.mesas.filter(m => m.setor === V.eSetor), sm = ms.find(m => m.id === V.eMesa);
   if (V.eDisp === 'tel') prepTel(ms);
-  const painel = sm ? `<h3>${esc(nomeMesa(sm.id))}</h3>
+  const decos = (sl.deco || []).filter(d => d.setor === V.eSetor), sd = decos.find(d => d.id === V.eDeco);
+  const painel = sd ? `<h3>🪴 Decoração</h3><p class="muted" style="margin-top:0">Arraste para mudar de sítio. Puxe o quadradinho laranja ◢ para mudar o tamanho. Não se pode tocar nela no ecrã das mesas.</p>
+    <div class="row"><button class="btn" data-g="decoFechar">OK</button><button class="btn red" data-g="decoApagar">🗑️ Tirar a decoração</button></div>` : sm ? `<h3>${esc(nomeMesa(sm.id))}</h3>
     <label class="fld">Número da mesa (ou nome)<input id="emn" value="${esc(sm.nome)}" maxlength="16" inputmode="text" style="font-size:22px;font-weight:700"></label><small class="muted">Escreva o número novo e toque fora da caixa.</small>
     <div class="fld" style="margin-top:10px">Forma<div class="row"><button class="btn ${sm.forma !== 'red' ? 'pri' : ''}" data-ef2="ret">▭ Retangular</button><button class="btn ${sm.forma === 'red' ? 'pri' : ''}" data-ef2="red">◯ Redonda</button></div></div>
     <div class="g2" style="margin-top:10px;grid-template-columns:1fr 1fr"><label class="fld">Largura<input id="emw" type="number" min="3" max="100" step="0.5" value="${G(sm).w}"></label><label class="fld">Altura<input id="emh" type="number" min="3" max="100" step="0.5" value="${G(sm).h}"></label></div>
@@ -3382,8 +3385,8 @@ function telaEditorSala() {
   return `<div class="row" style="margin-bottom:8px">${sl.setores.map(s => `<button class="btn ${s.id === V.eSetor ? 'pri' : ''}" data-es="${s.id}">${esc(s.nome)} <small style="opacity:.7">(${sl.mesas.filter(m => m.setor === s.id).length})</small></button>`).join('')}<button class="btn" data-g="novoSetor">＋ Setor</button><button class="btn" data-g="renSetor">✎ Nome do setor</button>${sl.setores.length > 1 ? '<button class="btn red" data-g="delSetor">Apagar setor</button>' : ''}</div>
   <div class="row" style="margin-bottom:10px"><div class="xseg" style="margin:0"><button type="button" data-edisp="pc" class="${V.eDisp !== 'tel' ? 'on' : ''}">🖥️ PC</button><button type="button" data-edisp="tel" class="${V.eDisp === 'tel' ? 'on' : ''}">📱 Telemóvel</button></div>${V.eDisp === 'tel' ? '<button class="btn" data-g="telReset">↺ Copiar a disposição do PC</button>' : ''}</div>
   ${V.eDisp === 'tel' ? '<p class="muted" style="margin:-4px 0 10px">📱 Está a mexer na disposição <b>do telemóvel</b>. A do PC não muda.</p>' : ''}
-  <div class="row" style="margin-bottom:10px"><button class="btn pri" data-g="mesaRet">＋ Mesa ▭</button><button class="btn pri" data-g="mesaRed">＋ Mesa ◯</button><button class="btn" data-g="autoOrg">▦ Arrumar em grelha</button></div>
-  <div class="edW"><div class="planoW" style="height:min(64vh,680px);background:#14181d;border-radius:12px"><div class="plano ed ${V.eDisp === 'tel' ? 'edTel' : ''}">${ms.map(m => `<div class="pm ${m.forma === 'red' ? 'red' : ''} ${m.toalha ? 'toalha-' + m.toalha : ''} ${m.id === V.eMesa ? 'selm' : ''}" data-em="${m.id}" style="left:${G(m).x}%;top:${G(m).y}%;width:${G(m).w}%;height:${G(m).h}%"><span class="pn">${esc(m.nome)}</span>${aberta(m.id) ? '<span class="pt">conta aberta</span>' : ''}<span class="rz" data-rz="1"></span></div>`).join('')}</div></div>
+  <div class="row" style="margin-bottom:10px"><button class="btn pri" data-g="mesaRet">＋ Mesa ▭</button><button class="btn pri" data-g="mesaRed">＋ Mesa ◯</button><button class="btn" data-g="autoOrg">▦ Arrumar em grelha</button><button class="btn" data-g="decoNova" title="Vaso / planta decorativa">＋ 🪴 Planta</button></div>
+  <div class="edW"><div class="planoW" style="height:min(64vh,680px);background:#14181d;border-radius:12px"><div class="plano ed ${V.eDisp === 'tel' ? 'edTel' : ''}">${decos.map(d => `<div class="pm edDeco ${d.id === V.eDeco ? 'selm' : ''}" data-em="deco:${d.id}" style="left:${G(d).x}%;top:${G(d).y}%;width:${G(d).w}%;height:${G(d).h}%">${DECO_SVG[d.tipo] || ''}<span class="rz" data-rz="1"></span></div>`).join('')}${ms.map(m => `<div class="pm ${m.forma === 'red' ? 'red' : ''} ${m.toalha ? 'toalha-' + m.toalha : ''} ${m.id === V.eMesa ? 'selm' : ''}" data-em="${m.id}" style="left:${G(m).x}%;top:${G(m).y}%;width:${G(m).w}%;height:${G(m).h}%"><span class="pn">${esc(m.nome)}</span>${aberta(m.id) ? '<span class="pt">conta aberta</span>' : ''}<span class="rz" data-rz="1"></span></div>`).join('')}</div></div>
   <div><div class="card">${painel}</div>
   <div class="card"><h3>Mesas deste setor</h3><p class="muted" style="margin:0 0 8px;font-size:13px">Toque numa mesa para mudar o número.</p><div class="chips">${ms.slice().sort((a, b) => (parseInt(a.nome, 10) || 9999) - (parseInt(b.nome, 10) || 9999) || a.nome.localeCompare(b.nome)).map(m => `<button data-eml="${m.id}" style="min-width:52px;font-weight:800;font-size:16px;${m.id === V.eMesa ? 'background:var(--acc);color:#1a1208;border-color:var(--acc)' : ''}">${esc(m.nome)}</button>`).join('') || '<span class="muted">Sem mesas.</span>'}</div></div></div></div>`;
 }
@@ -3414,6 +3417,9 @@ const ACOES_SALA = {
   async telReset() { if (!(await confirmar('Copiar a disposição do PC?', 'A disposição do telemóvel deste setor volta a ser igual à do PC (com as mesas mais largas).', 'Copiar'))) return; sala().mesas.filter(m => m.setor === V.eSetor).forEach(m => delete m.tel); prepTel(sala().mesas.filter(m => m.setor === V.eSetor)); Dados.guardarCat(); render(); },
   mesaRet() { novaMesa('ret'); },
   mesaRed() { novaMesa('red'); },
+  decoNova() { const sl = sala(); sl.deco = sl.deco || []; const d = {id: 'dc' + Date.now().toString(36), tipo: 'planta', setor: V.eSetor, x: 44, y: 42, w: 12, h: 14}; if (V.eDisp === 'tel') d.tel = {x: 40, y: 45, w: 20, h: 9}; sl.deco.push(d); V.eDeco = d.id; V.eMesa = null; Dados.guardarCat(); render(); },
+  decoFechar() { V.eDeco = null; render(); },
+  async decoApagar() { if (!(await confirmar('Tirar esta decoração?', 'Sai da planta da sala (no PC e no telemóvel).', 'Tirar'))) return; const sl = sala(); sl.deco = (sl.deco || []).filter(d => d.id !== V.eDeco); V.eDeco = null; Dados.guardarCat(); render(); },
   async autoOrg() {
     if (!(await confirmar('Arrumar as mesas em grelha?', 'As mesas deste setor ficam alinhadas por número. Depois pode arrastá-las.', 'Arrumar'))) return;
     sala().mesas.filter(m => m.setor === V.eSetor).sort((a, b) => (parseInt(a.nome, 10) || 999) - (parseInt(b.nome, 10) || 999) || a.nome.localeCompare(b.nome)).forEach((m, i, arr) => { if (V.eDisp === 'tel') { m.tel = gradeTel(i, arr.length); return; } const g = gradePos(i); m.x = g.x; m.y = Math.min(g.y, 100 - m.h); if (m.forma !== 'red') { m.w = g.w; m.h = g.h; } });
@@ -3450,10 +3456,10 @@ function ligarEditorSala() {
   }
   document.querySelectorAll('[data-eml]').forEach(b => b.onclick = () => { V.eMesa = b.dataset.eml; render(); setTimeout(() => { const n = $('#emn'); if (n) { n.scrollIntoView({block: 'center'}); n.focus(); n.select(); } }, 60); });
   const pl = document.querySelector('.plano.ed'); if (!pl) return;
-  pl.onclick = ev => { if (ev.target === pl && V.eMesa) { V.eMesa = null; render(); } };
+  pl.onclick = ev => { if (ev.target === pl && (V.eMesa || V.eDeco)) { V.eMesa = null; V.eDeco = null; render(); } };
   pl.querySelectorAll('[data-em]').forEach(el => {
     el.onpointerdown = ev => {
-      const m0 = sala().mesas.find(x => x.id === el.dataset.em); if (!m0) return; const m = G(m0);
+      const eDec = el.dataset.em.startsWith('deco:'), m0 = eDec ? (sala().deco || []).find(x => 'deco:' + x.id === el.dataset.em) : sala().mesas.find(x => x.id === el.dataset.em); if (!m0) return; const m = G(m0);
       const rz = !!ev.target.dataset.rz;
       ev.preventDefault(); try { el.setPointerCapture(ev.pointerId); } catch (e) {}
       const r = pl.getBoundingClientRect(), x0 = ev.clientX, y0 = ev.clientY, o = {x: m.x, y: m.y, w: m.w, h: m.h};
@@ -3468,7 +3474,7 @@ function ligarEditorSala() {
       el.onpointerup = el.onpointercancel = () => {
         el.onpointermove = null; el.onpointerup = el.onpointercancel = null; V.arrastar = false;
         if (mexeu) Dados.guardarCat();
-        V.eMesa = m0.id; render();
+        if (eDec) { V.eDeco = m0.id; V.eMesa = null; } else { V.eMesa = m0.id; V.eDeco = null; } render();
       };
     };
   });
