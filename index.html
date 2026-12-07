@@ -1662,8 +1662,8 @@ function telaVenda() {
   const mult = `<button data-mult="meia" class="mMeia" title="Acrescenta 1/2 dose do artigo selecionado (ou do último)">+½</button>` + [1, 2, 3, 4, 5, 6, 7, 8].map(k => `<button data-mult="${k}" title="Acrescenta ${k} do artigo selecionado (ou do último)">+${k}</button>`).join('');
   const fh = fl.map(f => `<button class="fam ${f.id === V.fam && !V.pesq ? 'on' : ''}" data-fam="${f.id}" style="background:${esc(f.cor)};color:${contraste(f.cor)}">${esc(f.nome)}</button>`).join('');
   const cor = p => p.cor || 'var(--tile)', tx = p => p.cor ? contraste(p.cor) : 'var(--ink)';
-  const voltar = V.pasta && !V.pesq ? `<button class="prod voltar" data-a="voltarPasta">◀ ${esc(V.pasta === '__msg' ? 'Mensagens' : (pasta ? pasta.nome : ''))}</button>` : '';
-  const notas = V.pasta === '__msg' && !V.pesq ? (S.cat.notas || []).map((n, i) => `<button class="prod" data-nota="${i}" style="background:#a9bed9;color:#141a20">${esc(n)}</button>`).join('') : '';
+  const voltar = V.pasta && !V.pesq ? `<button class="prod voltar" data-a="voltarPasta">◀ ${esc(V.pasta === '__msg' ? (nomeBtn(S.cat.prod.find(x => x.id === V.msgBtn)) || 'Mensagens') : (pasta ? pasta.nome : ''))}</button>` : '';
+  const notas = V.pasta === '__msg' && !V.pesq ? notasDe().map((n, i) => `<button class="prod" data-nota="${i}" style="background:#a9bed9;color:#141a20">${esc(n)}</button>`).join('') : '';
   // artigos já lançados nesta mesa e ainda não enviados (SAIR): ficam marcados, com a quantidade
   const porEnv = {}; ((mesa(V.mesa) || {}).linhas || []).forEach(l => { const q = r2(l.qtd - (l.env || 0)); if (q > 0 && l.pid) porEnv[l.pid] = r2((porEnv[l.pid] || 0) + q); });
   const ph = voltar + notas + (lista.length || notas ? lista.map(p => {
@@ -1732,7 +1732,7 @@ function ligar() {
   document.querySelectorAll('[data-a2="setores"]').forEach(b => b.onclick = () => escolherSetor());
   document.querySelectorAll('[data-fam]').forEach(b => b.onclick = () => { V.fam = b.dataset.fam; V.pasta = null; V.pesq = ''; V.pesqOn = false; render(); });
   document.querySelectorAll('[data-cta]').forEach(b => b.onclick = () => { V.conta = +b.dataset.cta; V.sel = null; render(); });
-  document.querySelectorAll('[data-nota]').forEach(b => b.onclick = () => juntarNota((S.cat.notas || [])[+b.dataset.nota]));
+  document.querySelectorAll('[data-nota]').forEach(b => b.onclick = () => juntarNota(notasDe()[+b.dataset.nota]));
   document.querySelectorAll('[data-mult]').forEach(b => b.onclick = () => maisDoArtigo(b.dataset.mult));
   // toque rápido: regista logo ao levantar o dedo (no iPhone o 1.º toque às vezes perdia-se com a conta aberta)
   document.querySelectorAll('[data-prod]').forEach(b => {
@@ -1773,10 +1773,18 @@ async function irPara(t) {
 }
 
 // ---------- adicionar artigos ----------
+// mensagens de um botão "Mensagens": cada botão pode ter a sua lista (ex.: Cafetaria → Cheio, Curto…); senão usa a lista geral
+function notasDe() { const b = S.cat.prod.find(x => x.id === V.msgBtn); return b && Array.isArray(b.notas) && b.notas.length ? b.notas : (S.cat.notas || []); }
 function juntarNota(n) {
   const m = mesa(V.mesa); if (!n) return;
-  const l = m && (m.linhas.find(x => x.id === V.sel) || m.linhas[m.linhas.length - 1]);
+  let l = m && (m.linhas.find(x => x.id === V.sel) || m.linhas[m.linhas.length - 1]);
   if (!l) { toast('Ponha primeiro um artigo na conta; a mensagem junta-se a esse artigo.'); return; }
+  // a mensagem é só para 1 unidade: 2 Café + "Cheio" → 1 Café e 1 Café >> Cheio
+  if (l.un !== 'kg' && l.qtd > 1 && Number.isInteger(+l.qtd)) {
+    const nv = {...l, id: uid(), qtd: 1, env: 0, nota: l.nota || ''}; delete nv.dg; delete nv.dn; delete nv.dq;
+    l.qtd = l.qtd - 1; if ((l.env || 0) > l.qtd) { nv.env = Math.min(1, l.env - l.qtd); l.env = l.qtd; }
+    m.linhas.splice(m.linhas.indexOf(l) + 1, 0, nv); l = nv;
+  }
   l.nota = l.nota ? l.nota + ', ' + n : n; V.sel = l.id;
   if (l.env && l.env >= l.qtd) l.env = Math.max(0, l.qtd - 1); // volta a ir à cozinha com a mensagem
   Dados.guardarMesa(V.mesa); render(); toast('✎ ' + n + ' → ' + l.nome);
@@ -1787,7 +1795,7 @@ async function tocarProd(pid, el) {
   if (!p) return;
   const t = tipoDe(p);
   if (t === 'pasta') { V.pasta = p.id; V.pesq = ''; render(); return; }
-  if (t === 'msg') { V.pasta = '__msg'; V.pesq = ''; render(); return; }
+  if (t === 'msg') { V.pasta = '__msg'; V.msgBtn = p.id; V.pesq = ''; render(); return; }
   if (t === 'desc') { if (await exige('desconto')) ACOES.desc(); return; }
   const base0 = A(p).dConta || A(p).nome || nomeBtn(p), cozB = A(p).dCoz || '';
   let nome = base0, qtd = V.mult, preco = 0;
@@ -3352,7 +3360,7 @@ function ligarGestao() {
     ecNovoSep() { editarFamilia(null); },
     ecEditSep() { editarFamilia(V.gFam); },
     async ecPasta() { const n = await pedirTexto('Nome da pasta', ''); if (!n) return; const b = novoBotao('pasta', {nome: n, cor: '#a9bed9'}); V.eBtn = b && b.id; render(); },
-    ecMsg() { const b = novoBotao('msg', {nome: 'Mensagens', cor: '#a9bed9'}); V.eBtn = b && b.id; render(); },
+    ecMsg() { const f = famPorId(V.gFam) || {}, caf = /caf/i.test(f.nome || ''); const b = novoBotao('msg', {nome: 'Mensagens', cor: '#a9bed9', ...(caf ? {notas: ['Cheio', 'Curto', 'Pingado', 'Escaldado', 'Morno', 'Descafeinado', 'Chávena fria']} : {})}); V.eBtn = b && b.id; render(); },
     ecDesc() { const b = novoBotao('desc', {nome: 'Desconto', cor: '#46d84c'}); V.eBtn = b && b.id; render(); },
     botPadrao() { const f = V.bFunc && (S.cat.func || []).find(x => x.id === V.bFunc); if (f) f.botoes = BOT_PADRAO.slice(); else S.cat.botoes = BOT_PADRAO.slice(); Dados.guardarCat(); render(); },
     botFuncPadrao() { const f = V.bFunc && (S.cat.func || []).find(x => x.id === V.bFunc); if (f) { delete f.botoes; Dados.guardarCat(); render(); toast(f.nome + ' volta a usar os botões de todos.'); } },
@@ -3511,6 +3519,7 @@ function telaEcra() {
     const pastasF = S.cat.prod.filter(x => x.fam === fam.id && tipoDe(x) === 'pasta' && x.id !== sel.id);
     painel = `<h3>${t === 'pasta' ? 'Pasta' : t === 'msg' ? 'Botão Mensagens' : t === 'desc' ? 'Botão Desconto' : 'Botão'} · ${esc(nomeBtn(sel))}</h3>
     ${t === 'art' ? `<p class="muted" style="margin:0 0 8px;font-size:13px">Artigo: <b style="color:#fff">${esc(a.nome || '?')}</b>${a.cod ? ' · ' + esc(a.cod) : ''} <button class="btn sm" data-eba="art">✏️ Editar artigo</button></p>` : ''}
+    ${t === 'msg' ? `<label class="fld" style="margin-bottom:10px">Mensagens deste botão <small class="muted">(uma por linha · vazio = usa a lista geral)</small><textarea id="ebNotas" rows="7" placeholder="${esc((S.cat.notas || []).join('\n'))}" style="width:100%;font-size:16px;border-radius:10px;padding:8px;background:#11151a;color:#fff;border:1px solid #3a4452">${esc((sel.notas || []).join('\n'))}</textarea></label>` : ''}
     <label class="fld">Texto no botão<input id="ebn" value="${esc(sel.nome || '')}" placeholder="${esc(t === 'art' ? a.nome || '' : '')}" maxlength="40"></label>
     ${t === 'art' && ps.some(x => x > 0) ? `<div class="fld" style="margin-top:10px">Preços que este botão usa</div>${ps.map((v, k) => v > 0 ? `<label style="display:flex;gap:8px;align-items:center;padding:4px 0"><input type="checkbox" data-ebu="${k}" ${!usa || usa.includes(k) ? 'checked' : ''} style="width:22px;height:22px"> ${esc(rotPreco(sel, k))} · ${eur(v)}</label>` : '').join('')}${meiaHtml(a, ps, 'eb')}` : ''}
     <label class="fld" style="margin-top:10px">Cor</label><div class="chips">${cores.map(c => `<button data-ebc="${c}" style="background:${c};width:30px;height:30px;border-radius:7px;${c === sel.cor ? 'outline:3px solid #fff' : ''}"></button>`).join('')}</div>
@@ -3544,6 +3553,7 @@ function ligarEcra() {
   const sel = S.cat.prod.find(b => b.id === V.eBtn); if (!sel) return;
   const guarda = () => ecMudou();
   document.querySelectorAll('#ebn,[data-ebu],[data-ebc],#ebp,[data-eba]').forEach(el => el.addEventListener(el.matches('input,select') ? 'change' : 'click', () => { const ac = el.dataset && el.dataset.eba; if (!ac || ac === 'off' || ac === 'antes' || ac === 'depois') ecAntes(); }, true));
+  const en = $('#ebNotas'); if (en) en.onchange = () => { ecAntes(); const l = en.value.split('\n').map(x => x.trim()).filter(Boolean); if (l.length) sel.notas = l; else delete sel.notas; guarda(); };
   const n = $('#ebn'); if (n) n.onchange = () => { const v = n.value.trim(); if (v && v !== (A(sel).nome || '')) sel.nome = v; else if (tipoDe(sel) === 'art') delete sel.nome; else if (v) sel.nome = v; guarda(); };
   document.querySelectorAll('[data-ebu]').forEach(c => c.onchange = () => { const ks = [...document.querySelectorAll('[data-ebu]')].filter(x => x.checked).map(x => +x.dataset.ebu); const tot = document.querySelectorAll('[data-ebu]').length; if (!ks.length) { toast('Tem de usar pelo menos um preço.'); c.checked = true; return; } sel.usa = ks.length < tot ? ks : null; guarda(); });
   document.querySelectorAll('[data-ebc]').forEach(c => c.onclick = () => { sel.cor = c.dataset.ebc; guarda(); });
