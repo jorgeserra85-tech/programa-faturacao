@@ -1631,18 +1631,35 @@ async function tocarProd(pid, el) {
     const v = await pedirNumero({titulo: 'Preço de ' + nome, sufixo: '€', decimal: true, info: 'Este artigo não tem preço fixo. Pode definir o preço em ⚙️ Gestão.'});
     if (v == null) return; preco = v;
   }
+  let nota = '';
+  const ops = opsPerg(A(p));
+  if (ops.length) { const r = await perguntaArtigo(nome, ops); if (r == null) return; nota = r; }
   const m = mesa(V.mesa, true);
   const cNova = nContas(m) > 1 && V.conta > 0 ? V.conta : 1;
-  const ex = m.linhas.find(l => l.pid === p.id && l.nome === nome && l.preco === preco && !l.nota && l.un !== 'kg' && contaDe(l) === cNova && !l.dg && !(l.env > 0));
+  const ex = m.linhas.find(l => l.pid === p.id && l.nome === nome && l.preco === preco && (l.nota || '') === nota && l.un !== 'kg' && contaDe(l) === cNova && !l.dg && !(l.env > 0));
   const un = A(p).un || 'un';
   if (ex) { ex.qtd = r2(ex.qtd + qtd); V.sel = ex.id; }
-  else { const l = {id: uid(), c: cNova, pid: p.id, aid: p.ref || null, fam: p.fam, imp: impDe(p), nome, ...(cozB ? {nc: nome.split(base0).join(cozB)} : {}), qtd, preco: r2(preco), iva: ivaDe(p), un, nota: '', env: 0}; m.linhas.push(l); V.sel = l.id; }
+  else { const l = {id: uid(), c: cNova, pid: p.id, aid: p.ref || null, fam: p.fam, imp: impDe(p), nome, ...(cozB ? {nc: nome.split(base0).join(cozB)} : {}), qtd, preco: r2(preco), iva: ivaDe(p), un, nota, env: 0}; m.linhas.push(l); V.sel = l.id; }
   V.mult = 1; V.meia = false;
   Dados.guardarMesa(V.mesa);
   render();
   const b = document.querySelector(`[data-prod="${pid}"]`); if (b) b.classList.add('flash');
   if (V.pasta && V.pasta !== '__msg' && !ls.get('cxi_ficaPasta', false)) { /* fica na pasta para lançar mais */ }
   const sel = document.querySelector('.ln.sel'); if (sel) sel.scrollIntoView({block: 'nearest'});
+}
+// pergunta do artigo (ex.: Sopa → Normal / Passada): a resposta vai como mensagem para a cozinha / bar
+const limpaPerg = v => String(v || '').split(/[,;\n]/).map(x => x.trim()).filter(Boolean).join(', ');
+const opsPerg = a => String((a && a.perg) || '').split(',').map(x => x.trim()).filter(Boolean);
+function perguntaArtigo(nome, ops) {
+  return new Promise(res => {
+    const d = $('#dlg2'); d.className = 'lado';
+    d.innerHTML = `<div class="ladoT">${esc(nome)}</div><div class="ladoL">${ops.map((o, k) => `<button data-o="${k}"><b>${esc(o.toUpperCase())}</b></button>`).join('')}</div><button class="btn" id="vx" style="width:100%;margin-top:14px">Cancelar</button>`;
+    let ok = false;
+    d.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { ok = true; d.close(); res(ops[+b.dataset.o]); });
+    d.querySelector('#vx').onclick = () => d.close();
+    let fe = false; d.onclose = () => { if (d.open || fe) return; fe = true; d.onclose = null; if (!ok) res(null); };
+    abrirDlg(d);
+  });
 }
 function escolherPreco(p, vars) {
   return new Promise(res => {
@@ -1747,7 +1764,8 @@ async function maisDoArtigo(k) {
 }
 // artigo já registado/enviado: o acrescento vai numa linha nova por baixo (não soma à que já foi)
 function novaLinhaDe(m, l, q) {
-  const n = {...l, id: uid(), qtd: q, env: 0, nota: ''}; delete n.dg; delete n.dn; delete n.dq;
+  const pr = S.cat.prod.find(x => x.id === l.pid);
+  const n = {...l, id: uid(), qtd: q, env: 0, nota: pr && opsPerg(A(pr)).includes(l.nota) ? l.nota : ''}; delete n.dg; delete n.dn; delete n.dq;
   m.linhas.push(n); return n;
 }
 const linhaSel = () => { const m = mesa(V.mesa); return m && m.linhas.find(l => l.id === V.sel); };
@@ -2613,7 +2631,8 @@ function reporNoAtual(a, p) {
 // ---------- campos comuns dos editores de artigo: descritivos e impressoras ----------
 function descHtml(a, pref) {
   return `<div class="xpr"><label class="fld">Descritivo cozinha / bar <small class="muted">(vazio = o nome)</small><input id="${pref}dCoz" value="${esc(a.dCoz || '')}" maxlength="40" placeholder="${esc(a.nome || '')}"></label>
-    <label class="fld">Descritivo conta / ecrã <small class="muted">(vazio = o nome)</small><input id="${pref}dConta" value="${esc(a.dConta || '')}" maxlength="40" placeholder="${esc(a.nome || '')}"></label></div>`;
+    <label class="fld">Descritivo conta / ecrã <small class="muted">(vazio = o nome)</small><input id="${pref}dConta" value="${esc(a.dConta || '')}" maxlength="40" placeholder="${esc(a.nome || '')}"></label></div>
+    <label class="fld" style="margin-top:10px">❓ Pergunta ao lançar <small class="muted">(respostas separadas por vírgula; vai como mensagem para a cozinha / bar; vazio = não pergunta)</small><input id="${pref}perg" value="${esc(a.perg || '')}" maxlength="120" placeholder="ex.: Normal, Passada"></label>`;
 }
 function impHtml(lst, pref) {
   const on = k => k === '' ? !lst.length : lst.includes(k);
@@ -2725,7 +2744,7 @@ function editarRapido(p) {
     if (t === 'art') {
       const pr = precosDe(a);
       ['xp0', 'xp1', 'xp2', 'xp3', 'xp4'].forEach((k, i) => { if (k in campos) pr[i] = num(campos[k]); });
-      a.nome = nome; a.precos = pr; a.imp = impGuardar(st.imp); a.dCoz = (campos.xdCoz || '').trim(); a.dConta = (campos.xdConta || '').trim();
+      a.nome = nome; a.precos = pr; a.imp = impGuardar(st.imp); a.dCoz = (campos.xdCoz || '').trim(); a.dConta = (campos.xdConta || '').trim(); a.perg = limpaPerg(campos.xperg);
       if (st.meiaK !== undefined) porMeia(a, st.meiaK);
       if (usa1 == null && t === 'art') {
         if (st.meiaOn && !(pr[1] > 0)) { toast('Escreva o preço da 1/2 dose.'); return; }
@@ -3399,7 +3418,7 @@ function editarArtigo(id) {
   d.querySelector('#as').onclick = () => {
     const nome = d.querySelector('#an').value.trim(); if (!nome) { toast('Escreva o nome.'); return; }
     const precos = [0, 1, 2, 3, 4].map(k => num(d.querySelector('#ap' + k).value)), rot = [0, 1, 2, 3, 4].map(k => d.querySelector('#ar' + k).value.trim());
-    Object.assign(a, {nome, cod: d.querySelector('#acod').value.trim(), grupo: d.querySelector('#agr').value.trim(), precos, rot: rot.some(Boolean) ? rot : null, un: d.querySelector('#au').value, iva: +d.querySelector('#ai').value, imp: impGuardar(impSel), dCoz: d.querySelector('#adCoz').value.trim(), dConta: d.querySelector('#adConta').value.trim()});
+    Object.assign(a, {nome, cod: d.querySelector('#acod').value.trim(), grupo: d.querySelector('#agr').value.trim(), precos, rot: rot.some(Boolean) ? rot : null, un: d.querySelector('#au').value, iva: +d.querySelector('#ai').value, imp: impGuardar(impSel), dCoz: d.querySelector('#adCoz').value.trim(), dConta: d.querySelector('#adConta').value.trim(), perg: limpaPerg(d.querySelector('#aperg').value)});
     if (novo) { S.cat.art = arts().concat([a]); }
     reporNoAtual(a, null); porMeia(arts().find(x => x.id === a.id) || a, meiaIdx(a));
     Dados.guardarCat(); d.close(); render();
