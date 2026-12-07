@@ -1042,8 +1042,9 @@ function fimCarregar() { const c = $('#carregar'); if (c) c.remove(); render(); 
 
 // ---------- disposição dos botões (colunas x linhas): os botões ajustam-se ao espaço ----------
 function gradeEstilo(fam, preview) {
-  if (!fam || !fam.cols) return '';
-  const movel = innerWidth <= 900, c = Math.max(1, Math.min(movel ? 3 : 12, +fam.cols)), r = +fam.rows || 0;
+  const movel = layTel();
+  if (!fam || (!fam.cols && !(movel && fam.tcols))) return '';
+  const c = movel ? Math.max(1, Math.min(4, +fam.tcols || Math.min(3, +fam.cols))) : Math.max(1, Math.min(12, +fam.cols)), r = +fam.rows || 0;
   let st = `grid-template-columns:repeat(${c},minmax(0,1fr));`;
   if (r && !movel) st += `grid-auto-rows:calc((100% - ${(r - 1) * 3 + 8}px) / ${r});`;
   else st += `grid-auto-rows:${preview ? 90 : 96}px;`;
@@ -1053,7 +1054,19 @@ const DISPOSICOES = [[3, 3], [3, 4], [4, 4], [4, 5], [4, 6], [5, 4], [5, 5], [5,
 // ---------- catálogo: consultas ----------
 const fams = () => S.cat.fam.slice().sort((a, b) => a.ord - b.ord);
 const famPorId = id => S.cat.fam.find(f => f.id === id);
-const prodsDe = (fid, pasta) => S.cat.prod.filter(p => p.fam === fid && !p.off && (p.pasta || null) === (pasta || null)).sort((a, b) => a.ord - b.ord);
+// ecrã dos separadores do telemóvel: cada botão pode ter ordem (to) e "escondido" (toff) próprios; cada separador as suas colunas (tcols)
+const layTel = () => (V.tela === 'gestao' && V.gTab === 'ecra') ? V.ecDisp === 'tel' : innerWidth <= 900;
+const ordD = b => (layTel() && b.to != null) ? b.to : (+b.ord || 0);
+const offD = b => (layTel() && b.toff != null) ? !!b.toff : !!b.off;
+// troca a ordem de um botão com o vizinho (no ecrã do PC ou no do telemóvel)
+function moverBtnLay(p, k) {
+  const tel = layTel(), ir = S.cat.prod.filter(x => x.fam === p.fam && (x.pasta || null) === (p.pasta || null)).sort((x, y) => ordD(x) - ordD(y));
+  ir.forEach((x, i) => { if (tel) x.to = i; else x.ord = i; });
+  const i = ir.indexOf(p), j = i + k; if (j < 0 || j >= ir.length) return false;
+  if (tel) { ir[j].to = i; p.to = j; } else { ir[j].ord = i; p.ord = j; } return true;
+}
+function esconderLay(p, v) { if (layTel()) p.toff = !!v; else p.off = !!v; }
+const prodsDe = (fid, pasta) => S.cat.prod.filter(p => p.fam === fid && !offD(p) && (p.pasta || null) === (pasta || null)).sort((a, b) => ordD(a) - ordD(b));
 const tipoDe = p => p.tipo || 'art';
 // Até 5 preços por artigo; aceita também o formato antigo (preco, preco2, preco4)
 const arts = () => (Array.isArray(S.cat.art) ? S.cat.art : []);
@@ -2941,9 +2954,9 @@ function editarRapido(p) {
     if (mOn) { const ap = () => { guardaCampos(); const k = mOn.checked && mK.value !== '' ? +mK.value : -1; if (mOn.checked && k < 0) { toast('Este artigo só tem um preço. Use ⚙️ Mais para pôr o preço da 1/2 dose.'); mOn.checked = false; return; } st.meiaK = k; const tmp = {id: '__', rot: st.rot}; porMeia(tmp, k); st.rot = tmp.rot; pinta(); }; mOn.onchange = ap; mK.onchange = ap; }
     d.querySelector('#xx').onclick = () => d.close();
     d.querySelector('#xg').onclick = guardar;
-    const mv = k => { const ir = S.cat.prod.filter(x => x.fam === p.fam && (x.pasta || null) === (p.pasta || null)).sort((x, y) => x.ord - y.ord); ir.forEach((x, i) => x.ord = i); const i = ir.indexOf(p), j = i + k; if (j < 0 || j >= ir.length) return; const o = ir[j].ord; ir[j].ord = p.ord; p.ord = o; Dados.guardarCat(); render(); abrirDlg(d); };
+    const mv = k => { if (!moverBtnLay(p, k)) return; Dados.guardarCat(); render(); abrirDlg(d); };
     d.querySelectorAll('[data-xm]').forEach(b => b.onclick = () => mv(+b.dataset.xm));
-    const off = d.querySelector('#xoff'); if (off) off.onclick = () => { p.off = !p.off; Dados.guardarCat(); d.close(); render(); };
+    const off = d.querySelector('#xoff'); if (off) off.onclick = () => { esconderLay(p, !offD(p)); Dados.guardarCat(); d.close(); render(); };
     const mais = d.querySelector('#xmais'); if (mais) mais.onclick = () => { d.close(); editarArtigo(a.id); };
     const tir = d.querySelector('#xtir'); if (tir) tir.onclick = async () => { d.close(); if (!(await confirmar('Tirar "' + nomeBtn(p) + '" do ecrã?', 'Só sai o botão. O artigo continua na lista de artigos.', 'Tirar do ecrã'))) return; S.cat.prod = S.cat.prod.filter(x => x !== p && x.pasta !== p.id); Dados.guardarCat(); render(); };
     Object.entries(campos).forEach(([k, val]) => { const i = d.querySelector('#' + k); if (i) i.value = val; });
@@ -3485,10 +3498,12 @@ function telaEcra() {
   const fl = fams(); if (!V.gFam || !famPorId(V.gFam)) V.gFam = fl[0] && fl[0].id;
   const fam = famPorId(V.gFam) || {};
   const pasta = V.ePasta ? S.cat.prod.find(x => x.id === V.ePasta && x.fam === fam.id) : null; if (!pasta) V.ePasta = null;
-  const bs = S.cat.prod.filter(b => b.fam === fam.id && (b.pasta || null) === (V.ePasta || null)).sort((a, b) => a.ord - b.ord);
+  if (!V.ecDisp) V.ecDisp = innerWidth <= 900 ? 'tel' : 'pc';
+  const tel = V.ecDisp === 'tel';
+  const bs = S.cat.prod.filter(b => b.fam === fam.id && (b.pasta || null) === (V.ePasta || null)).sort((a, b) => ordD(a) - ordD(b));
   const sel = S.cat.prod.find(b => b.id === V.eBtn && b.fam === fam.id);
-  const cols = Math.max(1, Math.min(innerWidth <= 900 ? 3 : 8, +fam.cols || 4));
-  const tile = b => { const t = tipoDe(b); return `<button class="prod" data-eb="${b.id}" style="background:${esc(b.cor || '#e9e5d2')};color:${contraste(b.cor || '#e9e5d2')};${b.id === V.eBtn ? 'outline:4px solid #fff;outline-offset:-4px;' : ''}${b.off ? 'opacity:.45;' : ''}">${esc(nomeBtn(b))}${t === 'pasta' || t === 'msg' ? '<span class="seta">»</span>' : ''}</button>`; };
+  const cols = tel ? Math.max(1, Math.min(4, +fam.tcols || Math.min(3, +fam.cols || 3))) : Math.max(1, Math.min(8, +fam.cols || 4));
+  const tile = b => { const t = tipoDe(b); return `<button class="prod" data-eb="${b.id}" style="background:${esc(b.cor || '#e9e5d2')};color:${contraste(b.cor || '#e9e5d2')};${b.id === V.eBtn ? 'outline:4px solid #fff;outline-offset:-4px;' : ''}${offD(b) ? 'opacity:.45;' : ''}">${esc(nomeBtn(b))}${t === 'pasta' || t === 'msg' ? '<span class="seta">»</span>' : ''}</button>`; };
   let painel = '<h3>Como funciona</h3><p class="muted" style="margin:0">Toque num botão para mudar a cor, o lugar, o texto ou os preços que usa, ou para o <b>tirar do ecrã</b>.<br><br>Tirar um botão <b>não apaga o artigo</b>: continua na lista 🏷️ Artigos e pode voltar a pô-lo com <b>＋ Pôr artigo</b>.</p>';
   if (sel) {
     const t = tipoDe(sel), a = A(sel), ps = precosDe(sel), usa = Array.isArray(sel.usa) && sel.usa.length ? sel.usa : null;
@@ -3501,7 +3516,7 @@ function telaEcra() {
     <label class="fld" style="margin-top:10px">Cor</label><div class="chips">${cores.map(c => `<button data-ebc="${c}" style="background:${c};width:30px;height:30px;border-radius:7px;${c === sel.cor ? 'outline:3px solid #fff' : ''}"></button>`).join('')}</div>
     ${t !== 'pasta' ? `<label class="fld" style="margin-top:10px">Está em<select id="ebp"><option value="">Ecrã principal de ${esc(fam.nome)}</option>${pastasF.map(x => `<option value="${x.id}" ${x.id === sel.pasta ? 'selected' : ''}>Pasta ${esc(nomeBtn(x))}</option>`).join('')}</select></label>` : ''}
     <div class="row" style="margin-top:12px"><button class="btn" data-eba="antes">◀ Antes</button><button class="btn" data-eba="depois">Depois ▶</button>${t === 'pasta' ? '<button class="btn" data-eba="abrir">Abrir pasta »</button>' : ''}</div>
-    <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" data-eba="off" ${sel.off ? 'checked' : ''} style="width:20px;height:20px"> Esconder (fica guardado)</label>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" data-eba="off" ${offD(sel) ? 'checked' : ''} style="width:20px;height:20px"> Esconder ${tel ? 'no telemóvel' : 'no PC'} (fica guardado)</label>
     <div class="row" style="margin-top:12px"><button class="btn red" data-eba="tirar">Tirar do ecrã</button></div>
     ${t === 'art' ? '<p class="muted" style="font-size:12px;margin-bottom:0">Tirar do ecrã só tira o botão. O artigo continua na lista de artigos.</p>' : ''}`;
   }
@@ -3510,17 +3525,20 @@ function telaEcra() {
     <button class="btn ok" data-g="ecGuardar" ${V.ecSujo ? '' : 'disabled'} style="${V.ecSujo ? '' : 'opacity:.5'}">💾 Guardar alterações</button>
     <button class="btn" data-g="ecVoltar" ${(V.ecHist || []).length ? '' : 'disabled'} style="${(V.ecHist || []).length ? '' : 'opacity:.5'}">↶ Voltar atrás</button>
     ${V.ecSujo ? '<button class="btn red" data-g="ecDescartar">✖ Descartar</button><span class="pill warn">Alterações por guardar</span>' : '<span class="muted" style="font-size:13px">Sem alterações por guardar</span>'}</div>
+  <div class="row" style="margin-bottom:8px"><div class="xseg" style="margin:0"><button type="button" data-ecdisp="pc" class="${!tel ? 'on' : ''}">🖥️ PC</button><button type="button" data-ecdisp="tel" class="${tel ? 'on' : ''}">📱 Telemóvel</button></div><span class="muted" style="font-size:13px">${tel ? '📱 Ordem, botões escondidos e colunas <b>do telemóvel</b>. O PC não muda.' : '🖥️ Ordem, botões escondidos e disposição <b>do PC</b>.'} Cores, textos e preços são iguais nos dois.</span></div>
   <div style="display:flex;gap:6px;align-items:stretch;margin-bottom:10px"><div class="fams" style="border-radius:10px;flex:1">${fl.map(f => `<button class="fam ${f.id === fam.id ? 'on' : ''}" data-gf="${f.id}" style="height:52px;background:${esc(f.cor)};color:${contraste(f.cor)}">${esc(f.nome)}</button>`).join('')}</div>
     <div style="display:flex;flex-direction:column;gap:4px"><button class="btn pri" data-g="ecNovoSep" style="flex:1;white-space:nowrap">＋ Separador</button><button class="btn" data-g="ecEditSep" style="flex:1;white-space:nowrap">✎ Separador</button></div></div>
   <div class="row" style="margin-bottom:10px"><button class="btn pri" data-g="ecPor">＋ Pôr artigo</button><button class="btn" data-g="ecPasta">＋ Pasta</button><button class="btn" data-g="ecMsg">＋ Mensagens</button><button class="btn" data-g="ecDesc">＋ Desconto</button>
-  <label class="fld" style="flex-direction:row;align-items:center;gap:6px;margin-left:auto">Disposição<select id="ecDisp" style="width:auto"><option value="">Automática</option>${DISPOSICOES.map(([c, r]) => `<option value="${c}x${r}" ${disp === c + 'x' + r ? 'selected' : ''}>${c} × ${r}</option>`).join('')}${disp && !DISPOSICOES.some(([c, r]) => disp === c + 'x' + r) ? `<option selected value="${disp}">${fam.cols} colunas</option>` : ''}</select></label>
+  ${tel ? `<label class="fld" style="flex-direction:row;align-items:center;gap:6px;margin-left:auto">Colunas no telemóvel<select id="ecTcols" style="width:auto">${[2, 3, 4].map(c => `<option value="${c}" ${cols === c ? 'selected' : ''}>${c} colunas</option>`).join('')}</select></label>` : ''}<label class="fld" style="flex-direction:row;align-items:center;gap:6px;margin-left:auto;${tel ? 'display:none' : ''}">Disposição<select id="ecDisp" style="width:auto"><option value="">Automática</option>${DISPOSICOES.map(([c, r]) => `<option value="${c}x${r}" ${disp === c + 'x' + r ? 'selected' : ''}>${c} × ${r}</option>`).join('')}${disp && !DISPOSICOES.some(([c, r]) => disp === c + 'x' + r) ? `<option selected value="${disp}">${fam.cols} colunas</option>` : ''}</select></label>
   ${pasta ? `<span class="pill" style="font-size:14px;padding:6px 12px">Dentro da pasta ${esc(nomeBtn(pasta))}</span>` : ''}</div>
-  <div class="edW"><div style="background:var(--area);border-radius:12px;padding:4px;height:${fam.rows && innerWidth > 900 ? '66vh' : 'auto'}"><div class="prods cols" style="${gradeEstilo(fam, true) || `grid-template-columns:repeat(${cols},minmax(0,1fr));grid-auto-rows:90px;`}height:100%;max-height:${fam.rows && innerWidth > 900 ? 'none' : '66vh'}">
+  <div class="edW"><div style="background:var(--area);border-radius:12px;padding:4px;height:${fam.rows && !tel && innerWidth > 900 ? '66vh' : 'auto'};${tel ? 'max-width:420px;width:100%;justify-self:center' : ''}"><div class="prods cols" style="${(tel ? '' : gradeEstilo(fam, true)) || `grid-template-columns:repeat(${cols},minmax(0,1fr));grid-auto-rows:90px;`}height:100%;max-height:${fam.rows && !tel && innerWidth > 900 ? 'none' : '66vh'}">
   ${pasta ? `<button class="prod voltar" data-eb="__voltar">◀ ${esc(nomeBtn(pasta))}</button>` : ''}${bs.map(tile).join('') || '<div class="vazio">Sem botões aqui. Use ＋ Pôr artigo.</div>'}</div></div>
   <div class="card">${painel}</div></div>`;
 }
 function ligarEcra() {
   document.querySelectorAll('[data-eb]').forEach(b => b.onclick = () => { if (b.dataset.eb === '__voltar') { V.ePasta = null; V.eBtn = null; } else V.eBtn = V.eBtn === b.dataset.eb ? null : b.dataset.eb; render(); });
+  document.querySelectorAll('[data-ecdisp]').forEach(b => b.onclick = () => { V.ecDisp = b.dataset.ecdisp; render(); });
+  const tc = $('#ecTcols'); if (tc) tc.onchange = () => { const f = famPorId(V.gFam); if (!f) return; ecAntes(); f.tcols = +tc.value || null; ecMudou(); };
   const ed = $('#ecDisp'); if (ed) ed.onchange = () => { const f = famPorId(V.gFam); if (!f) return; ecAntes(); const [c, r] = ed.value ? ed.value.split('x').map(Number) : [null, null]; f.cols = c || null; f.rows = r || null; ecMudou(); };
   const sel = S.cat.prod.find(b => b.id === V.eBtn); if (!sel) return;
   const guarda = () => ecMudou();
@@ -3533,12 +3551,8 @@ function ligarEcra() {
   document.querySelectorAll('[data-eba]').forEach(b => { const ac = b.dataset.eba; const f = async () => {
     if (ac === 'art') return editarArtigo(sel.ref);
     if (ac === 'abrir') { V.ePasta = sel.id; V.eBtn = null; return render(); }
-    if (ac === 'off') { sel.off = b.checked; return guarda(); }
-    if (ac === 'antes' || ac === 'depois') {
-      const ir = S.cat.prod.filter(x => x.fam === sel.fam && (x.pasta || null) === (sel.pasta || null)).sort((a, c) => a.ord - c.ord);
-      ir.forEach((x, k) => x.ord = k); const i = ir.indexOf(sel), j = i + (ac === 'antes' ? -1 : 1); if (j < 0 || j >= ir.length) return;
-      const o = ir[j].ord; ir[j].ord = sel.ord; sel.ord = o; return guarda();
-    }
+    if (ac === 'off') { esconderLay(sel, b.checked); return guarda(); }
+    if (ac === 'antes' || ac === 'depois') { if (!moverBtnLay(sel, ac === 'antes' ? -1 : 1)) return; return guarda(); }
     if (ac === 'tirar') {
       const filhos = S.cat.prod.filter(x => x.pasta === sel.id);
       const txt = tipoDe(sel) === 'pasta' ? (filhos.length ? 'A pasta e os ' + filhos.length + ' botões que tem dentro saem do ecrã. Os artigos continuam na lista de artigos.' : 'A pasta sai do ecrã.') : 'O botão sai deste separador. O artigo "' + (A(sel).nome || nomeBtn(sel)) + '" continua na lista de artigos.';
