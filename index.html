@@ -1633,7 +1633,7 @@ async function tocarProd(pid, el) {
   }
   const m = mesa(V.mesa, true);
   const cNova = nContas(m) > 1 && V.conta > 0 ? V.conta : 1;
-  const ex = m.linhas.find(l => l.pid === p.id && l.nome === nome && l.preco === preco && !l.nota && l.un !== 'kg' && contaDe(l) === cNova && !l.dg);
+  const ex = m.linhas.find(l => l.pid === p.id && l.nome === nome && l.preco === preco && !l.nota && l.un !== 'kg' && contaDe(l) === cNova && !l.dg && !(l.env > 0));
   const un = A(p).un || 'un';
   if (ex) { ex.qtd = r2(ex.qtd + qtd); V.sel = ex.id; }
   else { const l = {id: uid(), c: cNova, pid: p.id, aid: p.ref || null, fam: p.fam, imp: impDe(p), nome, ...(cozB ? {nc: nome.split(base0).join(cozB)} : {}), qtd, preco: r2(preco), iva: ivaDe(p), un, nota: '', env: 0}; m.linhas.push(l); V.sel = l.id; }
@@ -1733,16 +1733,22 @@ async function maisDoArtigo(k) {
   const lst = nContas(m) > 1 && V.conta > 0 ? linhasConta(m, V.conta) : m.linhas;
   const l = linhaSel() || lst[lst.length - 1];
   if (!l) { toast('Lance primeiro um artigo. Depois os botões +1, +2… acrescentam mais desse artigo.', 3500); return; }
-  const p = S.cat.prod.find(x => x.id === l.pid);
+  const p = S.cat.prod.find(x => x.id === l.pid); let alvo = l;
   if (k === 'meia') {
-    if (meiaDe(l)) { l.qtd = r2(l.qtd + 1); }
+    if (meiaDe(l)) { alvo = (l.env > 0) ? novaLinhaDe(m, l, 1) : (l.qtd = r2(l.qtd + 1), l); }
     else {
       if (!p) { toast('Não encontro o botão deste artigo.'); return; }
       V.meia = true; V.mult = 1; V.sel = null; await tocarProd(p.id); V.meia = false; V.mult = 1; return;
     }
-  } else l.qtd = r2(l.qtd + (+k || 1));
-  V.sel = l.id; m.tu = Date.now(); Dados.guardarMesa(V.mesa); render();
-  toast('+' + (k === 'meia' ? '1' : k) + ' ' + l.nome + ' (agora ' + nq(l.qtd) + ')', 1800);
+  } else { const q = +k || 1; alvo = (l.env > 0) ? novaLinhaDe(m, l, q) : (l.qtd = r2(l.qtd + q), l); }
+  V.sel = alvo.id; m.tu = Date.now(); Dados.guardarMesa(V.mesa); render();
+  toast('+' + (k === 'meia' ? '1' : k) + ' ' + alvo.nome + (alvo === l ? ' (agora ' + nq(l.qtd) + ')' : ' (nova linha)'), 1800);
+  const sel = document.querySelector('.ln.sel'); if (sel) sel.scrollIntoView({block: 'nearest'});
+}
+// artigo já registado/enviado: o acrescento vai numa linha nova por baixo (não soma à que já foi)
+function novaLinhaDe(m, l, q) {
+  const n = {...l, id: uid(), qtd: q, env: 0, nota: ''}; delete n.dg; delete n.dn; delete n.dq;
+  m.linhas.push(n); return n;
 }
 const linhaSel = () => { const m = mesa(V.mesa); return m && m.linhas.find(l => l.id === V.sel); };
 const ACOES = {
