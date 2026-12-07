@@ -743,6 +743,7 @@ const S = {
   cat: ls.get('cxi_cat', null) || catalogoInicial(),
   mesas: ls.get('cxi_mesas', {}),   // id -> {id, linhas, desc, t0}
   num: ls.get('cxi_num', 0),
+  est: ls.get('cxi_est', null),    // caixa aberta / fechada e último fecho (documento próprio na nuvem: cx/estado)
   vendas: [],                      // vendas do dia escolhido
   dia: hojeISO(),
   modo: 'a ligar',                 // 'nuvem' | 'local' | 'a ligar'
@@ -812,6 +813,11 @@ let DBW = null, F = null, FS = null; // ponte (wrapper) + funções Firestore + 
 
 // ---------- camada de dados ----------
 const Dados = {
+  // estado da caixa num documento só dele: nenhum aparelho com os artigos desatualizados o consegue desfazer
+  guardarEst() {
+    ls.set('cxi_est', S.est);
+    if (S.modo === 'nuvem') F.setDoc(F.doc(FS, 'cx', 'estado'), limpo(S.est)).catch(erroNuvem);
+  },
   guardarCat() {
     ls.set('cxi_cat', S.cat);
     // nunca escrever na nuvem antes de ter recebido os artigos de lá (um aparelho novo apagava as alterações dos outros)
@@ -820,7 +826,7 @@ const Dados = {
   },
   guardarMesa(id) {
     const m = S.mesas[id];
-    if (m) { m.tu = Date.now(); if (V.func && V.func.nome) m.fu = V.func.nome; }
+    if (m) { m.tu = Date.now(); if (V.func && V.func.nome) m.fu = V.func.nome; if (S.modo !== 'nuvem') m.off = 1; }
     if (m && !m.linhas.length && !(m.desc && m.desc.v)) delete S.mesas[id];
     ls.set('cxi_mesas', S.mesas);
     if (S.modo === 'nuvem') {
@@ -891,13 +897,17 @@ async function ligarNuvem() {
   } catch (e) { return arrancarLocal(); }
   S.modo = 'nuvem';
   let primeiro = true;
-  F.onSnapshot(F.collection(FS, 'cx'), sn => {
+  const assinar = () => { if (assinar.u) { try { assinar.u(); } catch (e) {} } assinar.u = F.onSnapshot(F.collection(FS, 'cx'), {includeMetadataChanges: true}, sn => {
+    const semNet = !!(sn.metadata && sn.metadata.fromCache);
+    if (semNet !== !!S.semNet) { S.semNet = semNet; if (!$('dialog[open]') && !V.arrastar) render(); }
+    if (!sn.docChanges().length && !primeiro) return;
     const docs = new Map(sn.docs.map(d => [d.id, d.data()]));
     if (primeiro) {
       primeiro = false;
       if (!docs.has('cat')) F.setDoc(F.doc(FS, 'cx', 'cat'), limpo(S.cat)).catch(erroNuvem);
       // contas abertas que estavam só neste aparelho
-      Object.values(S.mesas).forEach(m => { if (!docs.has('m-' + m.id)) { docs.set('m-' + m.id, m); F.setDoc(F.doc(FS, 'cx', 'm-' + m.id), limpo(m)).catch(() => {}); } });
+      // (só as que foram mexidas sem ligação; uma mesa já paginada noutro aparelho não pode "ressuscitar")
+      Object.values(S.mesas).forEach(m => { if (m && m.off && !docs.has('m-' + m.id)) { delete m.off; docs.set('m-' + m.id, m); F.setDoc(F.doc(FS, 'cx', 'm-' + m.id), limpo(m)).catch(() => {}); } });
       // vendas feitas sem ligação
       const pend = ls.get('cxi_vendas', []);
       if (pend.length) { pend.forEach(v => F.setDoc(F.doc(FS, 'cxv', v.id), limpo(v)).then(() => { ls.set('cxi_vendas', ls.get('cxi_vendas', []).filter(x => x.id !== v.id)); }).catch(() => {})); }
@@ -908,13 +918,22 @@ async function ligarNuvem() {
     if (mudouCat && docs.has('cat')) copiaDiaria(docs.get('cat'));
     if (mudouCat && docs.has('cat') && !V.arrastar && !V.ecSujo) { S.cat = Object.assign(catalogoInicialLeve(), docs.get('cat')); if (migrarCat()) { Dados.guardarCat(); setTimeout(() => toast('✔ Artigos atualizados para a lista nova.', 4000), 300); } }
     if (docs.has('num')) S.num = Math.max(S.num, docs.get('num').n || 0);
+    if (docs.has('estado')) { S.est = docs.get('estado'); ls.set('cxi_est', S.est); }
     const ms = {};
     docs.forEach((d, k) => { if (k.startsWith('m-')) ms[k.slice(2)] = d; });
     S.mesas = ms;
     if (mudouCat) ls.set('cxi_cat', S.cat); ls.set('cxi_mesas', S.mesas); ls.set('cxi_num', S.num);
     if (!filaUnsub && meuPosto()) vigiarFila();
     if (!$('dialog[open]') && !V.arrastar) render(); else V.pendente = true;
-  }, e => { erroNuvem(e); if (S.modo === 'nuvem' && primeiro) arrancarLocal(); });
+  }, e => { erroNuvem(e); if (S.modo === 'nuvem' && primeiro) arrancarLocal(); }); };
+  assinar();
+  // telemóveis: quando a app volta a aparecer (ecrã desbloqueado, voltou de outra app) ou a rede volta,
+  // liga-se outra vez à base de dados — o iPhone corta a ligação em segundo plano e ficava a mostrar mesas antigas
+  let escondido = 0;
+  const religar = () => { if (S.modo === 'nuvem') assinar(); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) escondido = Date.now(); else if (escondido && Date.now() - escondido > 5000) religar(); });
+  addEventListener('online', religar);
+  addEventListener('pageshow', e => { if (e.persisted) religar(); });
   Dados.verVendas(S.dia);
   vigiarFila();
   fimCarregar();
@@ -1150,14 +1169,15 @@ function ligarPagto() {
 // ---------- abrir / fechar caixa ----------
 // S.cat.caixa = {aberta, dia, t, op}. Sem registo (instalações antigas) conta como aberta.
 // depois do fecho os valores voltam a 0: o painel e o próximo fecho só contam as vendas feitas depois do último fecho desse dia
-const vendasCaixa = () => { const f = S.cat.ultFecho, t0 = f && f.dia === S.dia ? +f.t || 0 : 0; return S.vendas.filter(v => (v.t || 0) > t0); };
-const caixaAberta = () => !S.cat.caixa || S.cat.caixa.aberta !== false;
+const estCx = () => S.est || {caixa: S.cat.caixa, ultFecho: S.cat.ultFecho};
+const vendasCaixa = () => { const f = estCx().ultFecho, t0 = f && f.dia === S.dia ? +f.t || 0 : 0; return S.vendas.filter(v => (v.t || 0) > t0); };
+const caixaAberta = () => { const c = estCx().caixa; return !c || c.aberta !== false; };
 const mesasAbertas = () => Object.entries(S.mesas).filter(([, m]) => m && m.linhas && m.linhas.length).map(([id]) => id);
 async function abrirCaixa() {
   if (caixaAberta()) return true;
   if (V.modo !== 'back' && !(await exige('fecho'))) return false;
-  S.cat.caixa = {aberta: true, dia: hojeISO(), t: Date.now(), op: opAtual() || ''};
-  Dados.guardarCat(); registo('caixa', 'Abriu a caixa (' + dataPT(hojeISO()) + ')'); render(); toast('🔓 Caixa aberta. Bom serviço!'); return true;
+  S.est = {...estCx(), caixa: {aberta: true, dia: hojeISO(), t: Date.now(), op: opAtual() || ''}};
+  Dados.guardarEst(); registo('caixa', 'Abriu a caixa (' + dataPT(hojeISO()) + ')'); render(); toast('🔓 Caixa aberta. Bom serviço!'); return true;
 }
 // fecho do dia: só com todas as mesas fechadas. Imprime o talão e fecha a caixa.
 async function fecharDia() {
@@ -1174,9 +1194,9 @@ async function fecharDia() {
   if (S.dia !== hojeISO()) { V.diaFixo = false; await Dados.verVendas(hojeISO()); }
   registo('fecho', 'Fechou o dia (fecho de caixa)');
   imprimirDocumento('fecho', txtFecho());
-  S.cat.caixa = {aberta: false, dia: hojeISO(), t: Date.now(), op: opAtual() || ''};
-  S.cat.ultFecho = {dia: hojeISO(), t: Date.now()};   // a partir daqui os valores do painel recomeçam do 0
-  Dados.guardarCat(); render(); toast('🔒 Dia fechado. Caixa fechada. Os valores voltam a 0.');
+  S.est = {caixa: {aberta: false, dia: hojeISO(), t: Date.now(), op: opAtual() || ''},
+    ultFecho: {dia: hojeISO(), t: Date.now()}};   // a partir daqui os valores do painel recomeçam do 0
+  Dados.guardarEst(); Dados.guardarCat(); render(); toast('🔒 Dia fechado. Caixa fechada. Os valores voltam a 0.');
 }
 function abrirMesa(id) {
   if (!caixaAberta() && V.modo === 'front' && !(S.mesas[id] && S.mesas[id].linhas && S.mesas[id].linhas.length)) { toast('🔒 A caixa está fechada. Abra a caixa no Backoffice.', 4000); return; }
@@ -1442,7 +1462,7 @@ function render() {
   if (winY) window.scrollTo(0, winY);
 }
 function topo(naMesas) {
-  const st = S.modo === 'nuvem' ? '<span class="st on"><i></i><span>Ligado' + (S.op ? ' · ' + esc(S.op) : '') + '</span></span>' : S.modo === 'local' ? '<span class="st off"><i></i><span>Só neste aparelho</span></span>' : '<span class="st"><i></i><span>A ligar…</span></span>';
+  const st = S.modo === 'nuvem' && S.semNet ? '<span class="st off"><i></i><span>⚠️ Sem ligação · a mostrar o que tinha</span></span>' : S.modo === 'nuvem' ? '<span class="st on"><i></i><span>Ligado' + (S.op ? ' · ' + esc(S.op) : '') + '</span></span>' : S.modo === 'local' ? '<span class="st off"><i></i><span>Só neste aparelho</span></span>' : '<span class="st"><i></i><span>A ligar…</span></span>';
   const t = (k, l) => { const [ic, ...tx] = l.split(' '); return `<button class="tb ${V.tela === k || (k === 'mesas' && V.tela === 'venda') ? 'on' : ''}" data-tela="${k}">${ic}<span class="tl"> ${tx.join(' ')}</span></button>`; };
   const tag = V.modo === 'back' ? '<span class="modoTag b">BACKOFFICE</span>' : '<span class="modoTag f">FRONTOFFICE</span>';
   const nav = V.modo === 'back'
