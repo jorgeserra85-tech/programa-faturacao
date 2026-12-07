@@ -1117,6 +1117,8 @@ function ligarPagto() {
 
 // ---------- abrir / fechar caixa ----------
 // S.cat.caixa = {aberta, dia, t, op}. Sem registo (instalações antigas) conta como aberta.
+// depois do fecho os valores voltam a 0: o painel e o próximo fecho só contam as vendas feitas depois do último fecho desse dia
+const vendasCaixa = () => { const f = S.cat.ultFecho, t0 = f && f.dia === S.dia ? +f.t || 0 : 0; return S.vendas.filter(v => (v.t || 0) > t0); };
 const caixaAberta = () => !S.cat.caixa || S.cat.caixa.aberta !== false;
 const mesasAbertas = () => Object.entries(S.mesas).filter(([, m]) => m && m.linhas && m.linhas.length).map(([id]) => id);
 async function abrirCaixa() {
@@ -1141,7 +1143,8 @@ async function fecharDia() {
   registo('fecho', 'Fechou o dia (fecho de caixa)');
   imprimirDocumento('fecho', txtFecho());
   S.cat.caixa = {aberta: false, dia: hojeISO(), t: Date.now(), op: opAtual() || ''};
-  Dados.guardarCat(); render(); toast('🔒 Dia fechado. Caixa fechada.');
+  S.cat.ultFecho = {dia: hojeISO(), t: Date.now()};   // a partir daqui os valores do painel recomeçam do 0
+  Dados.guardarCat(); render(); toast('🔒 Dia fechado. Caixa fechada. Os valores voltam a 0.');
 }
 function abrirMesa(id) {
   if (!caixaAberta() && V.modo === 'front' && !(S.mesas[id] && S.mesas[id].linhas && S.mesas[id].linhas.length)) { toast('🔒 A caixa está fechada. Abra a caixa no Backoffice.', 4000); return; }
@@ -1219,7 +1222,7 @@ let ultimoToque = Date.now(); const mexeu = () => { ultimoToque = Date.now(); };
 ['pointerdown', 'keydown'].forEach(e => document.addEventListener(e, mexeu, true));
 setInterval(() => { if (V.modo === 'back' && Date.now() - ultimoToque > 10 * 60000 && !$('dialog[open]')) { sairBack(false); toast('🔒 Saiu do backoffice por inatividade.', 4000); } }, 30000);
 function telaBack() {
-  const vs = S.dia === hojeISO() ? S.vendas.filter(v => !v.anulada) : [], tot = r2(vs.reduce((s, v) => s + v.total, 0));
+  const vs = S.dia === hojeISO() ? vendasCaixa().filter(v => !v.anulada) : [], tot = r2(vs.reduce((s, v) => s + v.total, 0));
   const abertas = Object.values(S.mesas).filter(m => m.linhas.length);
   const t = (k, ic, b, d) => `<button data-bk="${k}"><span class="ic">${ic}</span><b>${b}</b><span>${d}</span></button>`;
   return `<div class="pag"><div class="wrap"><h2 style="margin-bottom:12px">Backoffice</h2>
@@ -2248,6 +2251,23 @@ function imprimirDocumento(k, txt, dest, calado) {
   if (cl) { const ar = +localStorage.getItem('cxi_consCols') || 42; for (let i = 0; i < n; i++) escposFicheiro(txt, cl, ar); toast('🖨️ Consulta enviada para a impressora deste PC (' + cl + ').'); return; }
   for (let i = 0; i < n; i++) imprimir(txt, d, true, calado || i > 0);
 }
+
+// conta / talão: junta os artigos iguais (1 cola + 1 cola = 2 colas) e ordena pela ordem dos separadores e dos botões
+function agruparLinhas(linhas, porConta) {
+  const fi = {}; fams().forEach((f, i) => fi[f.id] = i);
+  const ordem = l => {
+    const p = S.cat.prod.find(x => x.id === l.pid);
+    const fam = (p && p.fam) || l.fam, pa = p && p.pasta ? S.cat.prod.find(x => x.id === p.pasta) : null;
+    return [fi[fam] != null ? fi[fam] : 999, pa ? (+pa.ord || 0) + ((+p.ord || 0) + 1) / 10000 : (p ? +p.ord || 0 : 9999)];
+  };
+  const g = new Map();
+  linhas.forEach((l, i) => {
+    const k = [porConta ? contaDe(l) : '', l.nome, r2(l.preco), l.un || ''].join('|');   // as mensagens não contam; a 1/2 dose junta-se só com 1/2 doses
+    const e = g.get(k);
+    if (e) e.qtd = r2(e.qtd + l.qtd); else g.set(k, Object.assign({}, l, {qtd: l.qtd, _i: i, _o: ordem(l)}));
+  });
+  return [...g.values()].sort((a, b) => (porConta ? contaDe(a) - contaDe(b) : 0) || a._o[0] - b._o[0] || a._o[1] - b._o[1] || (meiaDe(a) ? 1 : 0) - (meiaDe(b) ? 1 : 0) || a._i - b._i);
+}
 function txtTalao(v, tipo) {
   const dc = docCfg(tipo === 'consulta' ? 'consulta' : 'talao'), ml = Math.max(0, Math.min(12, +dc.margemEsq || 0));
   const C = Math.max(24, (+dc.colunas || COLS()) - ml), out = [], A = t => ascii(String(t));
@@ -2277,12 +2297,11 @@ function txtTalao(v, tipo) {
     iv0.forEach(x => L(row('1', 'Consumo' + (iv0.length > 1 ? ' (IVA ' + x.taxa + '%)' : ''), n2(x.total), n2(x.total)), dc.lArt));
   }
   let ultCt = 0;
-  if (!v.semDetalhe) v.linhas.forEach(l => {
+  if (!v.semDetalhe) agruparLinhas(v.linhas, !!v.contas).forEach(l => {
     if (v.contas && contaDe(l) !== ultCt) { ultCt = contaDe(l); L('-- Conta ' + ultCt + ' --'); }
     const ns = wrapT(l.nome + (l.un === 'kg' && !/kg/i.test(l.nome) ? ' (kg)' : ''), wa);
     ns.forEach((x, k) => L(k ? ' '.repeat(wq) + x : row(nq(l.qtd), x, n2(l.preco), n2(l.qtd * l.preco)), dc.lArt));
-    if (l.nota) wrapT('* ' + l.nota, C - wq).forEach(x => L(' '.repeat(wq) + x));
-  });
+  });   // as mensagens (notas) não saem na conta nem no talão
   L(pts);
   const dv = v.desc && typeof v.desc === 'object' ? descontoV({linhas: v.linhas, desc: v.desc}) : (+v.desc || 0);
   if (dv > 0) { L(lr('Subtotal', n2(subt))); L(lr('Desconto', '-' + n2(dv))); }
@@ -2452,7 +2471,7 @@ function transferirTalao(b, d) {
 
 // ---------- Painel do dia (como no programa antigo) ----------
 function telaPainel() {
-  const hoje = hojeISO(), vs = S.vendas.filter(v => v.dia === hoje && !v.anulada), an = S.vendas.filter(v => v.dia === hoje && v.anulada);
+  const hoje = hojeISO(), vs = vendasCaixa().filter(v => v.dia === hoje && !v.anulada), an = vendasCaixa().filter(v => v.dia === hoje && v.anulada);
   const vendido = r2(vs.reduce((a, v) => a + v.total, 0));
   const abertas = Object.values(S.mesas).filter(m => m && m.linhas && m.linhas.length);
   const pedido = r2(abertas.reduce((a, m) => a + totalM(m), 0)), previsto = r2(vendido + pedido);
@@ -2467,7 +2486,7 @@ function telaPainel() {
   let det = '';
   if (V.painelDet === 'vendidos') { const a = {}; vs.forEach(v => v.linhas.forEach(l => { const n = (meiaDe(l) ? '1/2 ' + meiaDe(l) : l.nome); a[n] = a[n] || {q: 0, t: 0}; a[n].q = r2(a[n].q + l.qtd); a[n].t = r2(a[n].t + l.qtd * l.preco); })); det = `<h3>Artigos vendidos</h3>` + (Object.entries(a).sort((x, y) => y[1].t - x[1].t).map(([n, o]) => `<div class="pnL"><span><b>${nq(o.q)}</b> ${esc(n)}</span><b>${eur(o.t)}</b></div>`).join('') || '<p class="muted">Ainda não há vendas hoje.</p>'); }
   if (V.painelDet === 'pedidos') det = `<h3>Artigos pedidos (mesas abertas)</h3>` + (abertas.map(m => `<div class="pnL"><span><b>${esc(nomeMesa(m.id))}</b> · desde ${hhmm(m.t0)}${m.cp ? ' · <span style="color:#ffc68a">conta pedida</span>' : ''}</span><b>${eur(totalM(m))}</b></div>`).join('') || '<p class="muted">Não há mesas abertas.</p>');
-  if (V.painelDet === 'docs') det = `<h3>Talões de hoje</h3>` + (S.vendas.filter(v => v.dia === hoje).slice().reverse().map(v => `<div class="pnL" style="${v.anulada ? 'opacity:.5;text-decoration:line-through' : ''}"><span><b>N.º ${v.num}</b> · ${hhmm(v.t)} · ${esc(v.mesaNome || '')} · ${esc(nMet(v.pag.m))}${v.op ? ' · ' + esc(v.op) : ''}</span><b>${eur(v.total)}</b></div>`).join('') || '<p class="muted">Ainda não há talões hoje.</p>');
+  if (V.painelDet === 'docs') det = `<h3>Talões de hoje</h3>` + (vendasCaixa().filter(v => v.dia === hoje).slice().reverse().map(v => `<div class="pnL" style="${v.anulada ? 'opacity:.5;text-decoration:line-through' : ''}"><span><b>N.º ${v.num}</b> · ${hhmm(v.t)} · ${esc(v.mesaNome || '')} · ${esc(nMet(v.pag.m))}${v.op ? ' · ' + esc(v.op) : ''}</span><b>${eur(v.total)}</b></div>`).join('') || '<p class="muted">Ainda não há talões hoje.</p>');
   if (V.painelDet === 'ocupadas') det = `<h3>Mesas ocupadas</h3>` + (abertas.map(m => `<div class="pnL"><span><b>${esc(nomeMesa(m.id))}</b> · ${hhmm(m.t0)}</span><b>${eur(totalM(m))}</b></div>`).join('') || '<p class="muted">Nenhuma.</p>');
   if (V.painelDet === 'pedidas') det = `<h3>Contas pedidas</h3>` + (abertas.filter(m => m.cp).map(m => `<div class="pnL"><span><b>${esc(nomeMesa(m.id))}</b> · conta às ${hhmm(m.cp)}</span><b>${eur(totalM(m))}</b></div>`).join('') || '<p class="muted">Nenhuma.</p>');
   return `<div class="pag"><div class="wrap pnW">
@@ -2508,7 +2527,7 @@ function juntarArtigos(linhas) {
 }
 function janelaArtigos(k) {
   const hoje = hojeISO(), pagos = k === 'vendidos';
-  const linhas = pagos ? S.vendas.filter(v => v.dia === hoje && !v.anulada).flatMap(v => v.linhas) : Object.values(S.mesas).filter(m => m && m.linhas && m.linhas.length).flatMap(m => m.linhas);
+  const linhas = pagos ? vendasCaixa().filter(v => v.dia === hoje && !v.anulada).flatMap(v => v.linhas) : Object.values(S.mesas).filter(m => m && m.linhas && m.linhas.length).flatMap(m => m.linhas);
   const art = juntarArtigos(linhas), tot = r2(art.reduce((s, x) => s + x[1].t, 0)), qt = r2(art.reduce((s, x) => s + x[1].q, 0));
   const tit = pagos ? 'Artigos vendidos' : 'Artigos pedidos', sub = pagos ? 'Contas já pagas hoje' : 'Contas ainda por pagar (mesas abertas)';
   const d = $('#dlg'); d.className = 'lg';
@@ -2753,7 +2772,7 @@ function txtFecho(previa) {
   const lin = (a, v) => { a = A(a); v = A(v); return a + ' '.repeat(Math.max(1, C - a.length - v.length)) + v; };
   const dt = d => { const [y, m, dd] = String(d).split('-'); return dd + '-' + m + '-' + y; };
   const diaReal = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-  const vs = S.vendas.filter(v => !v.anulada && !v.tipo).sort((x, y) => (x.t || 0) - (y.t || 0));
+  const vs = vendasCaixa().filter(v => !v.anulada && !v.tipo).sort((x, y) => (x.t || 0) - (y.t || 0));
   const tot = r2(vs.reduce((s, v) => s + v.total, 0)), med = vs.length ? r2(tot / vs.length) : 0, lj = S.cat.loja || {};
   const agora = new Date(), nF = (S.cat.nFecho || 0) + 1, cx = S.cat.nCaixa || '1';
   // cabeçalho
