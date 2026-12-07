@@ -1479,7 +1479,7 @@ function telaVenda() {
   if (V.pasta && V.pasta !== '__msg' && (!pasta || pasta.fam !== V.fam)) V.pasta = null;
   const lista = V.pesq ? arts().filter(a => norm(a.nome).includes(norm(V.pesq)) || norm(a.cod) === norm(V.pesq)).slice(0, 80).map(a => ({id: 'art:' + a.id, ref: a.id, cor: '#e9e5d2'})) : V.pasta === '__msg' ? [] : prodsDe(V.fam, V.pasta);
   const fam = famPorId(V.fam) || {};
-  const mult = `<button data-mult="meia" class="mMeia ${V.meia ? 'on' : ''}" title="Meia dose: só nos artigos que têm meia dose">+½</button>` + [1, 2, 3, 4, 5, 6, 7, 8].map(k => `<button data-mult="${k}" class="${!V.meia && V.mult === k ? 'on' : ''}">+${k}</button>`).join('');
+  const mult = `<button data-mult="meia" class="mMeia" title="Acrescenta 1/2 dose do artigo selecionado (ou do último)">+½</button>` + [1, 2, 3, 4, 5, 6, 7, 8].map(k => `<button data-mult="${k}" title="Acrescenta ${k} do artigo selecionado (ou do último)">+${k}</button>`).join('');
   const fh = fl.map(f => `<button class="fam ${f.id === V.fam && !V.pesq ? 'on' : ''}" data-fam="${f.id}" style="background:${esc(f.cor)};color:${contraste(f.cor)}">${esc(f.nome)}</button>`).join('');
   const cor = p => p.cor || 'var(--tile)', tx = p => p.cor ? contraste(p.cor) : 'var(--ink)';
   const voltar = V.pasta && !V.pesq ? `<button class="prod voltar" data-a="voltarPasta">◀ ${esc(V.pasta === '__msg' ? 'Mensagens' : (pasta ? pasta.nome : ''))}</button>` : '';
@@ -1507,7 +1507,7 @@ function telaVenda() {
   }).join('') : `<div class="vazio" style="color:var(--mut)">${cAt && m.linhas.length ? 'A conta ' + cAt + ' está vazia. Toque nos artigos para os pôr nesta conta.' : 'Toque nos artigos para os adicionar.'}</div>`;
   const totPagar = cAt ? totC(cAt) : tot, podePagar = cAt ? linhasConta(m, cAt).length : m.linhas.length;
   const fx = V.func && (S.cat.func || []).find(x => x.id === V.func.id), ladoE = fx && fx.lado === 'esq';
-  return `<div class="venda ${ladoE ? 'cEsq' : ''}">${V.modo === 'front' ? `<div class="mTopo"><button class="tb sairF mSair ${porEnviar ? 'pisca' : ''}" data-modo="sairF" title="Sair">🚪<span class="tl">SAIR</span></button>${fh}</div>` : ''}<div class="mult"><div class="vis">${V.meia ? '½' : '×' + V.mult}</div>${mult}<button data-a="qtd">…</button></div>
+  return `<div class="venda ${ladoE ? 'cEsq' : ''}">${V.modo === 'front' ? `<div class="mTopo"><button class="tb sairF mSair ${porEnviar ? 'pisca' : ''}" data-modo="sairF" title="Sair">🚪<span class="tl">SAIR</span></button>${fh}</div>` : ''}<div class="mult"><div class="vis" style="font-size:15px;line-height:1.1;text-align:center">MAIS<br><small style="font-size:11px;opacity:.7">do último</small></div>${mult}<button data-a="qtd">…</button></div>
   <div class="centro"><div class="fams">${fh}${V.modo !== 'front' ? '' : (() => { const r = (4 - fl.length % 4) % 4; return `<div class="famX" style="grid-column:${r ? 'span ' + r : '1 / -1'}">${V.modo === 'front' ? `<button class="tb sairF ${porEnviar ? 'pisca' : ''}" data-modo="sairF" title="${porEnviar ? 'Há artigos por enviar à cozinha' : 'Sair'}">🚪<span class="tl"> SAIR</span></button>` : ''}</div>`; })()}</div><div class="pesq"><input id="pesq" type="search" placeholder="🔍 Procurar artigo…" value="${esc(V.pesq)}" autocomplete="off"></div><div class="prods ${gridSt ? 'cols' : ''}" style="${gridSt}">${ph}</div></div>
   <div class="conta ${V.verConta ? 'ver' : ''}"><div class="ch"><div class="chBts"><button class="chB chVt" data-a="fecharConta" title="Voltar aos artigos"><i>‹</i>VOLTAR</button>${V.modo === 'front' ? `<button class="chB chS sairF ${porEnviar ? 'pisca' : ''}" data-modo="sairF" title="Envia o pedido (cozinha / bar) e sai (tecla Esc)"><i>🚪</i>SAIR</button>` : ''}<button class="chB chP" data-a="pagar" ${podePagar ? '' : 'disabled'}><i>💶</i>${cAt ? 'PAGAR ' + cAt : (nc > 1 ? 'PAGAR TUDO' : 'PAGAR')}</button><button class="chB chC" data-a="consulta" ${m.linhas.length ? '' : 'disabled'} title="Imprimir a conta"><i>🧾</i>CONTA</button></div><div class="chM"><button class="chVolta" data-a="fecharConta" title="Voltar aos artigos">‹ VOLTAR</button><b>${esc(nomeMesa(V.mesa))}</b><span class="sub">${V.func ? esc(V.func.nome) + ' · ' : ''}${m.t0 && m.linhas.length ? 'aberta às ' + hhmm(m.t0) : 'conta nova'}</span></div></div>
   ${ctabs}<div class="corpoC">${ctV}<div class="linhas">${lh}</div></div>
@@ -1553,7 +1553,7 @@ function ligar() {
   document.querySelectorAll('[data-fam]').forEach(b => b.onclick = () => { V.fam = b.dataset.fam; V.pasta = null; V.pesq = ''; render(); });
   document.querySelectorAll('[data-cta]').forEach(b => b.onclick = () => { V.conta = +b.dataset.cta; V.sel = null; render(); });
   document.querySelectorAll('[data-nota]').forEach(b => b.onclick = () => juntarNota((S.cat.notas || [])[+b.dataset.nota]));
-  document.querySelectorAll('[data-mult]').forEach(b => b.onclick = () => { if (b.dataset.mult === 'meia') { V.meia = !V.meia; V.mult = 1; } else { V.meia = false; V.mult = +b.dataset.mult; } render(); });
+  document.querySelectorAll('[data-mult]').forEach(b => b.onclick = () => maisDoArtigo(b.dataset.mult));
   // toque rápido: regista logo ao levantar o dedo (no iPhone o 1.º toque às vezes perdia-se com a conta aberta)
   document.querySelectorAll('[data-prod]').forEach(b => {
     let t0 = null;
@@ -1726,6 +1726,24 @@ async function pedirPin() {
 }
 
 // ---------- ações da conta ----------
+
+// +½ / +1…+8: acrescenta mais do artigo selecionado (ou do último lançado)
+async function maisDoArtigo(k) {
+  const m = mesa(V.mesa); if (!m) return;
+  const lst = nContas(m) > 1 && V.conta > 0 ? linhasConta(m, V.conta) : m.linhas;
+  const l = linhaSel() || lst[lst.length - 1];
+  if (!l) { toast('Lance primeiro um artigo. Depois os botões +1, +2… acrescentam mais desse artigo.', 3500); return; }
+  const p = S.cat.prod.find(x => x.id === l.pid);
+  if (k === 'meia') {
+    if (meiaDe(l)) { l.qtd = r2(l.qtd + 1); }
+    else {
+      if (!p) { toast('Não encontro o botão deste artigo.'); return; }
+      V.meia = true; V.mult = 1; V.sel = null; await tocarProd(p.id); V.meia = false; V.mult = 1; return;
+    }
+  } else l.qtd = r2(l.qtd + (+k || 1));
+  V.sel = l.id; m.tu = Date.now(); Dados.guardarMesa(V.mesa); render();
+  toast('+' + (k === 'meia' ? '1' : k) + ' ' + l.nome + ' (agora ' + nq(l.qtd) + ')', 1800);
+}
 const linhaSel = () => { const m = mesa(V.mesa); return m && m.linhas.find(l => l.id === V.sel); };
 const ACOES = {
   verConta() { V.verConta = true; render(); },
