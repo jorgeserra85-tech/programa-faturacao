@@ -126,7 +126,7 @@ dialog.espW[open]{display:flex;flex-direction:column}
 .chB.chVt{display:none}
 .chVolta{display:none;align-items:center;flex:0 0 auto;background:#2b8be6;color:#fff;border:0;border-radius:12px;padding:10px 18px;font-weight:800;font-size:20px;box-shadow:0 3px 0 #1a5c9e}
 .chVolta:active{transform:translateY(2px);box-shadow:none}
-.chM{display:flex;align-items:baseline;gap:8px;min-width:0}.chM b{white-space:nowrap}.chM .sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ch b{white-space:nowrap}.ch .sub{white-space:nowrap;font-size:12px}
+.chM{display:flex;align-items:center;gap:8px;min-width:0}.chM b{white-space:nowrap}.chM .sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ch b{white-space:nowrap}.ch .sub{white-space:nowrap;font-size:12px}
 .ch .btn.sm{padding:8px 9px}
 .ch .btn.chSair{font-size:15px;font-weight:900;padding:7px 10px;background:#e02424;border:3px solid #fff;color:#fff;box-shadow:0 3px 0 #7a0f0f;text-shadow:0 1px 2px rgba(0,0,0,.4)}
 .ch .btn.chSair.pisca{animation:sairPisca 1.4s ease-in-out infinite}
@@ -195,6 +195,12 @@ body.tPagto .top .sairF{display:none}
 .tot .big{display:flex;justify-content:space-between;align-items:baseline;margin-top:2px}
 .tot .big span{font-weight:700;font-size:18px}.tot .big b{font:700 30px "Bricolage Grotesque",serif;color:#fff}
 .acoes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px}
+/* PC: ANULAR grande debaixo do SAIR / REGISTAR (sai das ações de baixo) */
+.chA{flex:0 0 calc((100% - 16px) / 3);display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;align-self:center;min-height:46px;border:0;border-radius:12px;background:#f28c28;color:#fff;font-weight:900;font-size:16px;box-shadow:0 3px 0 #a85a12;margin:6px 0 2px}
+.chA:disabled{opacity:.45}
+.venda .conta .acoes .ab[data-a="apagar"]{display:none}
+.venda .conta .acoes{grid-template-columns:repeat(2,1fr)}
+.venda .conta .acoes .ab:nth-child(5){grid-column:auto}
 .ab{background:#2c3541;border:1px solid #3b4654;border-radius:10px;padding:12px 6px;font-weight:700;font-size:15px;min-height:50px}
 .ab:disabled{opacity:.4}
 .ab.pagar{grid-column:span 3;background:var(--ok);border-color:var(--ok);color:#fff;font-size:20px;min-height:62px}
@@ -497,6 +503,7 @@ dialog h2{font-size:22px;margin-bottom:10px}
   .fams{grid-template-columns:repeat(3,1fr)}
   .chM{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
   .conta .chBts .chS{display:none}
+  .chM .chA{display:none}
   .conta .anularG{display:flex;align-items:center;justify-content:center;gap:8px;margin:6px 8px;min-height:56px;font-size:20px;font-weight:900;background:#f28c28;border:0;color:#fff;border-radius:12px;box-shadow:0 3px 0 #a85a12}
   .conta .anularG:disabled{opacity:.45}
   .conta .acoes .ab[data-a="apagar"]{display:none}
@@ -1513,7 +1520,7 @@ function telaVenda() {
   const fx = V.func && (S.cat.func || []).find(x => x.id === V.func.id), ladoE = fx && fx.lado === 'esq';
   return `<div class="venda ${ladoE ? 'cEsq' : ''}">${V.modo === 'front' ? `<div class="mTopo"><button class="tb sairF mSair ${porEnviar ? 'pisca' : ''}" data-modo="sairF" title="Sair">🚪<span class="tl">SAIR</span></button>${fh}</div>` : ''}<div class="mult"><div class="vis" style="font-size:15px;line-height:1.1;text-align:center">MAIS<br><small style="font-size:11px;opacity:.7">do último</small></div>${mult}<button data-a="qtd">…</button></div>
   <div class="centro"><div class="fams">${fh}${V.modo !== 'front' ? '' : (() => { const r = (4 - fl.length % 4) % 4; return `<div class="famX" style="grid-column:${r ? 'span ' + r : '1 / -1'}">${V.modo === 'front' ? `<button class="tb sairF ${porEnviar ? 'pisca' : ''}" data-modo="sairF" title="${porEnviar ? 'Há artigos por enviar à cozinha' : 'Sair'}">🚪<span class="tl"> SAIR</span></button>` : ''}</div>`; })()}</div><div class="pesq"><input id="pesq" type="search" placeholder="🔍 Procurar artigo…" value="${esc(V.pesq)}" autocomplete="off"></div><div class="prods ${gridSt ? 'cols' : ''}" style="${gridSt}">${ph}</div></div>
-  <div class="conta ${V.verConta ? 'ver' : ''}"><div class="ch"><div class="chBts"><button class="chB chVt" data-a="fecharConta" title="Voltar aos artigos"><i>‹</i>VOLTAR</button>${V.modo === 'front' ? `<button class="chB chS sairF ${porEnviar ? 'pisca' : ''}" data-modo="sairF" title="Envia o pedido (cozinha / bar) e sai (tecla Esc)"><i>🚪</i>SAIR</button>` : ''}<button class="chB chP" data-a="pagar" ${podePagar ? '' : 'disabled'}><i>💶</i>${cAt ? 'PAGAR ' + cAt : (nc > 1 ? 'PAGAR TUDO' : 'PAGAR')}</button><button class="chB chC" data-a="consulta" ${m.linhas.length ? '' : 'disabled'} title="Imprimir a conta"><i>🧾</i>CONTA</button></div><div class="chM"><button class="chVolta" data-a="fecharConta" title="Voltar aos artigos">‹ VOLTAR</button><b>${esc(nomeMesa(V.mesa))}</b><span class="sub">${V.func ? esc(V.func.nome) + ' · ' : ''}${m.t0 && m.linhas.length ? 'aberta às ' + hhmm(m.t0) : 'conta nova'}</span></div></div>
+  <div class="conta ${V.verConta ? 'ver' : ''}"><div class="ch"><div class="chBts"><button class="chB chVt" data-a="fecharConta" title="Voltar aos artigos"><i>‹</i>VOLTAR</button>${V.modo === 'front' ? `<button class="chB chS sairF ${porEnviar ? 'pisca' : ''}" data-modo="sairF" title="Envia o pedido (cozinha / bar) e sai (tecla Esc)"><i>🚪</i>SAIR / REGISTAR</button>` : ''}<button class="chB chP" data-a="pagar" ${podePagar ? '' : 'disabled'}><i>💶</i>${cAt ? 'PAGAR ' + cAt : (nc > 1 ? 'PAGAR TUDO' : 'PAGAR')}</button><button class="chB chC" data-a="consulta" ${m.linhas.length ? '' : 'disabled'} title="Imprimir a conta"><i>🧾</i>CONTA</button></div><div class="chM">${V.modo === 'front' ? `<button class="chA" data-a="apagar" ${m.linhas.length ? '' : 'disabled'} title="Anular o artigo selecionado (ou o último)">🗑️ ANULAR</button>` : ''}<button class="chVolta" data-a="fecharConta" title="Voltar aos artigos">‹ VOLTAR</button><b>${esc(nomeMesa(V.mesa))}</b><span class="sub">${V.func ? esc(V.func.nome) + ' · ' : ''}${m.t0 && m.linhas.length ? 'aberta às ' + hhmm(m.t0) : 'conta nova'}</span></div></div>
   ${ctabs}<div class="corpoC">${ctV}<div class="linhas">${lh}</div></div>
   <button class="ab anularG" data-a="apagar" ${m.linhas.length ? '' : 'disabled'}>🗑️ ANULAR</button>
   <div class="tot">${dv ? `<div class="r"><span>Subtotal</span><span>${eur(sub)}</span></div><div class="r"><span>Desconto${m.desc.tipo === '%' ? ' ' + nq(m.desc.v) + '%' : ''}</span><span>−${eur(dv)}</span></div>` : ''}${cAt ? `<div class="r"><span>Mesa (todas as contas)</span><span>${eur(tot)}</span></div><div class="big"><span>CONTA ${cAt}</span><b>${eur(totC(cAt))}</b></div>` : `<div class="big"><span>TOTAL</span><b>${eur(tot)}</b></div>`}</div>
