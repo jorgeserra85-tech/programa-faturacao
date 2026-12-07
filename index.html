@@ -416,6 +416,7 @@ tr.anul td{opacity:.45;text-decoration:line-through}
 .hq{flex:0 0 auto;text-align:right;font-weight:700;max-width:34%}.hq small{display:block;font-weight:400;color:var(--mut);font-size:12px}
 .fp{align-items:center;gap:10px}
 /* ---------- diálogos ---------- */
+.barFixa{position:sticky;bottom:-18px;z-index:5;margin:12px -18px -18px;padding:12px 18px calc(12px + env(safe-area-inset-bottom,0px));background:#20262e;border-top:1px solid #3a4452;box-shadow:0 -8px 16px rgba(0,0,0,.35)}
 dialog{border:0;border-radius:16px;padding:18px;background:#20262e;color:var(--txt);width:min(460px,94vw);max-height:92vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.6)}
 dialog.lg{width:min(720px,96vw)}
 dialog.pagW{width:min(1100px,98vw);max-width:98vw;height:min(760px,96vh);max-height:96vh;padding:0;background:#3a3f46;border-radius:14px;overflow:hidden}
@@ -2911,7 +2912,7 @@ function editarRapido(p) {
     </div><div class="xc2">${t === 'art' ? impHtml(st.imp, 'x') : ''}
     <div class="fld" style="margin-top:12px">Cor</div><div class="chips">${CORES_BTN.map(c => `<button data-xc="${c}" style="background:${c};width:36px;height:36px;border-radius:8px;${c === st.cor ? 'outline:4px solid #fff;outline-offset:1px' : ''}"></button>`).join('')}</div>
     ${novo ? '' : `<div class="row" style="margin-top:14px"><button class="btn" data-xm="-1">◀ Mover</button><button class="btn" data-xm="1">Mover ▶</button><button class="btn" id="xoff">${p.off ? '👁️ Mostrar' : '🙈 Esconder'}</button>${t === 'art' ? '<button class="btn" id="xmais">⚙️ Mais (código, IVA, outros preços)</button>' : ''}<button class="btn red" id="xtir">Tirar do ecrã</button></div>`}
-    </div></div><div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" id="xx" style="font-size:18px;padding:12px 22px">Cancelar</button><button class="btn ok" id="xg" style="font-size:20px;padding:12px 30px">✔ Guardar</button></div>`;
+    </div></div><div class="row barFixa" style="justify-content:flex-end"><button class="btn" id="xx" style="font-size:18px;padding:12px 22px">Cancelar</button><button class="btn ok" id="xg" style="font-size:20px;padding:12px 30px">✔ Guardar</button></div>`;
     d.querySelectorAll('[data-xc]').forEach(b => b.onclick = () => { st.cor = b.dataset.xc; guardaCampos(); pinta(); });
     d.querySelectorAll('[data-xi]').forEach(b => b.onclick = () => { st.imp = mexeImp(st.imp, b.dataset.xi); guardaCampos(); pinta(); });
     const xm = d.querySelector('#xMeia'); if (xm) xm.onchange = () => { guardaCampos(); st.meiaOn = xm.checked; if (st.meiaOn && !num(campos.xp1) && ps[1] > 0) campos.xp1 = v(ps[1]); pinta(); setTimeout(() => { const i1 = d.querySelector('#xp1'); if (i1 && !i1.value) i1.focus(); }, 60); };
@@ -3588,7 +3589,7 @@ function editarArtigo(id) {
   <label class="fld">IVA<select id="ai">${[6, 13, 23].map(x => `<option value="${x}" ${+a.iva === x ? 'selected' : ''}>${x}%</option>`).join('')}</select></label>
   </div><div id="aImpBox"></div>
   <p class="muted" style="font-size:13px">${bs.length ? 'Tem botão em: ' + bs.map(b => esc((famPorId(b.fam) || {}).nome || '') + (b.pasta ? ' › ' + esc(nomeBtn(S.cat.prod.find(x => x.id === b.pasta) || {})) : '')).join(', ') + '.' : 'Ainda não tem botão em nenhum separador.'} Os botões mudam-se em 🖥️ Ecrã dos separadores.</p>
-  <div class="row" style="justify-content:space-between;margin-top:8px"><div>${novo ? '' : '<button class="btn red" id="ad">Apagar artigo</button>'}</div><div class="row"><button class="btn" id="ax">Cancelar</button><button class="btn pri" id="as">Guardar</button></div></div>`;
+  <div class="row barFixa" style="justify-content:space-between"><div>${novo ? '' : '<button class="btn red" id="ad">Apagar artigo</button>'}</div><div class="row"><button class="btn" id="ax">Cancelar</button><button class="btn pri" id="as">Guardar</button></div></div>`;
   const num = x => r2(parseFloat(String(x).replace(',', '.')) || 0);
   [0, 1, 2, 3, 4].forEach(k => { const sl = d.querySelector('#ar' + k); sl.onchange = async () => { if (sl.value !== '__novo') return; const n = await pedirTexto('Nome do preço', ''); if (n) { if (!nomesPreco().includes(n)) S.cat.nomesPreco = nomesPreco().concat([n]); const o = document.createElement('option'); o.textContent = n; sl.insertBefore(o, sl.lastElementChild); sl.value = n; } else sl.value = ''; }; });
   // caixa "Tem 1/2 dose": escolhe qual dos preços é a meia dose (muda o nome desse preço para "1/2 dose")
@@ -3640,7 +3641,7 @@ function editarFamilia(id) {
   <div class="g2" style="margin-top:10px;grid-template-columns:1fr 1fr"><label class="fld">IVA por omissão<select id="fi">${[6, 13, 23].map(x => `<option value="${x}" ${+f.iva === x ? 'selected' : ''}>${x}%</option>`).join('')}</select></label>
   <label class="fld">Botões por linha<select id="fco"><option value="">Automático</option>${[2, 3, 4, 5, 6, 7, 8].map(x => `<option value="${x}" ${+f.cols === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div>
   <label class="fld" style="margin-top:10px">Pedidos desta família imprimem em<select id="fim">${impressoras().map(x => `<option value="${x.id}" ${(f.imp || impressoras()[0].id) === x.id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}<option value="nao" ${f.imp === 'nao' ? 'selected' : ''}>Não imprime</option></select></label>
-  <div class="row" style="justify-content:space-between;margin-top:14px"><div>${novo ? '' : '<button class="btn red" id="fd">Apagar</button>'}</div><div class="row"><button class="btn" id="fx">Cancelar</button><button class="btn pri" id="fs">Guardar</button></div></div>`;
+  <div class="row barFixa" style="justify-content:space-between"><div>${novo ? '' : '<button class="btn red" id="fd">Apagar</button>'}</div><div class="row"><button class="btn" id="fx">Cancelar</button><button class="btn pri" id="fs">Guardar</button></div></div>`;
   let cor = f.cor;
   d.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { cor = b.dataset.c; d.querySelectorAll('[data-c]').forEach(x => x.style.outline = x === b ? '3px solid #fff' : ''); });
   d.querySelector('#fcc').oninput = e => { cor = e.target.value; };
