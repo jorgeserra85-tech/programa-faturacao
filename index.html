@@ -1261,8 +1261,10 @@ async function fecharDia() {
     const d = $('#dlg2'); d.className = 'lado';
     d.innerHTML = `<h2 style="margin-top:0">🚫 Não dá para fechar o dia</h2><p>Ainda há <b>${ab.length} mesa(s) aberta(s)</b>. Feche-as (pague ou anule) antes do fecho:</p>
       <div class="row" style="flex-wrap:wrap;gap:6px">${ab.map(id => `<span class="pill" style="font-size:16px;padding:6px 12px">${esc(nomeMesa(id))} · ${eur(totalM(S.mesas[id]))}</span>`).join('')}</div>
-      <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn pri" id="fdok" style="font-size:18px;padding:12px 26px">OK</button></div>`;
-    d.querySelector('#fdok').onclick = () => d.close(); abrirDlg(d); return;
+      <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:10px;margin-top:16px"><button class="btn" id="fdtd" style="font-size:17px;padding:12px 18px;background:#2f9e44;border-color:#2f9e44;color:#fff;font-weight:900">💶 Fechar todas como pagas a dinheiro · ${eur(ab.reduce((t, id) => t + totalM(S.mesas[id]), 0))}</button><button class="btn pri" id="fdok" style="font-size:18px;padding:12px 26px">OK</button></div>`;
+    d.querySelector('#fdok').onclick = () => d.close();
+    d.querySelector('#fdtd').onclick = async () => { d.close(); if (await fecharTodasDinheiro()) fecharDia(); };
+    abrirDlg(d); return;
   }
   if (!caixaAberta()) { toast('A caixa já está fechada. O fecho já foi feito.'); return; }
   if (!(await confirmar('Fechar o dia?', 'Imprime o fecho de caixa e fecha a caixa. Para trabalhar outra vez é preciso "Abrir caixa".', 'Fechar o dia'))) return;
@@ -2333,6 +2335,21 @@ async function pagar(mid = V.mesa, sel = null, contaN = 0, opts = {}) {
   };
   pinta(); abrirDlg(d);
 }
+// fecho do dia: todas as mesas abertas passam a pagas em dinheiro (um talão por mesa, sem imprimir)
+async function fecharTodasDinheiro() {
+  if (!(await exige('fecho'))) return false;
+  const ab = mesasAbertas();
+  const ocup = ab.filter(id => lockDe(id)), div = ab.filter(id => !lockDe(id) && S.mesas[id].div && S.mesas[id].div.pagos && Object.keys(S.mesas[id].div.pagos).length);
+  const ok = ab.filter(id => !ocup.includes(id) && !div.includes(id));
+  if (!ok.length) { toast('Não há mesas que se possam fechar assim' + (ocup.length ? ' (estão abertas noutro posto)' : '') + '.', 4000); return false; }
+  const tot = ok.reduce((t, id) => t + totalM(S.mesas[id]), 0);
+  if (!(await confirmar('Fechar ' + ok.length + ' mesa(s) como pagas a dinheiro?', ok.map(nomeMesa).join(', ') + ' · total ' + eur(tot) + '. Fica um talão de cada mesa (dinheiro), sem imprimir.' + (ocup.length ? ' Ficam de fora (abertas noutro posto): ' + ocup.map(nomeMesa).join(', ') + '.' : '') + (div.length ? ' Ficam de fora (conta dividida já com partes pagas): ' + div.map(nomeMesa).join(', ') + '.' : ''), 'Fechar todas'))) return false;
+  for (const id of ok) { const m = S.mesas[id]; if (!m || !m.linhas.length) continue; await fecharVenda(id, m, {m: 'dinheiro', imp: false}, 0, 0, null, 0, {lote: true}); }
+  registo('pagar', 'Fecho do dia: ' + ok.length + ' mesa(s) fechadas como pagas a dinheiro · ' + eur(tot));
+  if (ls.get('cxi_gaveta', true)) abrirGaveta(true);
+  toast('✔ ' + ok.length + ' mesa(s) fechadas a dinheiro · ' + eur(tot), 4000);
+  return !mesasAbertas().length;
+}
 async function fecharVenda(mid, m, st, ent, troco, sel, contaN, opts = {}) {
   const sub = subtotal(m), dv = descontoV(m), tot = r2(sub - dv), agora = Date.now();
   const id = uid();
@@ -2348,12 +2365,13 @@ async function fecharVenda(mid, m, st, ent, troco, sel, contaN, opts = {}) {
   Dados.guardarMesa(mid);
   if (!S.mesas[mid] && (V.tela === 'venda' || V.tela === 'pagto')) V.tela = 'mesas';
   V.sel = null; render();
-  if (st.m === 'dinheiro' && ls.get('cxi_gaveta', true)) abrirGaveta(true);
+  if (st.m === 'dinheiro' && ls.get('cxi_gaveta', true) && !opts.lote) abrirGaveta(true);
   v.num = await Dados.proxNum();
   Dados.guardarVenda(v);
   registo('pagar', 'Talão n.º ' + v.num + ' · ' + eur(v.total) + ' · ' + ({dinheiro: 'Dinheiro', mb: 'Multibanco', mbway: 'MB Way'}[st.m] || st.m) + (v.desc ? ' · desconto ' + eur(v.desc) : '') + (v.mesaNome && v.mesaNome !== nomeMesa(mid) ? ' (' + v.mesaNome.replace(nomeMesa(mid) + ' - ', '') + ')' : '') + (v.nif ? ' · NIF ' + v.nif : ''), {mesa: nomeMesa(mid)});
   if (st.imp) imprimirDocumento('talao', txtTalao(v, 'talao'));
   if (opts.parte != null && S.mesas[mid]) Dados.guardarMesa(mid);
+  if (opts.lote) return;
   toast('✔ Conta fechada · N.º ' + v.num + (troco ? ' · troco ' + eur(troco) : ''), 4000);
   depoisDeRegistar();
 }
