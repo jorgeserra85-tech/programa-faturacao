@@ -196,11 +196,18 @@ body.tPagto .top .sairF{display:none}
 .tot .big span{font-weight:700;font-size:18px}.tot .big b{font:700 30px "Bricolage Grotesque",serif;color:#fff}
 .acoes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px}
 /* PC: ANULAR grande debaixo do SAIR / REGISTAR (sai das ações de baixo) */
-.chA{flex:0 0 calc((100% - 16px) / 3);display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;align-self:center;min-height:46px;border:0;border-radius:12px;background:#f28c28;color:#fff;font-weight:900;font-size:16px;box-shadow:0 3px 0 #a85a12;margin:6px 0 2px}
+.chA{flex:0 0 calc((100% - 16px) / 3);display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;align-self:center;min-height:60px;border:0;border-radius:12px;background:#f28c28;color:#fff;font-weight:900;font-size:19px;box-shadow:0 3px 0 #a85a12;margin:6px 0 2px}
 .chA:disabled{opacity:.45}
 .venda .conta .acoes .ab[data-a="apagar"]{display:none}
 .venda .conta .acoes{grid-template-columns:repeat(2,1fr)}
 .venda .conta .acoes .ab:nth-child(5){grid-column:auto}
+.acoes .abKg{grid-column:1/-1!important;background:#f2c94c;color:#1b1f24;border-color:#f2c94c;font-weight:900;font-size:16px;min-height:52px;white-space:normal}
+@media (min-width:901px){
+  .venda .conta .acoes{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .venda .conta .acoes .ab:nth-child(n){grid-column:span 2;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:13px;padding:6px 2px;white-space:nowrap}
+  .venda .conta .acoes .ab.abG:nth-child(n){grid-column:span 3;min-height:60px;font-size:16px;font-weight:900}
+  .venda .conta .acoes .ab.abKg{grid-column:1/-1!important;font-size:15px;min-height:48px}
+}
 .ab{background:#2c3541;border:1px solid #3b4654;border-radius:10px;padding:12px 6px;font-weight:700;font-size:15px;min-height:50px}
 .ab:disabled{opacity:.4}
 .ab.pagar{grid-column:span 3;background:var(--ok);border-color:var(--ok);color:#fff;font-size:20px;min-height:62px}
@@ -1524,8 +1531,8 @@ function telaVenda() {
   ${ctabs}<div class="corpoC">${ctV}<div class="linhas">${lh}</div></div>
   <button class="ab anularG" data-a="apagar" ${m.linhas.length ? '' : 'disabled'}>🗑️ ANULAR</button>
   <div class="tot">${dv ? `<div class="r"><span>Subtotal</span><span>${eur(sub)}</span></div><div class="r"><span>Desconto${m.desc.tipo === '%' ? ' ' + nq(m.desc.v) + '%' : ''}</span><span>−${eur(dv)}</span></div>` : ''}${cAt ? `<div class="r"><span>Mesa (todas as contas)</span><span>${eur(tot)}</span></div><div class="big"><span>CONTA ${cAt}</span><b>${eur(totC(cAt))}</b></div>` : `<div class="big"><span>TOTAL</span><b>${eur(tot)}</b></div>`}</div>
-  <div class="acoes"><button class="ab" data-a="mensagem" ${V.sel ? '' : 'disabled'}>✏️ Mensagem</button><button class="ab rd" data-a="apagar" ${m.linhas.length ? '' : 'disabled'}>🗑️ Anular</button><button class="ab" data-a="desc" ${m.linhas.length ? '' : 'disabled'}>€ Desconto</button>
-  <button class="ab" data-a="mudar" ${m.linhas.length ? '' : 'disabled'}>⇄ Transferir</button><button class="ab" data-a="parcial" ${m.linhas.length ? '' : 'disabled'}>✂️ Pagamento parcial</button></div></div></div>
+  <div class="acoes"><button class="ab abG" data-a="mensagem" ${V.sel ? '' : 'disabled'}>✏️ Mensagem</button><button class="ab rd" data-a="apagar" ${m.linhas.length ? '' : 'disabled'}>🗑️ Anular</button><button class="ab abG" data-a="precoMan" ${m.linhas.length ? '' : 'disabled'}>✍️ Preço manual</button><button class="ab" data-a="desc" ${m.linhas.length ? '' : 'disabled'}>€ Desconto</button>
+  <button class="ab" data-a="mudar" ${m.linhas.length ? '' : 'disabled'}>⇄ Transferir</button><button class="ab" data-a="parcial" ${m.linhas.length ? '' : 'disabled'} title="Pagamento parcial">✂️ Parcial</button>${(() => { const ls = linhaSel(); return ls && ls.un === 'kg' ? `<button class="ab abKg" data-a="repesar">⚖️ Repetir leitura balança · ${esc(ls.nome)}</button>` : ''; })()}</div></div></div>
   ${V.verConta ? '<div class="contaFundo" data-a="fecharConta"></div>' : ''}
   <button class="contaBtn" data-a="verConta">🧾 ${m.linhas.length} · ${eur(tot)}</button>`;
 }
@@ -1788,6 +1795,26 @@ const ACOES = {
   async qtd() { const v = await pedirNumero({titulo: 'Quantidade do próximo artigo', decimal: false, valor: V.mult}); if (v && v > 0) { V.mult = Math.min(999, Math.round(v)); render(); } },
   editar() { editarLinha(); },
   mensagem() { escreverMensagem(); },
+  // preço manual do artigo selecionado (ou do último)
+  async precoMan() {
+    const m = mesa(V.mesa); if (!m || !m.linhas.length) return;
+    let l = linhaSel(); if (!l) { const ls_ = nContas(m) > 1 && V.conta > 0 ? linhasConta(m, V.conta) : m.linhas; l = ls_[ls_.length - 1]; } if (!l) return;
+    if (!(await exige('preco'))) return;
+    const v = await pedirNumero({titulo: 'Preço manual — ' + (meiaDe(l) ? '1/2 ' + meiaDe(l) : l.nome), valor: l.preco, sufixo: l.un === 'kg' ? '€/kg' : '€', decimal: true, info: 'Preço atual ' + eur(l.preco) + (l.un === 'kg' ? '/kg' : '') + ' · ' + nq(l.qtd) + (l.un === 'kg' ? ' kg' : ' un.')});
+    if (v == null) return;
+    registo('preco', l.nome + ': ' + eur(l.preco) + ' → ' + eur(r2(v)) + ' (preço manual)', {mesa: nomeMesa(V.mesa)});
+    l.preco = r2(v); V.sel = l.id; m.tu = Date.now(); Dados.guardarMesa(V.mesa); render();
+  },
+  // artigo ao kg (ex.: leitão): volta a pesar — muda só o peso na conta, não volta a sair na cozinha
+  async repesar() {
+    const m = mesa(V.mesa), l = linhaSel(); if (!m || !l || l.un !== 'kg') return;
+    const kg = await pedirNumero({titulo: '⚖️ ' + l.nome + ' — nova leitura da balança', valor: l.qtd, sufixo: 'kg', decimal: true, info: 'Peso atual ' + nq(l.qtd) + ' kg · ' + eur(l.preco) + '/kg'});
+    if (!(kg > 0)) return;
+    const env = (l.env || 0) > 0;
+    registo('preco', l.nome + ': peso ' + nq(l.qtd) + ' kg → ' + nq(kg) + ' kg (repetiu leitura da balança)', {mesa: nomeMesa(V.mesa)});
+    l.qtd = r2(kg); if (env) l.env = l.qtd;
+    m.tu = Date.now(); Dados.guardarMesa(V.mesa); render(); toast('⚖️ ' + l.nome + ': ' + nq(l.qtd) + ' kg = ' + eur(l.qtd * l.preco), 2500);
+  },
   async apagar() {
     const m = mesa(V.mesa); if (!m || !m.linhas.length) return;
     const ultima = () => { const ls_ = nContas(m) > 1 && V.conta > 0 ? linhasConta(m, V.conta) : m.linhas; return ls_[ls_.length - 1]; };
