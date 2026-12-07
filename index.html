@@ -1166,7 +1166,11 @@ async function fecharDia() {
 }
 function abrirMesa(id) {
   if (!caixaAberta() && V.modo === 'front' && !(S.mesas[id] && S.mesas[id].linhas && S.mesas[id].linhas.length)) { toast('🔒 A caixa está fechada. Abra a caixa no Backoffice.', 4000); return; }
-  V.conta = 1; V.mesa = id; V.pasta = null; V.sel = null; V.mult = 1; V.meia = false; V.pesq = ''; V.verConta = false; V.acao = null; V.tela = 'venda'; render(); }
+  V.conta = 1; V.mesa = id; V.pasta = null; V.mult = 1; V.meia = false; V.pesq = ''; V.verConta = false; V.acao = null; V.tela = 'venda';
+  // ao abrir a mesa fica logo selecionado o último artigo lançado (e visível)
+  const ls_ = ((S.mesas[id] || {}).linhas || []); V.sel = ls_.length ? ls_[ls_.length - 1].id : null;
+  render();
+  const sl = document.querySelector('.ln.sel'); if (sl) sl.scrollIntoView({block: 'nearest'}); }
 async function botao(id) {
   const b = BOTOES.find(x => x.id === id); if (!b) return;
   if (b.mesa) { V.acao = V.acao === id ? null : id; render(); return; }
