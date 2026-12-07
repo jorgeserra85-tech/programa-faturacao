@@ -2583,6 +2583,14 @@ function txtTalao(v, tipo) {
   return acabarDoc(out.filter((x, i) => !(x === '\x02' + pts && out[i - 1] === '\x02' + pts)), dc);
 }
 // nome no talão da cozinha: meia dose como "(1/2) Espetada"
+// quantidade + artigo para a cozinha / bar: meias e quartos saem em fração (1/2 Leitao, 2/2 Leitao, 1/4 Leitao, 3/4 Leitao)
+function qtdNomeCoz(l, q) {
+  const n = String((l.nc || l.nome) || ''), b = meiaDe({...l, nome: n});
+  if (b && Number.isInteger(+q)) return q + '/2 ' + b.replace(/\s*\bdoses?\b/gi, '').trim();
+  const r = l.un !== 'kg' && !l.dg && (/^(?:1\/4|¼)(?: de)?(?: dose)?\s+(.+)$/i.exec(n) || /^(.+?)\s*\((?:1\/4|¼)(?: dose)?\)$/i.exec(n));
+  if (r && Number.isInteger(+q)) return q + '/4 ' + r[1].replace(/\s*\bdoses?\b/gi, '').trim();
+  return nq(q) + (l.un === 'kg' ? 'kg' : '') + ' ' + nomeCoz(l);
+}
 function nomeCoz(l) { if (l.nc) l = {...l, nome: l.nc}; const b = meiaDe(l); return (b ? '(1/2) ' + b : String(l.nome)).replace(/\s*\bdoses?\b/gi, '').replace(/\s{2,}/g, ' ').trim(); }
 // Talão de ANULAÇÃO para a cozinha / bar: artigos que já tinham ido e foram retirados
 function txtAnulacao(m, itens) {
@@ -2591,7 +2599,7 @@ function txtAnulacao(m, itens) {
   wrapT(String(da.titulo || 'ANULACAO PEDIDO').toUpperCase(), h).forEach(x => out.push(B + x)); out.push(P + '-'.repeat(C));
   out.push(B + nm.slice(0, h - hr.length - 1).padEnd(h - hr.length) + hr);
   out.push(P + '-'.repeat(C));
-  itens.forEach(({l, q}) => wrapT(nq(q) + (l.un === 'kg' ? 'kg' : '') + ' ' + nomeCoz(l), h).forEach((x, k) => out.push(B + (k ? '  ' : '') + x)));
+  itens.forEach(({l, q}) => wrapT(qtdNomeCoz(l, q), h).forEach((x, k) => out.push(B + (k ? '  ' : '') + x)));
   if (da.func && opAtual()) { out.push(P + '-'.repeat(C)); out.push(P + ascii(opAtual())); }
   return acabarDoc(out, dc);
 }
@@ -2616,7 +2624,7 @@ function txtCozinha(m, novas, dest) {
   // agrupado por família, pela ordem dos separadores
   const vistos = new Set();
   novas = novas.filter(l => { if (!l.dg) return true; if (vistos.has(l.dg)) return false; vistos.add(l.dg); return true; }).map(l => l.dg ? {...l, nome: l.dn || l.nome, qtd: l.dq || 1, env: 0} : l);
-  const linha = l => { const q = l.qtd - (l.env || 0); wrapT(nq(q) + (l.un === 'kg' ? 'kg' : '') + ' ' + nomeCoz(l) + (dc.precos ? ' ' + n2(q * l.preco) : ''), W).forEach((x, k) => L(AL + (k ? '  ' : '') + x)); if (l.nota) wrapT('>> ' + l.nota, W).forEach(x => L(AL + x)); };   // mensagem do mesmo tamanho que o artigo
+  const linha = l => { const q = l.qtd - (l.env || 0); wrapT(qtdNomeCoz(l, q) + (dc.precos ? ' ' + n2(q * l.preco) : ''), W).forEach((x, k) => L(AL + (k ? '  ' : '') + x)); if (l.nota) wrapT('>> ' + l.nota, W).forEach(x => L(AL + x)); };   // mensagem do mesmo tamanho que o artigo
   if (dc.familias) fams().concat([{id: null}]).forEach(f => {
     const ls_ = novas.filter(l => f.id ? l.fam === f.id : !famPorId(l.fam)); if (!ls_.length) return;
     if (f.nome) L(P + '[' + ascii(f.nome.toUpperCase()) + ']');
