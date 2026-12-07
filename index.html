@@ -1151,7 +1151,10 @@ const BOTOES = [
   {id: 'sair', ic: '🚪', t: 'Sair', d: 'Termina a sessão (para outro funcionário entrar).'}
 ];
 const BOT_PADRAO = ['consulta', 'pagar', 'parcial', 'transferir', 'gaveta', 'especiais', 'painel'];
-function botoesAtivos() { let l = Array.isArray(S.cat.botoes) ? S.cat.botoes : BOT_PADRAO;
+// botões da barra lateral: cada funcionário pode ter os seus (Gestão › Funcionários › 🔘 Botões); senão usa os de todos
+function botoesAtivos(fid) {
+  const id = fid !== undefined ? fid : (V.func && V.func.id), f = id && (S.cat.func || []).find(x => x.id === id);
+  let l = f && Array.isArray(f.botoes) ? f.botoes : Array.isArray(S.cat.botoes) ? S.cat.botoes : BOT_PADRAO;
   // se o Balcão / Take-away ainda tiver conta aberta, o botão aparece até a conta ser fechada
   ['take', 'balcao'].forEach(id => { if (!l.includes(id) && S.mesas[id] && S.mesas[id].linhas.length) l = [id, ...l]; });
   return l.map(id => BOTOES.find(b => b.id === id)).filter(Boolean); }
@@ -3168,12 +3171,15 @@ function telaGestao() {
   } else if (V.gTab === 'func') {
     const fl = Array.isArray(S.cat.func) ? S.cat.func : [], sa = sairApos();
     corpo = `<div class="card"><h3>Funcionários</h3><p class="muted" style="margin-top:0">No frontoffice, cada funcionário entra com a sua password (só algarismos, para o teclado do ecrã). O nome fica nos talões, nos pedidos e nas vendas. ${fl.length ? '' : '<b>Enquanto não houver funcionários, o frontoffice abre sem password.</b>'}</p>
-    ${fl.map(f => `<div class="blin" style="${f.off ? 'opacity:.5' : ''}"><span style="font-size:22px">👤</span><b style="flex:1">${esc(f.nome)}${f.off ? ' <span class="pill">desativado</span>' : ''} <small class="muted" style="font-weight:400">· ${PERMS.filter(([k, , dft]) => ((f.perm || {})[k] != null ? f.perm[k] : dft)).length}/${PERMS.length} permissões</small></b><button class="btn sm" data-fu="nome:${f.id}">Nome</button><button class="btn sm" data-fu="pin:${f.id}">Password</button><button class="btn sm" data-fu="perm:${f.id}">🔑 Permissões</button><button class="btn sm" data-fu="lado:${f.id}" title="De que lado do ecrã fica a conta (na caixa)">${f.lado === 'esq' ? '◧ Conta à esquerda' : 'Conta à direita ◨'}</button><button class="btn sm" data-fu="saida:${f.id}" title="No PC: o que acontece depois de registar / sair da mesa">${esc((SAIDAS.find(x => x[0] === (f.saida || 'aberto')) || SAIDAS[0])[1])}</button><button class="btn sm" data-fu="off:${f.id}">${f.off ? 'Ativar' : 'Desativar'}</button><button class="btn sm red" data-fu="del:${f.id}">Apagar</button></div>`).join('') || '<p class="muted">Ainda não há funcionários.</p>'}
+    ${fl.map(f => `<div class="blin" style="${f.off ? 'opacity:.5' : ''}"><span style="font-size:22px">👤</span><b style="flex:1">${esc(f.nome)}${f.off ? ' <span class="pill">desativado</span>' : ''} <small class="muted" style="font-weight:400">· ${PERMS.filter(([k, , dft]) => ((f.perm || {})[k] != null ? f.perm[k] : dft)).length}/${PERMS.length} permissões</small></b><button class="btn sm" data-fu="nome:${f.id}">Nome</button><button class="btn sm" data-fu="pin:${f.id}">Password</button><button class="btn sm" data-fu="perm:${f.id}">🔑 Permissões</button><button class="btn sm" data-fu="bot:${f.id}" title="Botões da barra lateral deste funcionário">🔘 Botões${Array.isArray(f.botoes) ? ' ★' : ''}</button><button class="btn sm" data-fu="lado:${f.id}" title="De que lado do ecrã fica a conta (na caixa)">${f.lado === 'esq' ? '◧ Conta à esquerda' : 'Conta à direita ◨'}</button><button class="btn sm" data-fu="saida:${f.id}" title="No PC: o que acontece depois de registar / sair da mesa">${esc((SAIDAS.find(x => x[0] === (f.saida || 'aberto')) || SAIDAS[0])[1])}</button><button class="btn sm" data-fu="off:${f.id}">${f.off ? 'Ativar' : 'Desativar'}</button><button class="btn sm red" data-fu="del:${f.id}">Apagar</button></div>`).join('') || '<p class="muted">Ainda não há funcionários.</p>'}
     <div class="row" style="margin-top:12px"><button class="btn pri" data-g="novoFunc">＋ Novo funcionário</button></div></div>
     <div class="card"><h3>Depois de registar / sair da mesa</h3><p class="muted" style="margin:0">No <b>PC</b>, cada funcionário tem o seu botão (na lista acima): <b>🖥️ Fica sempre aberto</b> nas mesas · <b>⏱️ Aberto só 2 min</b> (depois volta à password) · <b>🔒 Sai logo para a password</b>. O SAIR no ecrã das mesas volta sempre à password.<br>Nos <b>telemóveis</b> fica sempre aberto e o SAIR mostra o ecrã "deslize para entrar".<br>Se um pedido ficar a meio <b>4 minutos</b> sem mexer, é enviado para a cozinha/bar e sai da mesa (em todos os aparelhos).</p></div>`;
   } else if (V.gTab === 'bot') {
-    const at = botoesAtivos(), resto = BOTOES.filter(b => !at.includes(b));
-    corpo = `<div class="g2" style="align-items:start"><div class="card"><h3>Na barra lateral (por esta ordem)</h3>${at.map((b, i) => `<div class="blin"><span style="font-size:22px;width:32px;text-align:center">${b.ic}</span><b style="flex:1">${esc(b.t)}</b><button class="btn sm" data-bu="${b.id}" ${i ? '' : 'disabled'}>▲</button><button class="btn sm" data-bd="${b.id}" ${i < at.length - 1 ? '' : 'disabled'}>▼</button><button class="btn sm red" data-br="${b.id}">Retirar</button></div>`).join('') || '<p class="muted">Nenhum botão. Acrescente da lista ao lado.</p>'}</div>
+    const fl = (S.cat.func || []).filter(x => !x.off); if (V.bFunc && !fl.some(x => x.id === V.bFunc)) V.bFunc = '';
+    const fb = fl.find(x => x.id === V.bFunc), at = botoesAtivos(V.bFunc || ''), resto = BOTOES.filter(b => !at.includes(b));
+    corpo = `<div class="card"><h3 style="margin-top:0">Botões de quem?</h3><div class="row" style="flex-wrap:wrap;gap:6px"><button class="btn ${!V.bFunc ? 'pri' : ''}" data-bf="">👥 Todos (padrão)</button>${fl.map(x => `<button class="btn ${V.bFunc === x.id ? 'pri' : ''}" data-bf="${x.id}">👤 ${esc(x.nome)}${Array.isArray(x.botoes) ? ' ★' : ''}</button>`).join('')}</div>
+    <p class="muted" style="margin:8px 0 0">${fb ? (Array.isArray(fb.botoes) ? `<b>${esc(fb.nome)}</b> tem os seus próprios botões (★). <button class="btn sm" data-g="botFuncPadrao">Voltar a usar os botões de todos</button>` : `<b>${esc(fb.nome)}</b> usa os botões de todos. Se mudar aqui, passa a ter os seus próprios.`) : 'Estes são os botões de todos os funcionários que não têm os seus próprios (★).'}</p></div>
+    <div class="g2" style="align-items:start"><div class="card"><h3>Na barra lateral${fb ? ' de ' + esc(fb.nome) : ''} (por esta ordem)</h3>${at.map((b, i) => `<div class="blin"><span style="font-size:22px;width:32px;text-align:center">${b.ic}</span><b style="flex:1">${esc(b.t)}</b><button class="btn sm" data-bu="${b.id}" ${i ? '' : 'disabled'}>▲</button><button class="btn sm" data-bd="${b.id}" ${i < at.length - 1 ? '' : 'disabled'}>▼</button><button class="btn sm red" data-br="${b.id}">Retirar</button></div>`).join('') || '<p class="muted">Nenhum botão. Acrescente da lista ao lado.</p>'}</div>
     <div class="card"><h3>Acrescentar</h3>${resto.map(b => `<div class="blin"><span style="font-size:22px;width:32px;text-align:center">${b.ic}</span><span style="flex:1"><b>${esc(b.t)}</b><br><small class="muted">${esc(b.d)}</small></span><button class="btn sm pri" data-ba="${b.id}">＋ Pôr</button></div>`).join('') || '<p class="muted">Já estão todos na barra.</p>'}
     <div class="row" style="margin-top:12px"><button class="btn" data-g="botPadrao">Repor botões de origem</button></div></div></div>
     <p class="muted">Os botões com mesa (Imprimir conta, Pagar mesa, Parcial, Transferir…) funcionam assim: toque no botão e depois na mesa.</p>`;
@@ -3288,6 +3294,7 @@ function ligarGestao() {
     const [ac, id] = b.dataset.fu.split(':'), f = (S.cat.func || []).find(x => x.id === id); if (!f) return;
     if (ac === 'nome') { const n = await pedirTexto('Nome do funcionário', f.nome); if (!n) return; f.nome = n; }
     else if (ac === 'perm') { return editarPermissoes(f); }
+    else if (ac === 'bot') { V.gTab = 'bot'; V.bFunc = f.id; render(); scrollTo(0, 0); return; }
     else if (ac === 'lado') { f.lado = f.lado === 'esq' ? 'dir' : 'esq'; toast(f.nome + ': a conta passa a ficar à ' + (f.lado === 'esq' ? 'esquerda' : 'direita') + '.'); }
     else if (ac === 'saida') { const i = SAIDAS.findIndex(x => x[0] === (f.saida || 'aberto')); f.saida = SAIDAS[(i + 1) % SAIDAS.length][0]; toast(f.nome + ' (no PC): ' + SAIDAS.find(x => x[0] === f.saida)[1].replace(/^\S+\s/, '') + '.', 3500); }
     else if (ac === 'pin') { const h = await novaPassFunc(f.id); if (!h) return; f.pin = h; toast('Password mudada.'); }
@@ -3304,7 +3311,9 @@ function ligarGestao() {
   document.querySelectorAll('[data-np]').forEach(b => b.onclick = () => { const l = nomesPreco().slice(); l.splice(+b.dataset.np, 1); S.cat.nomesPreco = l; Dados.guardarCat(); render(); });
   const lg = $('#lgav'); if (lg) lg.onchange = () => { ls.set('cxi_gaveta', lg.checked); toast('Guardado neste aparelho.'); };
   ligarEditorSala();
-  const setBot = l => { S.cat.botoes = l; Dados.guardarCat(); render(); }, ids = () => botoesAtivos().map(b => b.id);
+  const fAlvo = () => V.bFunc && (S.cat.func || []).find(x => x.id === V.bFunc);
+  const setBot = l => { const f = fAlvo(); if (f) f.botoes = l; else S.cat.botoes = l; Dados.guardarCat(); render(); }, ids = () => botoesAtivos(V.bFunc || '').map(b => b.id).filter(id => !(['take', 'balcao'].includes(id) && !(fAlvo() ? (fAlvo().botoes || []) : (S.cat.botoes || BOT_PADRAO)).includes(id)));
+  document.querySelectorAll('[data-bf]').forEach(b => b.onclick = () => { V.bFunc = b.dataset.bf; render(); });
   document.querySelectorAll('[data-ba]').forEach(b => b.onclick = () => setBot(ids().concat(b.dataset.ba)));
   document.querySelectorAll('[data-br]').forEach(b => b.onclick = () => setBot(ids().filter(x => x !== b.dataset.br)));
   document.querySelectorAll('[data-bu],[data-bd]').forEach(b => b.onclick = () => { const l = ids(), id = b.dataset.bu || b.dataset.bd, i = l.indexOf(id), j = i + (b.dataset.bu ? -1 : 1); if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; setBot(l); });
@@ -3322,7 +3331,8 @@ function ligarGestao() {
     async ecPasta() { const n = await pedirTexto('Nome da pasta', ''); if (!n) return; const b = novoBotao('pasta', {nome: n, cor: '#a9bed9'}); V.eBtn = b && b.id; render(); },
     ecMsg() { const b = novoBotao('msg', {nome: 'Mensagens', cor: '#a9bed9'}); V.eBtn = b && b.id; render(); },
     ecDesc() { const b = novoBotao('desc', {nome: 'Desconto', cor: '#46d84c'}); V.eBtn = b && b.id; render(); },
-    botPadrao() { S.cat.botoes = BOT_PADRAO.slice(); Dados.guardarCat(); render(); },
+    botPadrao() { const f = V.bFunc && (S.cat.func || []).find(x => x.id === V.bFunc); if (f) f.botoes = BOT_PADRAO.slice(); else S.cat.botoes = BOT_PADRAO.slice(); Dados.guardarCat(); render(); },
+    botFuncPadrao() { const f = V.bFunc && (S.cat.func || []).find(x => x.id === V.bFunc); if (f) { delete f.botoes; Dados.guardarCat(); render(); toast(f.nome + ' volta a usar os botões de todos.'); } },
     ...ACOES_SALA,
     novaFam() { editarFamilia(null); },
     docTeste() { imprimirDocumento(V.dDoc, previaDoc(V.dDoc)); },
