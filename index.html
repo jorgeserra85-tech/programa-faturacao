@@ -195,6 +195,7 @@ body.tPagto .top .sairF{display:none}
 .tot .big{display:flex;justify-content:space-between;align-items:baseline;margin-top:2px}
 .tot .big span{font-weight:700;font-size:18px}.tot .big b{font:700 30px "Bricolage Grotesque",serif;color:#fff}
 .acoes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px}
+@media (max-width:900px){.tb.boSair{order:-1;background:#e02424!important;border-color:#e02424!important;color:#fff!important;font-weight:900}.tb.boSair .tl{display:inline!important}}
 .lkT{display:block;margin-top:2px;padding:2px 6px;border-radius:8px;background:#1d2633;color:#ffd166;font-size:12px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 #semLig{position:fixed;inset:0;z-index:9999;background:rgba(20,26,34,.96);display:flex;align-items:center;justify-content:center;text-align:center;color:#fff;padding:20px}
 #semLig h2{font-size:28px;margin:8px 0;color:#ffb4ab}#semLig p{font-size:18px}
@@ -299,7 +300,9 @@ body.tPainel .top .sairF{display:none}
   .lateral{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:2px solid #000}
   .lb{flex:0 0 auto;border-bottom:0;border-right:1px solid #3a424d;flex-direction:column;gap:3px;font-size:11px;padding:8px 10px;text-align:center;min-width:86px}
   .lb .li{font-size:22px}
-  .salaC{overflow:auto}.planoW{display:none}.listaM{display:grid}
+  .salaC{overflow:hidden;display:flex;flex-direction:column}.planoW{display:flex;flex:1;min-height:0;padding:4px 0 6px}.listaM{display:none}
+  .pm .pn{position:static;font-size:16px;min-width:0;height:auto;padding:1px 6px;margin:0 0 1px}.pm .pv{font-size:11px;line-height:1.1;text-align:center}.pm .pt{display:none}
+  .pm .lkT{font-size:9px;padding:1px 3px;margin:1px 0 0}
   .edW{grid-template-columns:1fr}
   .edW .planoW{display:flex!important;height:46vh!important}
   .edt3{grid-template-columns:1fr 1fr!important}.edt3>:first-child{grid-column:1/-1}
@@ -1379,7 +1382,7 @@ function telaBack() {
    ${t('fila', '🧾', 'Talões pendentes', 'Talões à espera de imprimir no PC da caixa — cancelar ou eliminar.')}
    ${t('def', '🔧', 'Definições', 'Dados da loja, impressão, PIN e cópias de segurança.')}
    ${t('caixa', '🍽️', 'Ir para a caixa', 'Abrir mesas e vender sem sair do backoffice.')}
-   ${t('sair', '🔓', 'Sair do backoffice', 'Volta ao frontoffice dos funcionários.')}
+
   </div></div></div>`;
 }
 
@@ -1546,7 +1549,7 @@ function topo(naMesas) {
   const t = (k, l) => { const [ic, ...tx] = l.split(' '); return `<button class="tb ${V.tela === k || (k === 'mesas' && V.tela === 'venda') ? 'on' : ''}" data-tela="${k}">${ic}<span class="tl"> ${tx.join(' ')}</span></button>`; };
   const tag = V.modo === 'back' ? '<span class="modoTag b">BACKOFFICE</span>' : '<span class="modoTag f">FRONTOFFICE</span>';
   const nav = V.modo === 'back'
-    ? `${t('back', '🏠 Backoffice')}${t('editar', '✏️ Editar')}${t('vendas', '📊 Vendas')}${t('hist', '🕑 Histórico')}${t('gestao', '⚙️ Gestão')}${t('mesas', '🍽️ Caixa')}<button class="tb" data-modo="sair" title="Sair do backoffice">🔓<span class="tl"> Sair</span></button>`
+    ? `${t('back', '🏠 Backoffice')}${t('editar', '✏️ Editar')}${t('vendas', '📊 Vendas')}${t('hist', '🕑 Histórico')}${t('gestao', '⚙️ Gestão')}${t('mesas', '🍽️ Caixa')}<button class="tb boSair" data-modo="sair" title="Sair do backoffice">🔓<span class="tl"> Sair</span></button>`
     : `${V.func ? `<button class="tb" data-modo="trocar" title="Trocar de funcionário"><span class="fchip" style="padding:0;background:none">👤 ${esc(V.func.nome)}</span></button>` : ''}${t('mesas', '🍽️ Mesas')}<button class="tb bo" data-modo="back" title="Backoffice (PIN)">🔒<span class="tl"> Backoffice</span></button><button class="tb sairF ${porEnviarAgora() ? 'pisca' : ''}" data-modo="sairF" title="Sair (tecla Esc)">🚪<span class="tl"> SAIR</span></button>`;
   let navT = nav;
   if (naMesas === true && V.modo === 'front') {
@@ -1565,7 +1568,17 @@ function telaMesas() {
   const bts = botoesAtivos().map(b => { const esp = (b.id === 'balcao' || b.id === 'take') && aberta(b.id); return `<button class="lb ${V.acao === b.id ? 'on' : ''}" data-bt="${b.id}"><span class="li">${b.ic}</span><span>${esc(b.t)}${esp ? `<small>conta aberta</small>` : ''}</span></button>`; }).join('');
   const setAtual = sl.setores.find(s => s.id === V.setor) || sl.setores[0];
   const st = `<div class="setores">${sl.setores.length > 1 ? sl.setores.map(s => { const n = sl.mesas.filter(m => m.setor === s.id && aberta(m.id)).length; return `<button class="tb ${s.id === V.setor ? 'on' : ''}" data-setor="${s.id}">${esc(s.nome)}${n ? ' · ' + n : ''}</button>`; }).join('') : ''}</div>`;
-  const ms = sl.mesas.filter(m => m.setor === V.setor);
+  let ms = sl.mesas.filter(m => m.setor === V.setor);
+  // telemóvel: a planta é a mesma do PC, mas cada mesa alarga para os lados (até metade do espaço livre ao vizinho), para não ficar tão estreita
+  if (innerWidth <= 700 && ms.length > 1) {
+    const sobY = (a, b) => a.y < b.y + b.h + 2 && b.y < a.y + a.h + 2;
+    ms = ms.map(m => {
+      let gE = Infinity, gD = Infinity;
+      ms.forEach(n => { if (n === m || !sobY(m, n)) return; if (n.x + n.w <= m.x) gE = Math.min(gE, m.x - (n.x + n.w)); else if (n.x >= m.x + m.w) gD = Math.min(gD, n.x - (m.x + m.w)); });
+      const cap = m.w * 0.7, e = Math.max(0, Math.min(cap, gE / 2 - 1)), d = Math.max(0, Math.min(cap, gD / 2 - 1));
+      return {...m, x: m.x - e, w: m.w + e + d};
+    });
+  }
   // esticar: o conjunto das mesas ocupa a área toda (margem pequena à volta)
   const bx0 = Math.min(...ms.map(m => m.x)), by0 = Math.min(...ms.map(m => m.y)), bx1 = Math.max(...ms.map(m => m.x + m.w)), by1 = Math.max(...ms.map(m => m.y + m.h));
   const MG = 2.5, sx = ms.length ? (100 - 2 * MG) / Math.max(1, bx1 - bx0) : 1, sy = ms.length ? (100 - 2 * MG) / Math.max(1, by1 - by0) : 1;
