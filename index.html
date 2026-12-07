@@ -491,6 +491,14 @@ dialog h2{font-size:22px;margin-bottom:10px}
 .anularG{display:none}
 .famX{display:none}
 .mTopo{display:none}
+.mLupa,.pesqX{display:none}
+@media (max-width:900px){
+  .venda:has(.mTopo) .pesq{display:none}
+  .venda:has(.mTopo) .pesq.aberta{display:flex}
+  .venda:has(.mTopo) .pesqX{display:block;border:0;border-radius:8px;background:#3a4452;color:#fff;font-size:20px;font-weight:900;padding:0 14px}
+  .venda:has(.mTopo) .mLupa{display:flex;align-items:center;justify-content:center;font-size:26px;background:#2b313a;border:0;color:#fff}
+  .venda:has(.mTopo) .mLupa.on{background:#f28c28}
+}
 
 /* ---------- impressão (impressora do sistema, 80 mm) ---------- */
 #printArea{display:none}
@@ -527,8 +535,8 @@ dialog h2{font-size:22px;margin-bottom:10px}
   .chM .sub{text-align:center;min-width:0}
   .chM b{grid-column:2;grid-row:1}
   .famX{display:none!important}
-  .mTopo{grid-column:1/-1;display:grid;grid-template-columns:27% repeat(3,minmax(0,1fr));grid-auto-rows:40px;gap:2px;padding:4px;background:#2b313a}
-  .mTopo .fam{height:auto;font-size:12px;padding:3px 5px;border-radius:3px;display:flex;align-items:center}
+  .mTopo{grid-column:1/-1;display:grid;grid-template-columns:27% repeat(3,minmax(0,1fr));grid-auto-rows:50px;gap:3px;padding:4px;background:#2b313a}
+  .mTopo .fam{height:auto;font-size:14px;font-weight:900;padding:3px 5px;border-radius:3px;display:flex;align-items:center}
   .mTopo .mSair{grid-row:1/span 3;grid-column:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:12px;font-size:30px;padding:4px;margin:0 3px 0 0}
   .mTopo .mSair .tl{font-size:18px;letter-spacing:.5px}
   .venda:has(.mTopo) .centro .fams{display:none}
@@ -1652,8 +1660,8 @@ function telaVenda() {
   }).join('') : `<div class="vazio" style="color:var(--mut)">${cAt && m.linhas.length ? 'A conta ' + cAt + ' está vazia. Toque nos artigos para os pôr nesta conta.' : 'Toque nos artigos para os adicionar.'}</div>`;
   const totPagar = cAt ? totC(cAt) : tot, podePagar = cAt ? linhasConta(m, cAt).length : m.linhas.length;
   const fx = V.func && (S.cat.func || []).find(x => x.id === V.func.id), ladoE = fx && fx.lado === 'esq';
-  return `<div class="venda ${ladoE ? 'cEsq' : ''}">${V.modo === 'front' ? `<div class="mTopo"><button class="tb sairF mSair ${porEnviar ? 'pisca' : ''}" data-modo="sairF" title="Sair">🚪<span class="tl">SAIR</span></button>${fh}</div>` : ''}<div class="mult"><div class="vis" style="font-size:15px;line-height:1.1;text-align:center">MAIS<br><small style="font-size:11px;opacity:.7">do último</small></div>${mult}<button data-a="qtd">…</button></div>
-  <div class="centro"><div class="fams">${fh}${V.modo !== 'front' ? '' : (() => { const r = (4 - fl.length % 4) % 4; return `<div class="famX" style="grid-column:${r ? 'span ' + r : '1 / -1'}">${V.modo === 'front' ? `<button class="tb sairF ${porEnviar ? 'pisca' : ''}" data-modo="sairF" title="${porEnviar ? 'Há artigos por enviar à cozinha' : 'Sair'}">🚪<span class="tl"> SAIR</span></button>` : ''}</div>`; })()}</div><div class="pesq"><input id="pesq" type="search" placeholder="🔍 Procurar artigo…" value="${esc(V.pesq)}" autocomplete="off"></div><div class="prods ${gridSt ? 'cols' : ''}" style="${gridSt}">${ph}</div></div>
+  return `<div class="venda ${ladoE ? 'cEsq' : ''}">${V.modo === 'front' ? `<div class="mTopo"><button class="tb sairF mSair ${porEnviar ? 'pisca' : ''}" data-modo="sairF" title="Sair">🚪<span class="tl">SAIR</span></button>${fh}</div>` : ''}<div class="mult"><div class="vis" style="font-size:15px;line-height:1.1;text-align:center">MAIS<br><small style="font-size:11px;opacity:.7">do último</small></div><button class="mLupa ${V.pesqOn || V.pesq ? 'on' : ''}" data-a="lupa" title="Procurar artigo">🔍</button>${mult}<button data-a="qtd">…</button></div>
+  <div class="centro"><div class="fams">${fh}${V.modo !== 'front' ? '' : (() => { const r = (4 - fl.length % 4) % 4; return `<div class="famX" style="grid-column:${r ? 'span ' + r : '1 / -1'}">${V.modo === 'front' ? `<button class="tb sairF ${porEnviar ? 'pisca' : ''}" data-modo="sairF" title="${porEnviar ? 'Há artigos por enviar à cozinha' : 'Sair'}">🚪<span class="tl"> SAIR</span></button>` : ''}</div>`; })()}</div><div class="pesq ${V.pesqOn || V.pesq ? 'aberta' : ''}"><input id="pesq" type="search" placeholder="🔍 Procurar artigo…" value="${esc(V.pesq)}" autocomplete="off"><button class="pesqX" data-a="fecharPesq" title="Fechar a pesquisa">✕</button></div><div class="prods ${gridSt ? 'cols' : ''}" style="${gridSt}">${ph}</div></div>
   <div class="conta ${V.verConta ? 'ver' : ''}"><div class="ch"><div class="chBts"><button class="chB chVt" data-a="fecharConta" title="Voltar aos artigos"><i>‹</i>VOLTAR</button>${V.modo === 'front' ? `<button class="chB chS sairF ${porEnviar ? 'pisca' : ''}" data-modo="sairF" title="Envia o pedido (cozinha / bar) e sai (tecla Esc)"><i>🚪</i>SAIR / REGISTAR</button>` : ''}<button class="chB chP" data-a="pagar" ${podePagar ? '' : 'disabled'}><i>💶</i>${cAt ? 'PAGAR ' + cAt : (nc > 1 ? 'PAGAR TUDO' : 'PAGAR')}</button><button class="chB chC" data-a="consulta" ${m.linhas.length ? '' : 'disabled'} title="Imprimir a conta"><i>🧾</i>CONTA</button></div><div class="chM">${V.modo === 'front' ? `<button class="chA" data-a="apagar" ${m.linhas.length ? '' : 'disabled'} title="Anular o artigo selecionado (ou o último)">🗑️ ANULAR</button>` : ''}<button class="chVolta" data-a="fecharConta" title="Voltar aos artigos">‹ VOLTAR</button><b>${esc(nomeMesa(V.mesa))}</b><span class="sub">${V.func ? esc(V.func.nome) + ' · ' : ''}${m.t0 && m.linhas.length ? 'aberta às ' + hhmm(m.t0) : 'conta nova'}</span></div></div>
   ${ctabs}<div class="corpoC">${ctV}<div class="linhas">${lh}</div></div>
   <button class="ab anularG" data-a="apagar" ${m.linhas.length ? '' : 'disabled'}>🗑️ ANULAR</button>
@@ -1695,7 +1703,7 @@ function ligar() {
   document.querySelectorAll('[data-bt]').forEach(b => b.onclick = () => botao(b.dataset.bt));
   document.querySelectorAll('[data-setor]').forEach(b => b.onclick = () => { V.setor = b.dataset.setor; render(); });
   document.querySelectorAll('[data-a2="setores"]').forEach(b => b.onclick = () => escolherSetor());
-  document.querySelectorAll('[data-fam]').forEach(b => b.onclick = () => { V.fam = b.dataset.fam; V.pasta = null; V.pesq = ''; render(); });
+  document.querySelectorAll('[data-fam]').forEach(b => b.onclick = () => { V.fam = b.dataset.fam; V.pasta = null; V.pesq = ''; V.pesqOn = false; render(); });
   document.querySelectorAll('[data-cta]').forEach(b => b.onclick = () => { V.conta = +b.dataset.cta; V.sel = null; render(); });
   document.querySelectorAll('[data-nota]').forEach(b => b.onclick = () => juntarNota((S.cat.notas || [])[+b.dataset.nota]));
   document.querySelectorAll('[data-mult]').forEach(b => b.onclick = () => maisDoArtigo(b.dataset.mult));
@@ -1922,6 +1930,8 @@ const ACOES = {
   async qtd() { const v = await pedirNumero({titulo: 'Quantidade do próximo artigo', decimal: false, valor: V.mult}); if (v && v > 0) { V.mult = Math.min(999, Math.round(v)); render(); } },
   editar() { editarLinha(); },
   mensagem() { escreverMensagem(); },
+  lupa() { V.pesqOn = !(V.pesqOn || V.pesq); if (!V.pesqOn) V.pesq = ''; render(); if (V.pesqOn) setTimeout(() => { const q = $('#pesq'); if (q) q.focus(); }, 30); },
+  fecharPesq() { V.pesqOn = false; V.pesq = ''; render(); },
   // preço manual do artigo selecionado (ou do último)
   async precoMan() {
     const m = mesa(V.mesa); if (!m || !m.linhas.length) return;
