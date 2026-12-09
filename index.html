@@ -2743,9 +2743,9 @@ function vigiarFila() {
     });
   }, erroNuvem);
 }
-const CAMP = '\x05';   // 1.ª linha = tocar a campainha (impulso na ficha RJ11 da impressora, pinos 2 e 5)
+const CAMP = '\x05';   // 1.ª linha = tocar a campainha (impulso na ficha RJ11 da impressora)
 const impCamp = id => !!((impressoras().find(x => x.id === id) || {}).camp);
-const PULSO = [0x1B, 0x70, 0x00, 0x32, 0xFA, 0x1B, 0x70, 0x01, 0x32, 0xFA];
+const PULSO = [0x1B, 0x70, 0x00, 0x32, 0xFA];   // um só toque (pino 2)
 function escposFicheiro(txt, dest, area) {
   const E = new TextEncoder(), parts = [new Uint8Array([0x1B, 0x40])];
   if (txt === CAMP) { parts.push(new Uint8Array(PULSO)); return baixar(parts, dest); }
@@ -2759,7 +2759,7 @@ function escposFicheiro(txt, dest, area) {
     parts.push(new Uint8Array((k ? [0x0D, 0x0A] : []).concat(pre))); if (l) parts.push(E.encode(ascii(l)));
   });
   parts.push(new Uint8Array([0x1B, 0x45, 0x00, 0x1D, 0x21, 0x00, 0x0D, 0x0A, 0x0A, 0x0A, 0x0A, 0x1D, 0x56, 0x42, 0x03]));
-  if (toca) parts.push(new Uint8Array(PULSO.concat(PULSO)));
+  if (toca) parts.push(new Uint8Array(PULSO));
   baixar(parts, dest);
 }
 // Imprime pelo programa imprimir-talao.bat (servidor local 127.0.0.1:8765), sem a barra de transferências do Chrome.
