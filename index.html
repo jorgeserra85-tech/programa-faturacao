@@ -213,6 +213,7 @@ body.tPagto .top .sairF{display:none}
 .venda .conta .acoes{grid-template-columns:repeat(2,1fr)}
 .venda .conta .acoes .ab:nth-child(5){grid-column:auto}
 .venda .conta .acoes .ab.abMsg{grid-column:1/-1}
+.prod.jaSaiu{background:#1b1f24;color:#ffd166;border:2px dashed #ffd166;font-weight:900}
 .acoes .ab.abTw.on{background:#111;color:#fff;border-color:#fff}
 .acoes .abKg{grid-column:1/-1!important;background:#f2c94c;color:#1b1f24;border-color:#f2c94c;font-weight:900;font-size:16px;min-height:52px;white-space:normal}
 @media (min-width:901px){
@@ -1704,11 +1705,12 @@ function telaVenda() {
   const notas = V.pasta === '__msg' && !V.pesq ? notasDe().map((n, i) => `<button class="prod" data-nota="${i}" style="background:#a9bed9;color:#141a20">${esc(n)}</button>`).join('') : '';
   // artigos já lançados nesta mesa e ainda não enviados (SAIR): ficam marcados, com a quantidade
   const porEnv = {}; ((mesa(V.mesa) || {}).linhas || []).forEach(l => { const q = r2(l.qtd - (l.env || 0)); if (q > 0 && l.pid) porEnv[l.pid] = r2((porEnv[l.pid] || 0) + q); });
+  const jaSaiuB = !V.pesq && V.pasta !== '__msg' && !V.ed;   // botão "JÁ SAIU" no fim de todos os separadores
   const ph = voltar + notas + (lista.length || notas ? lista.map(p => {
     const t = tipoDe(p), qm = porEnv[p.id] || 0;
     return `<button class="prod ${qm ? 'marc' : ''}" data-prod="${p.id}" style="background:${esc(cor(p))};color:${tx(p)}">${esc(nomeBtn(p))}${qm ? `<span class="qMarc">${nq(qm)}</span>` : ''}${t === 'pasta' || t === 'msg' ? '<span class="seta">»</span>' : ''}</button>`;
-  }).join('') : `<div class="vazio">${V.pesq ? 'Nenhum artigo encontrado.' : 'Sem artigos aqui. Adicione em ⚙️ Gestão.'}</div>`);
-  const gridSt = V.pesq ? '' : gradeEstilo(fam, false, lista.length + (voltar ? 1 : 0) + (notas ? notasDe().length : 0));
+  }).join('') : `<div class="vazio">${V.pesq ? 'Nenhum artigo encontrado.' : 'Sem artigos aqui. Adicione em ⚙️ Gestão.'}</div>`) + (jaSaiuB ? `<button class="prod jaSaiu" data-a="jaSaiu" title="Junta a mensagem &quot;Já saiu&quot; ao artigo selecionado (ou ao último)">JÁ SAIU</button>` : '');
+  const gridSt = V.pesq ? '' : gradeEstilo(fam, false, lista.length + (voltar ? 1 : 0) + (notas ? notasDe().length : 0) + (jaSaiuB ? 1 : 0));
   const sub = subtotal(m), dv = descontoV(m), tot = r2(sub - dv);
   const porEnviar = m.linhas.some(l => l.qtd > (l.env || 0) || (l.msgP && l.msgP.length));
   const nc = nContas(m); if (V.conta == null || V.conta > nc) V.conta = 1; if (nc === 1) V.conta = 1;
@@ -2044,6 +2046,7 @@ const ACOES = {
   editar() { editarLinha(); },
   mensagem() { escreverMensagem(); },
   reimpPed() { reimprimirPedido(V.mesa); },
+  jaSaiu() { juntarNota('Já saiu'); },
   async takeAway() {
     const m = mesa(V.mesa); if (!m || !m.linhas.length) return;
     if (!(await exige('take'))) return;
