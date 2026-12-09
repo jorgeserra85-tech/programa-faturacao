@@ -1803,7 +1803,12 @@ function ligar() {
   });
   document.querySelectorAll('[data-ln]').forEach(b => b.onclick = () => { V.sel = V.sel === b.dataset.ln ? null : b.dataset.ln; render(); });
   document.querySelectorAll('[data-ln]').forEach(b => b.ondblclick = () => { V.sel = b.dataset.ln; editarLinha(); });
-  document.querySelectorAll('[data-a]').forEach(b => b.onclick = ev => { const f = ACOES[b.dataset.a]; if (f) f(b, ev); });
+  // um toque a mais (ecrã lento) não abre a mesma ação duas vezes (ex.: pedir a password 2 vezes)
+  document.querySelectorAll('[data-a]').forEach(b => b.onclick = async ev => {
+    const f = ACOES[b.dataset.a]; if (!f) return;
+    if (V.acaoEm && Date.now() - V.acaoEm < 30000) return;
+    V.acaoEm = Date.now(); try { await f(b, ev); } finally { V.acaoEm = 0; }
+  });
   const p = $('#pesq'); if (p) { p.oninput = () => { V.pesq = p.value; const pos = p.selectionStart; render(); const q = $('#pesq'); q.focus(); try { q.setSelectionRange(pos, pos); } catch (e) {} }; }
   ajustarFams(); ajustarPlano();
   if (V.tela === 'pagto') ligarPagto();
@@ -2896,7 +2901,7 @@ const CAMP = '\x05';   // 1.ª linha = tocar a campainha (impulso na ficha RJ11 
 const impCamp = id => !!((impressoras().find(x => x.id === id) || {}).camp);
 // sinal da campainha de cada impressora: fio (pino 2, pino 5 ou os dois) e toque curto / longo
 function pulsoDe(dest) {
-  const x = impressoras().find(y => y.id === dest) || {}, t = x.toque === 'longo' ? 0x7D : 0x32;
+  const x = impressoras().find(y => y.id === dest) || {}, t = x.toque === 'longo' ? 0x7D : x.toque === 'mcurto' ? 0x0F : 0x32;   // longo 250 ms · curto 100 ms · muito curto 30 ms
   const p = n => [0x1B, 0x70, n, t, 0xFA];
   return x.pino === 'ambos' ? p(0).concat(p(1)) : p(x.pino === '5' ? 1 : 0);
 }
@@ -3427,7 +3432,7 @@ function telaGestao() {
     <div class="blin"><b style="flex:1">${esc(S.cat.consNomeCaixa || 'Caixa')}</b><small class="muted">a impressora da caixa</small><button class="btn sm" data-cnome="caixa">✏️ Mudar nome</button></div>
     ${postosImp().map(x => `<div class="blin"><b style="flex:1">${esc(x.nome)}</b><small class="muted">PC com a partilha "${esc(x.share)}"</small><button class="btn sm" data-cnome="${esc(x.id)}">✏️ Mudar nome</button></div>`).join('')}</div>
     <div class="card"><h3>Impressoras de pedidos</h3><p class="muted" style="margin-top:0">Cada artigo (ou família) diz para onde vai o pedido. No PC da caixa, o <b>imprimir-talao.bat</b> liga cada uma à impressora partilhada do Windows com o mesmo nome (ex.: Bar → partilha <b>bar</b>).</p>
-    ${impressoras().map((x, i) => `<div class="blin"><b style="flex:1">${esc(x.nome)}</b><label style="display:flex;align-items:center;gap:6px;margin-right:8px;cursor:pointer" title="Campainha ligada à ficha RJ11 (da gaveta) desta impressora"><input type="checkbox" data-impcamp="${x.id}" ${x.camp ? 'checked' : ''} style="width:20px;height:20px">🔔 Campainha</label>${x.camp ? `<select data-imppino="${x.id}" title="Fio da ficha RJ11 onde está a campainha" style="width:auto"><option value="2" ${!x.pino || x.pino === '2' ? 'selected' : ''}>Fio 2</option><option value="5" ${x.pino === '5' ? 'selected' : ''}>Fio 5</option><option value="ambos" ${x.pino === 'ambos' ? 'selected' : ''}>Os dois</option></select><select data-imptoque="${x.id}" title="Duração do toque" style="width:auto"><option value="curto" ${x.toque !== 'longo' ? 'selected' : ''}>Curto</option><option value="longo" ${x.toque === 'longo' ? 'selected' : ''}>Longo</option></select><button class="btn sm" data-imptoca="${x.id}">Testar 🔔</button>` : ''}<small class="muted">ficheiro: cda-imprimir-${esc(x.id)}-…</small>${i > 0 ? `<button class="btn sm red" data-impdel="${x.id}">Tirar</button>` : ''}</div>`).join('')}
+    ${impressoras().map((x, i) => `<div class="blin"><b style="flex:1">${esc(x.nome)}</b><label style="display:flex;align-items:center;gap:6px;margin-right:8px;cursor:pointer" title="Campainha ligada à ficha RJ11 (da gaveta) desta impressora"><input type="checkbox" data-impcamp="${x.id}" ${x.camp ? 'checked' : ''} style="width:20px;height:20px">🔔 Campainha</label>${x.camp ? `<select data-imppino="${x.id}" title="Fio da ficha RJ11 onde está a campainha" style="width:auto"><option value="2" ${!x.pino || x.pino === '2' ? 'selected' : ''}>Fio 2</option><option value="5" ${x.pino === '5' ? 'selected' : ''}>Fio 5</option><option value="ambos" ${x.pino === 'ambos' ? 'selected' : ''}>Os dois</option></select><select data-imptoque="${x.id}" title="Duração do toque" style="width:auto"><option value="mcurto" ${x.toque === 'mcurto' ? 'selected' : ''}>Muito curto</option><option value="curto" ${!x.toque || x.toque === 'curto' ? 'selected' : ''}>Curto</option><option value="longo" ${x.toque === 'longo' ? 'selected' : ''}>Longo</option></select><button class="btn sm" data-imptoca="${x.id}">Testar 🔔</button>` : ''}<small class="muted">ficheiro: cda-imprimir-${esc(x.id)}-…</small>${i > 0 ? `<button class="btn sm red" data-impdel="${x.id}">Tirar</button>` : ''}</div>`).join('')}
     <div class="row" style="margin-top:10px"><button class="btn" data-g="novaImp">＋ Acrescentar impressora</button></div></div>
     <div class="card"><h3>🧾 Talões pendentes</h3><p class="muted" style="margin-top:0">Talões enviados pelos telemóveis que ainda não saíram porque o PC da caixa está desligado ou com a caixa fechada. Pode cancelar os que já não interessam.</p><div id="filaPend"></div></div>
     <div class="card"><h3>Nomes dos preços</h3><p class="muted" style="margin-top:0">Aparecem na lista lateral quando um artigo tem mais de um preço (como "Uma dose" / "1/2 dose" no programa antigo). Em cada artigo escolhe qual preço é qual.</p>
@@ -3934,7 +3939,7 @@ function abrirDlg(d) { if (!d.open) d.showModal(); }
   }, true);
   addEventListener('pointermove', e => {
     if (!st) return; const dy = e.clientY - st.y;
-    if (!st.mov && Math.abs(dy) > 8) st.mov = true;
+    if (!st.mov && Math.abs(dy) > 18) st.mov = true;
     if (st.mov) { st.c.scrollTop = st.top - dy; e.preventDefault(); }
   }, true);
   const fim = () => { if (st && st.mov) { comeClique = true; setTimeout(() => comeClique = false, 350); } st = null; };
