@@ -2760,9 +2760,10 @@ function qtdNomeCoz(l, q) {
 }
 function nomeCoz(l) { if (l.nc) l = {...l, nome: l.nc}; const b = meiaDe(l); return (b ? '(1/2) ' + b : String(l.nome)).replace(/\s*\bdoses?\b/gi, '').replace(/\s{2,}/g, ' ').trim(); }
 // Talão de ANULAÇÃO para a cozinha / bar: artigos que já tinham ido e foram retirados
-function txtAnulacao(m, itens) {
+function txtAnulacao(m, itens, tw) {
   const dc = docCfg('pedido'), da = docCfg('anulacao'), ml = Math.max(0, Math.min(12, +dc.margemEsq || 0)), C = Math.max(24, (+dc.colunas || COLS()) - ml), h = Math.floor(C / 2), out = [], B = '\x01', P = '\x02';
   const nm = ascii('Mesa : ' + String(nomeMesa(m.id)).replace(/^Mesa /, '')), hr = hhmm(Date.now());
+  if (tw) { const tt = 'TAKE AWAY', pad = Math.max(0, h - tt.length); out.push('\x06' + ' '.repeat(Math.floor(pad / 2)) + tt + ' '.repeat(Math.ceil(pad / 2))); }
   wrapT(String(da.titulo || 'ANULACAO PEDIDO').toUpperCase(), h).forEach(x => out.push(B + x)); out.push(P + '-'.repeat(C));
   out.push(B + nm.slice(0, h - hr.length - 1).padEnd(h - hr.length) + hr);
   out.push(P + '-'.repeat(C));
@@ -2775,7 +2776,9 @@ function anularEnviados(mid, itens) {
   const m = {id: mid}, grupos = {};
   itens.filter(x => x.q > 0.0001).forEach(x => destinos(x.l).forEach(d => (grupos[d] = grupos[d] || []).push(x)));
   if (!docCfg('anulacao').on) return;
-  Object.keys(grupos).forEach(d => imprimirDocumento('anulacao', txtAnulacao(m, grupos[d]), d, true));
+  Object.keys(grupos).forEach(d => { const tl = grupos[d].filter(x => ehTake(m, x.l)), nl = grupos[d].filter(x => !ehTake(m, x.l));
+    if (nl.length) imprimirDocumento('anulacao', txtAnulacao(m, nl), d, true);
+    if (tl.length) imprimirDocumento('anulacao', txtAnulacao(m, tl, true), d, true); });
   if (Object.keys(grupos).length) toast('🧾 Anulação enviada: ' + Object.keys(grupos).map(nomeImp).join(' + '));
 }
 // take-away: artigo marcado com 🥡 numa mesa da sala, ou qualquer artigo de uma mesa do setor "Para Fora"
