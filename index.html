@@ -806,6 +806,7 @@ const PERMS = [
   ['pedido', 'Enviar pedidos (cozinha / bar)', true],
   ['consulta', 'Imprimir consulta de mesa', true],
   ['reimprimir', 'Reimprimir pedidos (cozinha / bar)', false],
+  ['take', 'Marcar artigos como take-away (🥡)', false],
   ['pagar', 'Pagar / fechar contas', true],
   ['parcial', 'Pagamento parcial (separar / dividir)', true],
   ['transferir', 'Transferir mesas e artigos', true],
@@ -2043,8 +2044,9 @@ const ACOES = {
   editar() { editarLinha(); },
   mensagem() { escreverMensagem(); },
   reimpPed() { reimprimirPedido(V.mesa); },
-  takeAway() {
+  async takeAway() {
     const m = mesa(V.mesa); if (!m || !m.linhas.length) return;
+    if (!(await exige('take'))) return;
     let l = linhaSel(); if (!l) { const ls_ = nContas(m) > 1 && V.conta > 0 ? linhasConta(m, V.conta) : m.linhas; l = ls_[ls_.length - 1]; } if (!l) return;
     if (l.tw) delete l.tw; else l.tw = true;
     V.sel = l.id; m.tu = Date.now(); Dados.guardarMesa(V.mesa); render();
