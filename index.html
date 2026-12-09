@@ -2258,7 +2258,6 @@ async function reimprimirPedido(mid) {
   const ds = Object.keys(grupos);
   if (!ds.length) { toast('Os artigos desta mesa não têm impressora.'); return; }
   if (!(await exige('reimprimir'))) return;
-  if (!(await exige('reimprimir'))) return;
   if (!(await confirmar('Reimprimir o pedido da ' + nomeMesa(mid) + '?', 'Sai outra vez em: ' + ds.map(nomeImp).join(' + ') + ', com o título REIMPRESSÃO. Não muda a conta.', '🖨️ Reimprimir'))) return;
   ds.forEach(d => { const tl = grupos[d].filter(l => ehTake(m, l)), nl = grupos[d].filter(l => !ehTake(m, l)); if (nl.length) imprimirDocumento('pedido', txtCozinha(m, nl, d, true), d, true); if (tl.length) imprimirDocumento('pedido', txtCozinha(m, tl, d, true, true), d, true); });
   registo('pedido', 'Reimprimiu o pedido → ' + ds.map(nomeImp).join(' + '), {mesa: nomeMesa(mid)});
