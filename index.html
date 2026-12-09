@@ -2885,12 +2885,14 @@ function escposFicheiro(txt, dest, area) {
   // area = n.º de caracteres: fixa a margem esquerda a 0 e a largura de impressão (GS L / GS W), para impressoras com outra configuração
   if (area) { const dots = Math.min(576, area * 12); parts.push(new Uint8Array([0x1D, 0x4C, 0x00, 0x00, 0x1D, 0x57, dots & 255, dots >> 8])); }
   if (txt === GAVETA) { parts.push(new Uint8Array([0x1B, 0x70, 0x00, 0x32, 0xFA, 0x1B, 0x70, 0x01, 0x32, 0xFA])); return baixar(parts, 'caixa'); }
+  let centrou = false;
   String(txt).split('\n').forEach((l, k) => {
     const m = l.charCodeAt(0);
-    if (m === 6) { parts.push(new Uint8Array((k ? [0x0D, 0x0A] : []).concat([0x1B, 0x61, 0x01, 0x1D, 0x42, 0x01, 0x1D, 0x21, 0x11, 0x1B, 0x45, 0x01]))); parts.push(E.encode(ascii(l.slice(1)))); parts.push(new Uint8Array([0x1D, 0x42, 0x00, 0x1B, 0x61, 0x00])); return; }   // barra preta, letras brancas (ex.: TAKE AWAY)
+    if (m === 6) { parts.push(new Uint8Array((k ? [0x0D, 0x0A] : []).concat([0x1B, 0x61, 0x01, 0x1D, 0x42, 0x01, 0x1D, 0x21, 0x11, 0x1B, 0x45, 0x01]))); parts.push(E.encode(ascii(l.slice(1)))); parts.push(new Uint8Array([0x1D, 0x42, 0x00])); centrou = true; return; }   // barra preta, letras brancas (ex.: TAKE AWAY)
     const pre = m === 1 ? [0x1D, 0x21, 0x11, 0x1B, 0x45, 0x01] : m === 2 ? [0x1D, 0x21, 0x00, 0x1B, 0x45, 0x00] : m === 3 ? [0x1D, 0x21, 0x01, 0x1B, 0x45, 0x01] : m === 4 ? [0x1D, 0x21, 0x00, 0x1B, 0x45, 0x01] : [];
     if (pre.length) l = l.slice(1);
-    parts.push(new Uint8Array((k ? [0x0D, 0x0A] : []).concat(pre))); if (l) parts.push(E.encode(ascii(l)));
+    // depois da barra centrada, volta a alinhar à esquerda (o alinhamento só muda no início de uma linha)
+    parts.push(new Uint8Array((k ? [0x0D, 0x0A] : []).concat(centrou ? [0x1B, 0x61, 0x00] : [], pre))); centrou = false; if (l) parts.push(E.encode(ascii(l)));
   });
   parts.push(new Uint8Array([0x1B, 0x45, 0x00, 0x1D, 0x21, 0x00, 0x0D, 0x0A, 0x0A, 0x0A, 0x0A, 0x1D, 0x56, 0x42, 0x03]));
   if (toca) parts.push(new Uint8Array(pulsoDe(dest)));
