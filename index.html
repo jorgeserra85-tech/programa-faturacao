@@ -1345,6 +1345,8 @@ function abrirMesa(id) {
   if (avisoLock(id)) return;
   if (!caixaAberta() && V.modo === 'front' && !(S.mesas[id] && S.mesas[id].linhas && S.mesas[id].linhas.length)) { toast('🔒 A caixa está fechada. Abra a caixa no Backoffice.', 4000); return; }
   V.conta = 1; V.mesa = id; V.pasta = null; V.mult = 1; V.meia = false; V.pesq = ''; V.verConta = false; V.acao = null; V.tela = 'venda';
+  // cada mesa abre sempre no 1.º separador (Entrada)
+  { const f0 = fams().find(f => !f.off) || fams()[0]; if (f0) V.fam = f0.id; V.pesqOn = false; }
   // ao abrir a mesa fica logo selecionado o último artigo lançado (e visível)
   const ls_ = ((S.mesas[id] || {}).linhas || []); V.sel = ls_.length ? ls_[ls_.length - 1].id : null;
   render();
@@ -3859,6 +3861,27 @@ function importarArtigos(art) {
   toast(`Importação: ${novos} artigo(s) novo(s), ${atual} atualizado(s). Ponha-os nos separadores em 🖥️ Ecrã.`, 5000);
 }
 function abrirDlg(d) { if (!d.open) d.showModal(); }
+// ---------- deslizar com o dedo em ecrãs táteis que o Windows trata como rato (ex.: Elo + Windows 7) ----------
+// arrastar na lista da conta, nos artigos, na coluna +1…+8 ou numa janela faz deslizar; um toque normal continua a ser um clique
+(() => {
+  const ALVOS = '.linhas, .prods, .mult, .corpoC, dialog[open], .listaM';
+  let st = null, comeClique = false;
+  const rolavel = el => { for (let e = el; e && e !== document.body; e = e.parentElement) { if (!e.matches || !e.matches(ALVOS)) continue; const cs = getComputedStyle(e); if (/(auto|scroll)/.test(cs.overflowY) && e.scrollHeight > e.clientHeight + 2) return e; } return null; };
+  addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch' || e.button !== 0 || e.target.closest('input,textarea,select,.plano.ed,.rz')) return;
+    const c = rolavel(e.target); if (!c) return;
+    st = {c, y: e.clientY, top: c.scrollTop, mov: false};
+  }, true);
+  addEventListener('pointermove', e => {
+    if (!st) return; const dy = e.clientY - st.y;
+    if (!st.mov && Math.abs(dy) > 8) st.mov = true;
+    if (st.mov) { st.c.scrollTop = st.top - dy; e.preventDefault(); }
+  }, true);
+  const fim = () => { if (st && st.mov) { comeClique = true; setTimeout(() => comeClique = false, 350); } st = null; };
+  addEventListener('pointerup', fim, true); addEventListener('pointercancel', () => { st = null; }, true);
+  addEventListener('click', e => { if (comeClique) { comeClique = false; e.stopPropagation(); e.preventDefault(); } }, true);
+  addEventListener('dragstart', e => { if (st) e.preventDefault(); }, true);
+})();
 // ---------- arranque ----------
 document.addEventListener('keydown', ev => { if (ev.key !== 'Escape' || $('dialog[open]')) return; if (V.acao) { V.acao = null; render(); } else if (V.tela === 'venda') { V.tela = 'mesas'; render(); } });
 render();
