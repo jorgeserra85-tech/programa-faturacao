@@ -780,6 +780,7 @@ const funcs = () => (Array.isArray(S.cat.func) ? S.cat.func : []).filter(f => !f
 const PERMS = [
   ['pedido', 'Enviar pedidos (cozinha / bar)', true],
   ['consulta', 'Imprimir consulta de mesa', true],
+  ['reimprimir', 'Reimprimir pedidos (cozinha / bar)', false],
   ['pagar', 'Pagar / fechar contas', true],
   ['parcial', 'Pagamento parcial (separar / dividir)', true],
   ['transferir', 'Transferir mesas e artigos', true],
@@ -1077,6 +1078,10 @@ const A = p => (p && p.ref && artPorId(p.ref)) || p || {};          // artigo de
 const nomeBtn = p => (p && p.nome) || A(p).nome || '';                // texto que aparece no botão
 const botoesDe = aid => S.cat.prod.filter(b => b.ref === aid);
 function precosDe(p) { const x = A(p), a = Array.isArray(x.precos) ? x.precos.map(v => +v || 0) : [+x.preco || 0, +x.preco2 || 0, +x.preco4 || 0]; while (a.length < 5) a.push(0); return a.slice(0, 5); }
+// etiqueta do preço no nome da linha, sem as palavras "dose" / "garrafa" ("1/2 dose" → "1/2", "1/2 garrafa" → "1/2", "Uma dose" → nada)
+const limpaRot = r => String(r || '').replace(/\b(?:uma|um)\b/gi, '').replace(/\b(?:de\s+)?(?:doses?|garrafas?)\b/gi, '').replace(/^\s*mei[ao]\b/i, '1/2').replace(/\s{2,}/g, ' ').trim();
+const rotLinha = (p, i) => limpaRot(rotPreco(p, i));
+const comRot = (r, nome) => r ? r + ' ' + nome : nome;
 function rotPreco(p, i) { const x = A(p), r = x.rot && x.rot[i]; return r ? (TROCA_ROT[r] || r) : ('Preço ' + (i + 1)); }
 const nomesPreco = () => (Array.isArray(S.cat.nomesPreco) && S.cat.nomesPreco.length ? S.cat.nomesPreco : NOMES_PRECO);
 const impressoras = () => (Array.isArray(S.cat.impressoras) && S.cat.impressoras.length ? S.cat.impressoras : IMP_PADRAO);
@@ -1482,7 +1487,10 @@ function meiaDe(l) {
   let r = /^(?:1\/2|½|meia|meio)(?: dose)?\s+(.+)$/i.exec(n) || /^(.+?)\s*\((?:1\/2|½|meia|meio)(?: dose)?\)$/i.exec(n);
   return r ? r[1] : '';
 }
-function porEnviarAgora() { const m = V.tela === 'venda' && V.mesa && S.mesas[V.mesa]; return !!(m && m.linhas.some(l => l.qtd > (l.env || 0))); }
+function porEnviarAgora() { const m = V.tela === 'venda' && V.mesa && S.mesas[V.mesa]; return !!(m && m.linhas.some(l => l.qtd > (l.env || 0) || (l.msgP && l.msgP.length))); }
+// mensagem nova num artigo que já foi para a cozinha / bar: sai só a mensagem (talão "MENSAGEM"), o artigo não volta a sair
+function msgEnviada(l, novas) { novas = (novas || []).filter(Boolean); if (!novas.length) return; l.msgP = (l.msgP || []).concat(novas); }
+const jaEnviada = l => (l.env || 0) > 0 && l.env >= l.qtd;
 // ---------- ecrã bloqueado (telemóvel do funcionário): deslizar para entrar ----------
 function mostrarBloqueio() {
   localStorage.setItem('cxi_bloq', '1');
@@ -1674,7 +1682,7 @@ function telaVenda() {
   }).join('') : `<div class="vazio">${V.pesq ? 'Nenhum artigo encontrado.' : 'Sem artigos aqui. Adicione em ⚙️ Gestão.'}</div>`);
   const gridSt = V.pesq ? '' : gradeEstilo(fam, false, lista.length + (voltar ? 1 : 0) + (notas ? notasDe().length : 0));
   const sub = subtotal(m), dv = descontoV(m), tot = r2(sub - dv);
-  const porEnviar = m.linhas.some(l => l.qtd > (l.env || 0));
+  const porEnviar = m.linhas.some(l => l.qtd > (l.env || 0) || (l.msgP && l.msgP.length));
   const nc = nContas(m); if (V.conta == null || V.conta > nc) V.conta = 1; if (nc === 1) V.conta = 1;
   const cAt = nc > 1 ? V.conta : 0;                      // 0 = todas
   const totC = c => { const ls = linhasConta(m, c), s_ = ls.reduce((t, l) => t + l.qtd * l.preco, 0); return r2(m.desc && m.desc.tipo === '%' ? s_ * (1 - m.desc.v / 100) : s_); };
@@ -1781,8 +1789,9 @@ function juntarNota(n) {
   const m = mesa(V.mesa); if (!n) return;
   let l = m && (m.linhas.find(x => x.id === V.sel) || m.linhas[m.linhas.length - 1]);
   if (!l) { toast('Ponha primeiro um artigo na conta; a mensagem junta-se a esse artigo.'); return; }
+  if (jaEnviada(l)) msgEnviada(l, [n]);
   // a mensagem é só para 1 unidade: 2 Café + "Cheio" → 1 Café e 1 Café >> Cheio
-  if (l.un !== 'kg' && l.qtd > 1 && Number.isInteger(+l.qtd)) {
+  else if (l.un !== 'kg' && l.qtd > 1 && Number.isInteger(+l.qtd)) {
     const nv = {...l, id: uid(), qtd: 1, env: 0, nota: l.nota || ''}; delete nv.dg; delete nv.dn; delete nv.dq;
     l.qtd = l.qtd - 1; if ((l.env || 0) > l.qtd) { nv.env = Math.min(1, l.env - l.qtd); l.env = l.qtd; }
     m.linhas.splice(m.linhas.indexOf(l) + 1, 0, nv); l = nv;
@@ -1806,12 +1815,12 @@ async function tocarProd(pid, el) {
   if (V.meia) {
     const iM = ps.findIndex((v, i) => v > 0 && /1\/2|½|meia|meio/i.test(rotPreco(p, i)));
     if (iM < 0) { toast('½ — ' + nome + ' não tem meia dose. Escolha um artigo com meia dose ou desligue o +½.', 3500); return; }
-    preco = ps[iM]; nome = rotPreco(p, iM) + ' ' + nome; qtd = 1;
+    preco = ps[iM]; nome = comRot(rotLinha(p, iM) || '1/2', nome); qtd = 1;
   } else if (vars.length > 1) {
     const r = await escolherPreco(p, vars); if (r == null) return;
     preco = vars[r][1]; const i = vars[r][0];
     const rr = (A(p).rot && A(p).rot[i]) || '';
-    if ((i > 0 || rr) && !/^(uma dose|dose|garrafa|inteiro)$/i.test(TROCA_ROT[rr] || rr)) nome = rotPreco(p, i) + ' ' + nome;
+    if ((i > 0 || rr) && !/^(uma dose|dose|garrafa|inteiro)$/i.test(TROCA_ROT[rr] || rr)) nome = comRot(rotLinha(p, i), nome);
   } else if (vars.length === 1) preco = vars[0][1];
   if (A(p).un === 'kg') {
     const kg = await pedirNumero({titulo: nome + ' — peso', sufixo: 'kg', decimal: true, info: preco > 0 ? eur(preco) + '/kg' : ''});
@@ -2074,7 +2083,7 @@ function escreverMensagem() {
   d.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { i.value = i.value.trim() ? i.value.replace(/\s+$/, '') + '\n' + b.dataset.n : b.dataset.n; i.focus(); });
   d.querySelector('#nl').onclick = () => { i.value = ''; i.focus(); };
   d.querySelector('#nx').onclick = () => { i.value = antes; d.close(); };
-  const guarda = () => { const v = notaLinhas(i.value).join('\n'); if (v !== antes) { l.nota = v; if (v && l.env && l.env >= l.qtd) l.env = Math.max(0, l.qtd - 1); Dados.guardarMesa(V.mesa); } render(); };
+  const guarda = () => { const v = notaLinhas(i.value).join('\n'); if (v !== antes) { if (jaEnviada(l)) { const old = notaLinhas(antes); msgEnviada(l, notaLinhas(v).filter(x => !old.includes(x))); } l.nota = v; Dados.guardarMesa(V.mesa); } render(); };
   d.querySelector('#ok').onclick = () => { guarda(); d.onclose = null; d.close(); };
   d.onclose = () => { if (d.open) return; d.onclose = null; };
   abrirDlg(d); setTimeout(() => { i.focus(); i.selectionStart = i.selectionEnd = i.value.length; }, 50);
@@ -2119,14 +2128,21 @@ const nomesImp = v => impLista(v).map(x => x === 'nao' ? 'não imprime' : nomeIm
 // envia para a cozinha / bar o que ainda não foi (devolve as impressoras usadas, ou null se não havia nada)
 function enviarNovas(mid, quem) {
   const m = S.mesas[mid]; if (!m) return null;
-  const novas = m.linhas.filter(l => l.qtd > (l.env || 0));
-  if (!novas.length) return null;
-  const grupos = {};
+  const novas = m.linhas.filter(l => l.qtd > (l.env || 0)), msgs = m.linhas.filter(l => l.msgP && l.msgP.length);
+  if (!novas.length && !msgs.length) return null;
+  const grupos = {}, gm = {};
   novas.forEach(l => { const ds = destinos(l); (ds.length ? ds : ['nao']).forEach(d => (grupos[d] = grupos[d] || []).push(l)); });
+  msgs.forEach(l => { const ds = destinos(l); (ds.length ? ds : ['nao']).forEach(d => (gm[d] = gm[d] || []).push(l)); });
   const foram = [], op0 = V.func;
   if (quem) V.func = {nome: quem};
   const pedOn = docCfg('pedido').on;
-  try { Object.keys(grupos).forEach(d => { if (d === 'nao' || !pedOn) return; imprimirDocumento('pedido', txtCozinha(m, grupos[d], d), d, true); foram.push(nomeImp(d)); }); } finally { V.func = op0; }
+  try {
+    Object.keys(grupos).forEach(d => { if (d === 'nao' || !pedOn) return; imprimirDocumento('pedido', txtCozinha(m, grupos[d], d), d, true); foram.push(nomeImp(d)); });
+    Object.keys(gm).forEach(d => { if (d === 'nao' || !pedOn) return; imprimirDocumento('pedido', txtMensagem(m, gm[d]), d, true); if (!foram.includes(nomeImp(d))) foram.push(nomeImp(d)); });
+  } finally { V.func = op0; }
+  if (msgs.length) registo('pedido', 'Mensagem: ' + msgs.map(l => l.nome + ' » ' + l.msgP.join(' · ')).join('; '), {mesa: nomeMesa(mid)});
+  msgs.forEach(l => delete l.msgP);
+  if (!novas.length) { Dados.guardarMesa(mid); return foram; }
   registo('pedido', (quem ? '(automático, 4 min parada) ' : '') + descLinhas(novas.map(l => ({...l, qtd: r2(l.qtd - (l.env || 0))}))) + (foram.length ? ' → ' + foram.join(' + ') : ''), {mesa: nomeMesa(mid)});
   novas.forEach(l => l.env = l.qtd);
   Dados.guardarMesa(mid);
@@ -2141,6 +2157,8 @@ async function reimprimirPedido(mid) {
   ls.forEach(l => { const ds = destinos(l); ds.forEach(d => { if (d !== 'nao') (grupos[d] = grupos[d] || []).push(l); }); });
   const ds = Object.keys(grupos);
   if (!ds.length) { toast('Os artigos desta mesa não têm impressora.'); return; }
+  if (!(await exige('reimprimir'))) return;
+  if (!(await exige('reimprimir'))) return;
   if (!(await confirmar('Reimprimir o pedido da ' + nomeMesa(mid) + '?', 'Sai outra vez em: ' + ds.map(nomeImp).join(' + ') + ', com o título REIMPRESSÃO. Não muda a conta.', '🖨️ Reimprimir'))) return;
   ds.forEach(d => imprimirDocumento('pedido', txtCozinha(m, grupos[d], d, true), d, true));
   registo('pedido', 'Reimprimiu o pedido → ' + ds.map(nomeImp).join(' + '), {mesa: nomeMesa(mid)});
@@ -2665,6 +2683,17 @@ function anularEnviados(mid, itens) {
   if (!docCfg('anulacao').on) return;
   Object.keys(grupos).forEach(d => imprimirDocumento('anulacao', txtAnulacao(m, grupos[d]), d, true));
   if (Object.keys(grupos).length) toast('🧾 Anulação enviada: ' + Object.keys(grupos).map(nomeImp).join(' + '));
+}
+// talão só com a mensagem (artigo já enviado): mesa, funcionário e as mensagens — sem o artigo
+function txtMensagem(m, ls) {
+  const dc = docCfg('pedido'), ml = Math.max(0, Math.min(12, +dc.margemEsq || 0)), C = Math.max(24, (+dc.colunas || COLS()) - ml), B = '\x01', P = '\x02', h = Math.floor(C / 2), out = [], L = t => out.push(t);
+  const wM = dc.lMesa === 'grande' ? h : C, nm = ascii(nomeMesa(m.id || V.mesa)), hr = dc.hora ? hhmm(Date.now()) : '';
+  L((LMARK[dc.lMesa] || B) + (hr ? nm.slice(0, wM - hr.length - 1).padEnd(wM - hr.length) + hr : nm.slice(0, wM)));
+  if (dc.func && opAtual()) L(P + ascii(opAtual()));
+  L(P + '-'.repeat(C));
+  const AL = LMARK[dc.lArt] || B, W = dc.lArt === 'grande' ? h : C;
+  ls.forEach(l => (l.msgP || []).forEach(nt => wrapT('>> ' + nt, W).forEach(x => L(AL + x))));
+  return acabarDoc(out, dc);
 }
 function txtCozinha(m, novas, dest, reimp) {
   const dc0 = docCfg('pedido'), dc = reimp ? {...dc0, titulo: 'REIMPRESSAO'} : dc0, ml = Math.max(0, Math.min(12, +dc.margemEsq || 0)), C = Math.max(24, (+dc.colunas || COLS()) - ml), B = '\x01', P = '\x02', h = Math.floor(C / 2), out = [], L = t => out.push(t);
