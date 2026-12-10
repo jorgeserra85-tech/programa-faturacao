@@ -518,6 +518,10 @@ dialog h2{font-size:22px;margin-bottom:10px}
 .venda .pesq.aberta{display:flex}
 .venda .pesqX{display:block;border:0;border-radius:8px;background:#3a4452;color:#fff;font-size:20px;font-weight:900;padding:0 14px}
 .venda .mult .mLupa{display:flex;align-items:center;justify-content:center;font-size:26px;background:#2b313a;border:0;border-bottom:1px solid #000;color:#fff;flex:1}
+.venda .mult .mCod{font-size:19px;font-weight:900;letter-spacing:1px}
+.codV{font-size:40px;font-weight:900;text-align:center;background:#11151a;border-radius:10px;padding:8px;min-height:62px;letter-spacing:3px}
+.codA{text-align:center;min-height:30px;margin:8px 0;font-size:19px;font-weight:700}
+.codA.nao{color:#e57373}.codA.sim{color:#7bd88f}
 .venda .mult .mLupa.on{background:#f28c28}
 
 /* ---------- impressão (impressora do sistema, 80 mm) ---------- */
@@ -1753,7 +1757,7 @@ function telaVenda() {
   }).join('') : `<div class="vazio" style="color:var(--mut)">${cAt && m.linhas.length ? 'A conta ' + cAt + ' está vazia. Toque nos artigos para os pôr nesta conta.' : 'Toque nos artigos para os adicionar.'}</div>`;
   const totPagar = cAt ? totC(cAt) : tot, podePagar = cAt ? linhasConta(m, cAt).length : m.linhas.length;
   const fx = V.func && (S.cat.func || []).find(x => x.id === V.func.id), ladoE = fx && fx.lado === 'esq';
-  return `<div class="venda ${ladoE ? 'cEsq' : ''}">${V.modo === 'front' ? `<div class="mTopo"><div class="mMesa">${esc(nomeMesa(V.mesa))}</div><button class="tb sairF mSair ${porEnviar ? 'pisca' : ''}" data-modo="sairF" title="Sair / registar">🚪<span class="tl">SAIR /<br>REGISTAR</span></button>${fh}</div>` : ''}<div class="mult"><button class="mLupa ${V.pesqOn || V.pesq ? 'on' : ''}" data-a="lupa" title="Procurar artigo">🔍</button>${mult}<button data-a="qtd">…</button></div>
+  return `<div class="venda ${ladoE ? 'cEsq' : ''}">${V.modo === 'front' ? `<div class="mTopo"><div class="mMesa">${esc(nomeMesa(V.mesa))}</div><button class="tb sairF mSair ${porEnviar ? 'pisca' : ''}" data-modo="sairF" title="Sair / registar">🚪<span class="tl">SAIR /<br>REGISTAR</span></button>${fh}</div>` : ''}<div class="mult"><button class="mLupa ${V.pesqOn || V.pesq ? 'on' : ''}" data-a="lupa" title="Procurar artigo">🔍</button><button class="mLupa mCod" data-a="codigo" title="Registar pelo código">123</button>${mult}<button data-a="qtd">…</button></div>
   <div class="centro"><div class="fams">${fh}${V.modo !== 'front' ? '' : (() => { const r = (4 - fl.length % 4) % 4; return `<div class="famX" style="grid-column:${r ? 'span ' + r : '1 / -1'}">${V.modo === 'front' ? `<button class="tb sairF ${porEnviar ? 'pisca' : ''}" data-modo="sairF" title="${porEnviar ? 'Há artigos por enviar à cozinha' : 'Sair'}">🚪<span class="tl"> SAIR</span></button>` : ''}</div>`; })()}</div><div class="pesq ${V.pesqOn || V.pesq ? 'aberta' : ''}"><input id="pesq" type="search" placeholder="🔍 Procurar artigo…" value="${esc(V.pesq)}" autocomplete="off"><button class="pesqX" data-a="fecharPesq" title="Fechar a pesquisa">✕</button></div><div class="prods ${gridSt ? 'cols' : ''}" style="${gridSt}">${ph}</div></div>
   <div class="conta ${V.verConta ? 'ver' : ''}"><div class="ch"><div class="chBts"><button class="chB chVt" data-a="fecharConta" title="Voltar aos artigos"><i>‹</i>VOLTAR</button>${V.modo === 'front' ? `<button class="chB chS sairF ${porEnviar ? 'pisca' : ''}" data-modo="sairF" title="Envia o pedido (cozinha / bar) e sai (tecla Esc)"><i>🚪</i>SAIR / REGISTAR</button>` : ''}<button class="chB chP" data-a="pagar" ${podePagar ? '' : 'disabled'}><i>💶</i>${cAt ? 'PAGAR ' + cAt : (nc > 1 ? 'PAGAR TUDO' : 'PAGAR')}</button><button class="chB chC" data-a="consulta" ${m.linhas.length ? '' : 'disabled'} title="Imprimir a conta"><i>🧾</i>CONTA</button></div><div class="chM">${V.modo === 'front' ? `<button class="chA" data-a="apagar" ${m.linhas.length ? '' : 'disabled'} title="Anular o artigo selecionado (ou o último)">🗑️ ANULAR</button>` : ''}<button class="chVolta" data-a="fecharConta" title="Voltar aos artigos">‹ VOLTAR</button><b>${esc(nomeMesa(V.mesa))}</b><span class="sub">${V.func ? esc(V.func.nome) + ' · ' : ''}${m.t0 && m.linhas.length ? 'aberta às ' + hhmm(m.t0) : 'conta nova'}</span></div></div>
   ${ctabs}<div class="corpoC">${ctV}<div class="linhas">${lh}</div></div>
@@ -1948,6 +1952,69 @@ async function tocarProd(pid, el) {
   const sel = document.querySelector('.ln.sel'); if (sel) sel.scrollIntoView({block: 'nearest'});
   if (!V.emSegue && segueDe(A(p)).length && !(Array.isArray(A(p).segueP) && A(p).segueP.length && !A(p).segueP.includes(iP))) abrirSegue(p, nome);
 }
+// ---------- registar pelo código (ex.: 5 + OK → 0005 Presunto). Sem código só com números, tenta B005 ----------
+const normCod = c => String(c || '').trim().toUpperCase();
+const numCod = c => { const m = normCod(c).match(/^[A-Z]*0*(\d+)$/); return m ? String(+m[1]) : null; };
+function artsPorCod(t) {
+  t = normCod(t); if (!t) return [];
+  const todos = arts().filter(a => a.cod && !a.off);
+  const comBotao = a => botoesDe(a.id).length ? 0 : 1;
+  let r = todos.filter(a => normCod(a.cod) === t);
+  if (!r.length && /^\d+$/.test(t)) {
+    const n = String(+t);
+    r = todos.filter(a => /^\d+$/.test(normCod(a.cod)) && String(+normCod(a.cod)) === n);   // 5 → 0005 (códigos só com números, como no Wintouch)
+    if (!r.length) r = todos.filter(a => numCod(a.cod) === n);                            // senão 5 → B005
+  }
+  return r.sort((x, y) => comBotao(x) - comBotao(y));
+}
+function registarCodigo(ini) {
+  if (V.tela !== 'venda' || !V.mesa) return;
+  const d = $('#dlg2'); d.className = ''; let s = ini || '', feito = false;
+  d.innerHTML = `<h2 style="margin-top:0">Registar pelo código</h2><div class="codV" id="cv"></div><div class="codA" id="ca"></div>
+    <div class="kp">${['7', '8', '9', '4', '5', '6', '1', '2', '3', 'C', '0', '⌫'].map(k => `<button data-k="${k}">${k === '⌫' ? '←' : k === 'C' ? 'Limpar' : k}</button>`).join('')}<button data-k="X">Cancelar</button><button data-k="OK" class="ok" style="grid-column:span 2">OK</button></div>`;
+  const pinta = () => {
+    d.querySelector('#cv').textContent = s || ' ';
+    const r = artsPorCod(s), ca = d.querySelector('#ca');
+    ca.className = 'codA ' + (s ? (r.length ? 'sim' : 'nao') : '');
+    ca.textContent = !s ? 'Escreva o código do artigo' : !r.length ? 'Não há artigo com o código ' + s : r.length === 1 ? '→ ' + r[0].nome : '→ ' + r.length + ' artigos (escolhe a seguir)';
+  };
+  const fim = () => { feito = true; document.removeEventListener('keydown', tecla, true); d.close(); };
+  const ok = async () => {
+    const r = artsPorCod(s); if (!r.length) { toast('Não há artigo com o código ' + s, 2000); return; }
+    fim();
+    let a = r[0];
+    if (r.length > 1) {
+      a = await new Promise(res => {
+        d.className = 'lado';
+        d.innerHTML = `<div class="ladoT">Código ${esc(s)}</div><div class="ladoL">${r.map((x, k) => `<button data-o="${k}"><b>${esc(x.nome)}</b><span class="pr">${precosDe(x).filter(v => v > 0).map(eur).join(' · ')}</span></button>`).join('')}</div><button class="btn" id="vx" style="width:100%;margin-top:14px">Cancelar</button>`;
+        let esc_ = false;
+        d.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { esc_ = true; d.close(); res(r[+b.dataset.o]); });
+        d.querySelector('#vx').onclick = () => d.close();
+        d.onclose = () => { if (d.open) return; d.onclose = null; if (!esc_) res(null); };
+        abrirDlg(d);
+      });
+      if (!a) return;
+    }
+    await tocarProd('art:' + a.id);
+  };
+  const k = c => {
+    if (c === 'X') return fim();
+    if (c === 'OK') return ok();
+    if (c === 'C') s = ''; else if (c === '⌫') s = s.slice(0, -1); else if (s.length < 10) s += c;
+    pinta();
+  };
+  const tecla = ev => { const m = ev.key; if (/^[0-9a-zA-Z]$/.test(m)) k(m.toUpperCase()); else if (m === 'Backspace') k('⌫'); else if (m === 'Enter') k('OK'); else if (m === 'Escape') k('X'); else return; ev.preventDefault(); ev.stopPropagation(); };
+  document.addEventListener('keydown', tecla, true);
+  d.querySelectorAll('[data-k]').forEach(b => b.onclick = () => k(b.dataset.k));
+  d.onclose = () => { if (d.open) return; d.onclose = null; if (!feito) { feito = true; document.removeEventListener('keydown', tecla, true); } };
+  pinta(); abrirDlg(d);
+}
+// no PC: escrever um número com a mesa aberta abre logo o "registar pelo código"
+document.addEventListener('keydown', ev => {
+  if (!/^[0-9]$/.test(ev.key) || ev.ctrlKey || ev.altKey || ev.metaKey) return;
+  if (V.tela !== 'venda' || !V.mesa || document.querySelector('dialog[open]') || $('#lg') || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) return;
+  ev.preventDefault(); registarCodigo(ev.key);
+});
 // ---------- "abrir também": ao lançar um artigo (ex.: 1/4 Leitão) abre uma janela com outros (ex.: Batata, Salada) ----------
 const segueDe = a => ((a && a.segue) || []).map(id => S.cat.prod.find(b => b.id === id)).filter(b => b && tipoDe(b) === 'art');
 function abrirSegue(p, nomeL) {
@@ -2135,6 +2202,7 @@ const ACOES = {
     V.sel = l.id; m.tu = Date.now(); Dados.guardarMesa(V.mesa); render();
     toast(l.tw ? '🥡 ' + l.nome + ': take-away' + ((l.env || 0) >= l.qtd ? ' (já tinha saído — reimprima se a cozinha precisar)' : '') : l.nome + ': já não é take-away', 2500);
   },
+  codigo() { registarCodigo(''); },
   lupa() { V.pesqOn = !(V.pesqOn || V.pesq); if (!V.pesqOn) V.pesq = ''; render(); if (V.pesqOn) setTimeout(() => { const q = $('#pesq'); if (q) q.focus(); }, 30); },
   fecharPesq() { V.pesqOn = false; V.pesq = ''; render(); },
   // preço manual do artigo selecionado (ou do último)
