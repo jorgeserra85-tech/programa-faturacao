@@ -213,6 +213,9 @@ body.tPagto .top .sairF{display:none}
 .venda .conta .acoes{grid-template-columns:repeat(2,1fr)}
 .venda .conta .acoes .ab:nth-child(5){grid-column:auto}
 .venda .conta .acoes .ab.abMsg{grid-column:1/-1}
+.ladoV{display:flex;gap:8px;align-items:stretch}.ladoV>button[data-i]{flex:1;position:relative}
+.ladoL .ladoMenos{flex:0 0 76px;justify-content:center;padding:0;border:0;border-radius:14px;background:#c0392b;color:#fff;font-size:38px;font-weight:900}
+.ladoL button[data-i] .qMarc{position:absolute;left:-10px;top:-10px;min-width:34px;height:34px;padding:0 8px;border-radius:17px;background:#f28c28;color:#1a1208;font-weight:900;font-size:20px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 4px rgba(0,0,0,.4)}
 .prods .prod{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .prod.jaSaiu{background:#1b1f24;color:#ffd166;border:2px dashed #ffd166;font-weight:900}
 .acoes .ab.abTw.on{background:#111;color:#fff;border-color:#fff}
@@ -1755,29 +1758,35 @@ function telaVenda() {
 }
 
 // telemóvel: tira o que ainda não foi enviado deste artigo (2.º toque); devolve true se tirou alguma coisa
-function retirarNaoEnviado(pid) {
+// artigos com vários preços (dose / 1/2 dose…): os preços que o botão usa
+function varsDe(p) { if (!p) return []; const ps = precosDe(p), usa = Array.isArray(p.usa) && p.usa.length ? p.usa : null; return ps.map((v, i) => [i, v]).filter(v => v[1] > 0 && (!usa || usa.includes(v[0]))); }
+const porEnviarDe = (pid, preco) => ((mesa(V.mesa) || {}).linhas || []).filter(l => l.pid === pid && l.qtd > (l.env || 0) && l.un !== 'kg' && (preco == null || r2(l.preco) === r2(preco))).reduce((t, l) => t + l.qtd - (l.env || 0), 0);
+// 2.º toque: tira 1 do que ainda não foi enviado deste artigo (5 → 4); com "todos" tira tudo
+function retirarNaoEnviado(pid, preco, todos) {
   const m = mesa(V.mesa); if (!m) return false;
-  let tirou = false, nome = '';
-  m.linhas = m.linhas.filter(l => {
-    if (l.pid !== pid || !(l.qtd > (l.env || 0)) || l.un === 'kg') return true;
-    tirou = true; nome = meiaDe(l) || l.nome;
-    if ((l.env || 0) > 0) { l.qtd = l.env; return true; }
-    return false;
+  const ls = m.linhas.filter(l => l.pid === pid && l.qtd > (l.env || 0) && l.un !== 'kg' && (preco == null || r2(l.preco) === r2(preco)));
+  if (!ls.length) return false;
+  const nome = meiaDe(ls[ls.length - 1]) || ls[ls.length - 1].nome;
+  (todos ? ls : [ls[ls.length - 1]]).forEach(l => {
+    const tira = todos ? l.qtd - (l.env || 0) : 1;
+    l.qtd = r2(l.qtd - tira);
+    if (l.qtd <= 0) m.linhas = m.linhas.filter(x => x !== l);
   });
-  if (!tirou) return false;
   if (V.sel && !m.linhas.some(l => l.id === V.sel)) V.sel = m.linhas.length ? m.linhas[m.linhas.length - 1].id : null;
-  m.tu = Date.now(); Dados.guardarMesa(V.mesa); render(); toast('✖ ' + nome + ' tirado', 1500);
+  m.tu = Date.now(); Dados.guardarMesa(V.mesa); render(); const fica = porEnviarDe(pid, preco); toast('− ' + nome + (fica ? ' (fica ' + nq(fica) + ')' : ' tirado'), 1500);
   return true;
 }
 // telemóvel: manter o dedo num artigo → pergunta a quantidade (0 = tirar)
 async function perguntarQtd(pid) {
   const p = S.cat.prod.find(x => x.id === pid); if (!p) return;
-  const m = mesa(V.mesa), ja = m ? m.linhas.filter(l => l.pid === pid && l.qtd > (l.env || 0) && l.un !== 'kg').reduce((t, l) => t + l.qtd - (l.env || 0), 0) : 0;
-  const n = await pedirNumero({titulo: 'Quantidade — ' + nomeBtn(p), valor: ja || '', decimal: false, info: ja ? 'Agora: ' + nq(ja) + ' (por enviar) · 0 = tirar' : 'Quantos?'});
+  const vs = varsDe(p); let r = null, preco = null, rot = '';
+  if (vs.length > 1) { r = await escolherPreco(p, vs, true); if (r == null) return; preco = vs[r][1]; rot = ' · ' + rotPreco(p, vs[r][0]); }
+  const ja = porEnviarDe(pid, preco);
+  const n = await pedirNumero({titulo: 'Quantidade — ' + nomeBtn(p) + rot, valor: ja || '', decimal: false, info: ja ? 'Agora: ' + nq(ja) + ' (por enviar) · 0 = tirar' : 'Quantos?'});
   if (n == null) return;
   const q = Math.max(0, Math.round(+n || 0));
-  if (ja) retirarNaoEnviado(pid);
-  if (q > 0) { V.mult = q; try { await tocarProd(pid); } finally { V.mult = 1; } }
+  if (ja) retirarNaoEnviado(pid, preco, true);
+  if (q > 0) { V.mult = q; V.forcaVar = r; try { await tocarProd(pid); } finally { V.mult = 1; V.forcaVar = null; } }
 }
 // ---------- ligações de eventos ----------
 let toqueFeito = 0;
@@ -1831,7 +1840,7 @@ function ligar() {
       if (!ok) return;
       e.preventDefault(); toqueFeito = Date.now();
       // 1.º toque junta, 2.º toque no mesmo artigo (ainda não enviado) tira — no telemóvel e no PC
-      if (tel && art && retirarNaoEnviado(b.dataset.prod)) return;
+      if (tel && art && varsDe(S.cat.prod.find(x => x.id === b.dataset.prod)).length < 2 && retirarNaoEnviado(b.dataset.prod)) return;
       tocarProd(b.dataset.prod, b);
     };
     b.onclick = () => { if (Date.now() - toqueFeito < 700) return; tocarProd(b.dataset.prod, b); };
@@ -1901,7 +1910,7 @@ async function tocarProd(pid, el) {
     if (iM < 0) { toast('½ — ' + nome + ' não tem meia dose. Escolha um artigo com meia dose ou desligue o +½.', 3500); return; }
     preco = ps[iM]; iP = iM; nome = comRot(rotLinha(p, iM) || '1/2', nome); qtd = 1;
   } else if (vars.length > 1) {
-    const r = await escolherPreco(p, vars); if (r == null) return;
+    const r = V.forcaVar != null ? V.forcaVar : await escolherPreco(p, vars); if (r == null) return;
     preco = vars[r][1]; const i = vars[r][0]; iP = i;
     const rr = (A(p).rot && A(p).rot[i]) || '';
     if ((i > 0 || rr) && !/^(uma dose|dose|garrafa|inteiro)$/i.test(TROCA_ROT[rr] || rr)) nome = comRot(rotLinha(p, i), nome);
@@ -1983,12 +1992,18 @@ function perguntaArtigo(nome, ops) {
     abrirDlg(d);
   });
 }
-function escolherPreco(p, vars) {
+function escolherPreco(p, vars, soEscolher) {
   return new Promise(res => {
     const d = $('#dlg2'); d.className = 'lado';
-    d.innerHTML = `<div class="ladoT">${esc(nomeBtn(p))}</div><div class="ladoL">${vars.map((v, k) => `<button data-i="${k}"><b>${esc(rotPreco(p, v[0]).toUpperCase())}</b><small>${eur(v[1])}</small></button>`).join('')}</div><button class="btn" id="vx" style="width:100%;margin-top:14px">Cancelar</button>`;
+    // ao lado de cada dose: quantas estão por enviar e um "−" para tirar uma (assim dá 1 dose + 1/2 dose)
+    const linhaV = (v, k) => { const n = soEscolher ? 0 : porEnviarDe(p.id, v[1]); return `<div class="ladoV"><button data-i="${k}"><b>${esc(rotPreco(p, v[0]).toUpperCase())}</b><small>${eur(v[1])}</small>${n ? `<span class="qMarc">${nq(n)}</span>` : ''}</button>${n ? `<button class="ladoMenos" data-menos="${k}" title="Tirar uma">−</button>` : ''}</div>`; };
+    d.innerHTML = `<div class="ladoT">${esc(nomeBtn(p))}</div><div class="ladoL">${vars.map(linhaV).join('')}</div><button class="btn" id="vx" style="width:100%;margin-top:14px">Cancelar</button>`;
     let ok = false;
-    d.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { ok = true; d.close(); res(+b.dataset.i); });
+    const ligaV = () => {
+      d.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { ok = true; d.close(); res(+b.dataset.i); });
+      d.querySelectorAll('[data-menos]').forEach(b => b.onclick = () => { const v = vars[+b.dataset.menos]; retirarNaoEnviado(p.id, v[1]); abrirDlg(d); const lst = d.querySelector('.ladoL'); if (lst) lst.outerHTML = `<div class="ladoL">${vars.map(linhaV).join('')}</div>`; ligaV(); });
+    };
+    ligaV();
     d.querySelector('#vx').onclick = () => d.close();
     let fe = false; d.onclose = () => { if (d.open || fe) return; fe = true; d.onclose = null; if (!ok) res(null); };
     abrirDlg(d);
