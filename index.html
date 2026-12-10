@@ -3754,7 +3754,8 @@ function telaEditorSala() {
     <label class="fld" style="margin-top:10px">Setor<select id="ems">${sl.setores.map(s => `<option value="${s.id}" ${s.id === sm.setor ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select></label>
     <div class="row" style="margin-top:14px"><button class="btn" data-g="mesaDup">⧉ Duplicar</button><button class="btn red" data-g="mesaDel">🗑️ Apagar</button></div>`
     : `<h3>Como mexer</h3><p class="muted" style="margin:0">• Arraste uma mesa para a mudar de sítio.<br>• Puxe o quadradinho laranja ◢ para mudar o tamanho.<br>• Toque numa mesa para mudar o nome, a forma ou o setor.<br>• Os setores (Sala, Esplanada…) aparecem como separadores no ecrã das mesas.</p>`;
-  return `<div class="row" style="margin-bottom:8px">${sl.setores.map(s => `<button class="btn ${s.id === V.eSetor ? 'pri' : ''}" data-es="${s.id}">${esc(s.nome)} <small style="opacity:.7">(${sl.mesas.filter(m => m.setor === s.id).length})</small></button>`).join('')}<button class="btn" data-g="novoSetor">＋ Setor</button><button class="btn" data-g="renSetor">✎ Nome do setor</button>${sl.setores.length > 1 ? '<button class="btn red" data-g="delSetor">Apagar setor</button>' : ''}</div>
+  const cp = S.cat.salaCopia, gravBar = `<div class="row" style="margin-bottom:8px;align-items:center;flex-wrap:wrap;gap:8px"><button class="btn ok" data-g="salaGravar">💾 Gravar sala</button>${cp ? `<button class="btn" data-g="salaRepor">↩️ Repor gravação</button><span class="muted" style="font-size:13px">Última gravação: ${new Date(cp.t).toLocaleDateString('pt-PT')} ${hhmm(cp.t)}${cp.por ? ' · ' + esc(cp.por) : ''}</span>` : '<span class="muted" style="font-size:13px">Cada alteração já fica guardada na hora. A gravação é uma cópia para poder voltar atrás.</span>'}</div>`;
+  return gravBar + `<div class="row" style="margin-bottom:8px">${sl.setores.map(s => `<button class="btn ${s.id === V.eSetor ? 'pri' : ''}" data-es="${s.id}">${esc(s.nome)} <small style="opacity:.7">(${sl.mesas.filter(m => m.setor === s.id).length})</small></button>`).join('')}<button class="btn" data-g="novoSetor">＋ Setor</button><button class="btn" data-g="renSetor">✎ Nome do setor</button>${sl.setores.length > 1 ? '<button class="btn red" data-g="delSetor">Apagar setor</button>' : ''}</div>
   <div class="row" style="margin-bottom:10px"><div class="xseg" style="margin:0"><button type="button" data-edisp="pc" class="${V.eDisp !== 'tel' ? 'on' : ''}">🖥️ PC</button><button type="button" data-edisp="tel" class="${V.eDisp === 'tel' ? 'on' : ''}">📱 Telemóvel</button></div>${V.eDisp === 'tel' ? '<button class="btn" data-g="telReset">↺ Copiar a disposição do PC</button>' : ''}</div>
   ${V.eDisp === 'tel' ? '<p class="muted" style="margin:-4px 0 10px">📱 Está a mexer na disposição <b>do telemóvel</b>. A do PC não muda.</p>' : ''}
   <div class="row" style="margin-bottom:10px"><button class="btn pri" data-g="mesaRet">＋ Mesa ▭</button><button class="btn pri" data-g="mesaRed">＋ Mesa ◯</button><button class="btn" data-g="autoOrg">▦ Arrumar em grelha</button><button class="btn" data-g="decoNova" title="Vaso / planta decorativa">＋ 🪴 Planta</button></div>
@@ -3786,6 +3787,17 @@ function novaMesa(forma) {
   sl.mesas.push(m); V.eMesa = id; Dados.guardarCat(); render();
 }
 const ACOES_SALA = {
+  // 💾 grava uma cópia da sala (mesas, números, posições PC e telemóvel, decoração) para poder repor
+  salaGravar() {
+    const sl = sala(); S.cat.salaCopia = {t: Date.now(), por: (V.func || {}).nome || '', sala: JSON.parse(JSON.stringify(sl))};
+    Dados.guardarCat(); toast('💾 Sala gravada (' + sl.mesas.length + ' mesas).', 3000); render();
+  },
+  async salaRepor() {
+    const c = S.cat.salaCopia; if (!c || !c.sala) { toast('Ainda não há nenhuma gravação da sala.'); return; }
+    const dt = new Date(c.t), q = dt.toLocaleDateString('pt-PT') + ' ' + hhmm(c.t);
+    if (!(await confirmar('Repor a sala gravada?', 'A sala (números e posições das mesas) volta a ficar como estava na gravação de ' + q + '. As contas abertas não mudam.', 'Repor'))) return;
+    S.cat.sala = JSON.parse(JSON.stringify(c.sala)); V.eMesa = null; V.eDeco = null; Dados.guardarCat(); toast('↩️ Sala reposta como em ' + q + '.', 3500); render();
+  },
   async telReset() { if (!(await confirmar('Copiar a disposição do PC?', 'A disposição do telemóvel deste setor volta a ser igual à do PC (com as mesas mais largas).', 'Copiar'))) return; sala().mesas.filter(m => m.setor === V.eSetor).forEach(m => delete m.tel); prepTel(sala().mesas.filter(m => m.setor === V.eSetor)); Dados.guardarCat(); render(); },
   mesaRet() { novaMesa('ret'); },
   mesaRed() { novaMesa('red'); },
