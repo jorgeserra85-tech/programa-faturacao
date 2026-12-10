@@ -2332,23 +2332,32 @@ function escreverMensagem() {
   const lista = () => lst.length ? lst.map((t, k) => `<div class="msgL"><span>${esc(t)}</span><button data-mx="${k}" title="Apagar">✕</button></div>`).join('') : '';
   d.innerHTML = `<h2>✏️ Mensagem · ${esc(meiaDe(l) ? '1/2 ' + meiaDe(l) : l.nome)}</h2>
   <div id="mls">${lista()}</div>
-  <input id="nt" maxlength="120" placeholder="Escreva a mensagem e carregue Enter" autocomplete="off" enterkeyhint="done">
+  <form id="ntf" onsubmit="return false"><input id="nt" maxlength="120" placeholder="Escreva a mensagem e carregue Enter" autocomplete="off" enterkeyhint="done"></form>
   <div class="chips">${notas.map(n => `<button data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div>
   <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn" id="nx">Cancelar</button> <button class="btn pri" id="ok">Guardar</button></div>`;
   const i = d.querySelector('#nt'), mls = d.querySelector('#mls');
   const liga = () => mls.querySelectorAll('[data-mx]').forEach(b => b.onclick = () => { lst.splice(+b.dataset.mx, 1); mls.innerHTML = lista(); liga(); i.focus(); });
   liga();
   const junta = t => { t = String(t || '').trim(); if (t && !lst.includes(t)) lst.push(t); };
+  let gravado = false;
   const guarda = () => {
+    if (gravado) return; gravado = true;
     junta(i.value);
     const v = lst.join('\n');
     if (v !== antes) { if (jaEnviada(l)) { const old = notaLinhas(antes); msgEnviada(l, lst.filter(x => !old.includes(x))); } l.nota = v; Dados.guardarMesa(V.mesa); }
     d.onclose = null; d.close(); render();
   };
   d.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { junta(b.dataset.n); mls.innerHTML = lista(); liga(); i.focus(); });
-  i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); guarda(); } });
+  i.addEventListener('keydown', e => { if (e.key === 'Enter' || e.keyCode === 13) { e.preventDefault(); guarda(); } });
+  // iPhone: o ✓ azul do teclado e o ✓ "OK" por cima do teclado também gravam logo
+  // (fecham o teclado sem Enter; só não grava se o toque foi num botão da janela)
+  let tocouBotao = 0;
+  d.addEventListener('pointerdown', e => { if (e.target.closest('button')) tocouBotao = Date.now(); }, true);
+  const aoSair = () => setTimeout(() => { if (!d.open || Date.now() - tocouBotao < 700 || !i.value.trim()) return; guarda(); }, 250);
+  i.addEventListener('change', aoSair); i.addEventListener('blur', aoSair);
   d.querySelector('#nx').onclick = () => { d.onclose = null; d.close(); };
   d.querySelector('#ok').onclick = guarda;
+  d.querySelector('#ntf').addEventListener('submit', e => { e.preventDefault(); guarda(); });
   d.onclose = () => { if (d.open) return; d.onclose = null; };
   abrirDlg(d); setTimeout(() => i.focus(), 50);
 }
