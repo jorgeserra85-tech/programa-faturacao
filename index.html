@@ -1481,7 +1481,7 @@ function restaurarFunc() {
 function telaLogin() {
   return `<div class="login" id="lg"><img src="logo-v3-escuro.png" alt="" onerror="this.remove()"><div class="cx wtk">
   <div class="wtH"><span>INDIQUE PASSWORD</span><button data-lk="C" title="Limpar">✕</button></div>
-  ${caixaAberta() ? '' : '<div class="lgFech">🔒 CAIXA FECHADA<small>Abra a caixa no Backoffice (99 + password)</small></div>'}
+  ${caixaAberta() ? '' : '<div class="lgFech">🔒 CAIXA FECHADA<small>Abra a caixa no Backoffice</small></div>'}
   <div class="kv" id="lgv">&nbsp;</div>
   <div class="wtKp">${['7', '8', '9', '4', '5', '6', '1', '2', '3', '0'].map(k => `<button data-lk="${k}">${k}</button>`).join('')}<button data-lk="OK" class="wtOk" title="Entrar">✔</button><button data-lk="⌫" class="wtBs" title="Apagar">←</button></div>
   <div class="row" style="justify-content:space-between;margin-top:14px">${localStorage.getItem('cxi_modo') === 'front' ? '<span></span>' : '<button class="btn" data-lk="voltar">◀ Voltar</button>'}<button class="btn" data-lk="back" style="border-color:var(--acc);color:var(--acc)">🔒 Backoffice</button></div>
