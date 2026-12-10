@@ -213,6 +213,7 @@ body.tPagto .top .sairF{display:none}
 .venda .conta .acoes{grid-template-columns:repeat(2,1fr)}
 .venda .conta .acoes .ab:nth-child(5){grid-column:auto}
 .venda .conta .acoes .ab.abMsg{grid-column:1/-1}
+.prods .prod{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .prod.jaSaiu{background:#1b1f24;color:#ffd166;border:2px dashed #ffd166;font-weight:900}
 .acoes .ab.abTw.on{background:#111;color:#fff;border-color:#fff}
 .acoes .abKg{grid-column:1/-1!important;background:#f2c94c;color:#1b1f24;border-color:#f2c94c;font-weight:900;font-size:16px;min-height:52px;white-space:normal}
@@ -1753,6 +1754,31 @@ function telaVenda() {
   <button class="contaBtn" data-a="verConta">🧾 ${m.linhas.length} · ${eur(tot)}</button>`;
 }
 
+// telemóvel: tira o que ainda não foi enviado deste artigo (2.º toque); devolve true se tirou alguma coisa
+function retirarNaoEnviado(pid) {
+  const m = mesa(V.mesa); if (!m) return false;
+  let tirou = false, nome = '';
+  m.linhas = m.linhas.filter(l => {
+    if (l.pid !== pid || !(l.qtd > (l.env || 0)) || l.un === 'kg') return true;
+    tirou = true; nome = meiaDe(l) || l.nome;
+    if ((l.env || 0) > 0) { l.qtd = l.env; return true; }
+    return false;
+  });
+  if (!tirou) return false;
+  if (V.sel && !m.linhas.some(l => l.id === V.sel)) V.sel = m.linhas.length ? m.linhas[m.linhas.length - 1].id : null;
+  m.tu = Date.now(); Dados.guardarMesa(V.mesa); render(); toast('✖ ' + nome + ' tirado', 1500);
+  return true;
+}
+// telemóvel: manter o dedo num artigo → pergunta a quantidade (0 = tirar)
+async function perguntarQtd(pid) {
+  const p = S.cat.prod.find(x => x.id === pid); if (!p) return;
+  const m = mesa(V.mesa), ja = m ? m.linhas.filter(l => l.pid === pid && l.qtd > (l.env || 0) && l.un !== 'kg').reduce((t, l) => t + l.qtd - (l.env || 0), 0) : 0;
+  const n = await pedirNumero({titulo: 'Quantidade — ' + nomeBtn(p), valor: ja || '', decimal: false, info: ja ? 'Agora: ' + nq(ja) + ' (por enviar) · 0 = tirar' : 'Quantos?'});
+  if (n == null) return;
+  const q = Math.max(0, Math.round(+n || 0));
+  if (ja) retirarNaoEnviado(pid);
+  if (q > 0) { V.mult = q; try { await tocarProd(pid); } finally { V.mult = 1; } }
+}
 // ---------- ligações de eventos ----------
 let toqueFeito = 0;
 // o "click" que o telemóvel manda depois do toque rápido não pode carregar noutro botão (ex.: na janela da dose que abriu por cima)
@@ -1790,14 +1816,23 @@ function ligar() {
   document.querySelectorAll('[data-mult]').forEach(b => b.onclick = () => maisDoArtigo(b.dataset.mult));
   // toque rápido: regista logo ao levantar o dedo (no iPhone o 1.º toque às vezes perdia-se com a conta aberta)
   document.querySelectorAll('[data-prod]').forEach(b => {
-    let t0 = null;
-    b.onpointerdown = e => { if (e.pointerType === 'mouse') return; t0 = {x: e.clientX, y: e.clientY, t: Date.now()}; };
-    b.onpointercancel = () => { t0 = null; };
+    let t0 = null, lp = null;
+    const tel = true, art = (() => { const p = S.cat.prod.find(x => x.id === b.dataset.prod); return p && tipoDe(p) === 'art'; })();
+    b.onpointerdown = e => { if (e.button > 0) return; t0 = {x: e.clientX, y: e.clientY, t: Date.now()};
+      // telemóvel: manter o dedo em cima pergunta a quantidade
+      if (tel && art) { clearTimeout(lp); lp = setTimeout(() => { if (!t0) return; t0 = null; toqueFeito = Date.now(); try { navigator.vibrate && navigator.vibrate(30); } catch (er) {} perguntarQtd(b.dataset.prod); }, 550); } };
+    b.onpointercancel = () => { t0 = null; clearTimeout(lp); };
+    b.onpointermove = e => { if (t0 && (Math.abs(e.clientX - t0.x) > 12 || Math.abs(e.clientY - t0.y) > 12)) { clearTimeout(lp); } };
+    b.oncontextmenu = e => { if (tel) e.preventDefault(); };
     b.onpointerup = e => {
-      if (!t0 || e.pointerType === 'mouse') return;
+      clearTimeout(lp);
+      if (!t0) return;
       const ok = Math.abs(e.clientX - t0.x) < 12 && Math.abs(e.clientY - t0.y) < 12 && Date.now() - t0.t < 800; t0 = null;
       if (!ok) return;
-      e.preventDefault(); toqueFeito = Date.now(); tocarProd(b.dataset.prod, b);
+      e.preventDefault(); toqueFeito = Date.now();
+      // 1.º toque junta, 2.º toque no mesmo artigo (ainda não enviado) tira — no telemóvel e no PC
+      if (tel && art && retirarNaoEnviado(b.dataset.prod)) return;
+      tocarProd(b.dataset.prod, b);
     };
     b.onclick = () => { if (Date.now() - toqueFeito < 700) return; tocarProd(b.dataset.prod, b); };
   });
