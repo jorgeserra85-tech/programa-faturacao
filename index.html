@@ -2979,6 +2979,8 @@ function modoImp() {
   const f = localStorage.getItem('cxi_imp'); if (f) return f;
   // no PC onde o programa antigo (encomendas) já imprimia direto com o imprimir-talao.bat, faz igual
   if (!EH_MOVEL() && localStorage.getItem('cda_txt') === '1') return 'ficheiro';
+  // PC com o imprimir-talao.bat a correr (responde na porta 8765) → imprime por ele, mesmo sem estar configurado
+  if (!EH_MOVEL() && impLocalOk === true) return 'ficheiro';
   if (S.modo === 'nuvem' && EH_MOVEL()) return 'fila';
   return 'sistema';
 }
@@ -3053,19 +3055,20 @@ function escposFicheiro(txt, dest, area) {
 }
 // Imprime pelo programa imprimir-talao.bat (servidor local 127.0.0.1:8765), sem a barra de transferências do Chrome.
 // Se o programa novo não estiver a correr, guarda o ficheiro nas Transferências (como o programa antigo).
-let impLocalFalhou = 0, impLocalOk = null;
+var impLocalFalhou = 0, impLocalOk = null;
 function impLocalEstado() {
   if (modoImp() !== 'ficheiro' || impLocalOk == null) return '';
   return impLocalOk ? '<div class="impEst ok">🖨️ Impressão direta ligada</div>' : '<div class="impEst no" title="Abra o imprimir-talao.bat novo neste PC">🖨️ Sem programa de impressão novo (usa Transferências)</div>';
 }
 function verImpLocal() {
-  if (modoImp() !== 'ficheiro' || typeof fetch !== 'function') return;
+  if (typeof fetch !== 'function' || EH_MOVEL()) return;
+  const mi = localStorage.getItem('cxi_imp'); if (mi && mi !== 'ficheiro') return;
   fetch('http://127.0.0.1:8765/ping', {cache: 'no-store'}).then(r => r.ok, () => false).then(ok => {
     if (ok) impLocalFalhou = 0;
     if (ok !== impLocalOk) { impLocalOk = ok; if (V.tela === 'mesas' || !V.tela) render(); }
   });
 }
-setTimeout(verImpLocal, 1500); setInterval(verImpLocal, 30000);
+setTimeout(verImpLocal, 300); setTimeout(verImpLocal, 3000); setInterval(verImpLocal, 30000);
 function baixar(parts, dest) {
   const d = /^[a-z0-9]+$/.test(dest || '') ? dest : 'caixa', b = new Blob(parts);
   if (Date.now() - impLocalFalhou > 60000 && typeof fetch === 'function') {
