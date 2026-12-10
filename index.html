@@ -2770,7 +2770,9 @@ function acabarDoc(out, dc) {
 
 // ---------- postos com impressora própria (ex.: POS2-PC) para a consulta de mesa ----------
 const postosImp = () => (Array.isArray(S.cat.postos) ? S.cat.postos : []).filter(p => p && p.id && p.share);
-const meuPosto = () => { const sh = localStorage.getItem('cxi_consLocal'); return sh ? postosImp().find(p => p.id === localStorage.getItem('cxi_postoId')) || null : null; };
+// janela escondida de impressão (aberta pelo teclas-caixa.ahk): ?fila=1&imp=caixa  ou  ?fila=1&imp=posto&posto=POS2-PC
+const QS_FILA = new URLSearchParams(location.search), FILA_IMP = QS_FILA.get('fila') ? QS_FILA.get('imp') : null, FILA_POSTO = QS_FILA.get('fila') ? QS_FILA.get('posto') : null;
+const meuPosto = () => { if (FILA_POSTO) { const q = String(FILA_POSTO).trim().toLowerCase(); return postosImp().find(p => String(p.nome || '').trim().toLowerCase() === q) || null; } const sh = localStorage.getItem('cxi_consLocal'); return sh ? postosImp().find(p => p.id === localStorage.getItem('cxi_postoId')) || null : null; };
 // no telemóvel: se houver postos, pergunta onde imprimir a conta. false = cancelou
 function prepConsulta() {
   V.consPosto = null;
@@ -2977,11 +2979,13 @@ function txtCozinha(m, novas, dest, reimp, tw) {
 // Telemóveis/tablets ("fila"): mandam o talão para o PC da caixa. Senão: impressora do sistema.
 const EH_MOVEL = () => /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 function modoImp() {
+  if (FILA_IMP === 'caixa') return 'ficheiro';
+  if (FILA_IMP === 'posto') return 'fila';
   const f = localStorage.getItem('cxi_imp'); if (f) return f;
   // no PC onde o programa antigo (encomendas) já imprimia direto com o imprimir-talao.bat, faz igual
   if (!EH_MOVEL() && localStorage.getItem('cda_txt') === '1') return 'ficheiro';
   // PC com o imprimir-talao.bat a correr (responde na porta 8765) → imprime por ele, mesmo sem estar configurado
-  if (!EH_MOVEL() && impLocalOk === true) return 'ficheiro';
+  if (!EH_MOVEL() && impLocalOk === true && !localStorage.getItem('cxi_consLocal')) return 'ficheiro';   // nunca num posto (POS2…)
   if (S.modo === 'nuvem' && EH_MOVEL()) return 'fila';
   return 'sistema';
 }
