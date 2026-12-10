@@ -1851,8 +1851,7 @@ function ligar() {
       const ok = Math.abs(e.clientX - t0.x) < 12 && Math.abs(e.clientY - t0.y) < 12 && Date.now() - t0.t < 800; t0 = null;
       if (!ok) return;
       e.preventDefault(); toqueFeito = Date.now();
-      // 1.º toque junta, 2.º toque no mesmo artigo (ainda não enviado) tira — no telemóvel e no PC
-      if (tel && art && varsDe(S.cat.prod.find(x => x.id === b.dataset.prod)).length < 2 && retirarNaoEnviado(b.dataset.prod)) return;
+      // cada toque junta 1 (para tirar: ANULAR, ou manter o dedo e pôr a quantidade)
       tocarProd(b.dataset.prod, b);
     };
     b.onclick = () => { if (Date.now() - toqueFeito < 700) return; tocarProd(b.dataset.prod, b); };
@@ -2021,10 +2020,9 @@ function abrirSegue(p, nomeL) {
   const bs = segueDe(A(p)); if (!bs.length) return;
   const d = $('#dlg3'); d.className = 'lado segueD'; const cont = {};
   const pinta = () => {
-    d.innerHTML = `<div class="ladoT">${esc(nomeL || nomeBtn(p))} — juntar?</div><div class="segueG">${bs.map(b => `<button data-sg="${b.id}" class="${cont[b.id] ? 'sgOn' : ''}" style="background:${esc(b.cor || '#e9e5d2')};color:${contraste(b.cor || '#e9e5d2')}"><b>${cont[b.id] ? '✔ ' : ''}${esc(nomeBtn(b))}</b>${cont[b.id] ? `<span class="segN">${cont[b.id]}</span>` : ''}</button>`).join('')}</div><button class="btn pri" id="vx" style="width:100%;margin-top:14px">✔ Feito</button>`;
+    d.innerHTML = `<div class="ladoT">${esc(nomeL || nomeBtn(p))} — juntar?</div><div class="segueG">${bs.map(b => `<button data-sg="${b.id}" class="${cont[b.id] ? 'sgOn' : ''}" style="background:${esc(b.cor || '#e9e5d2')};color:${contraste(b.cor || '#e9e5d2')}"><b>${esc(nomeBtn(b))}</b>${cont[b.id] ? `<span class="segN">${cont[b.id]}</span>` : ''}</button>`).join('')}</div><button class="btn pri" id="vx" style="width:100%;margin-top:14px">✔ Feito</button>`;
     d.querySelectorAll('[data-sg]').forEach(x => x.onclick = async () => { const id = x.dataset.sg;
-      if (cont[id]) { if (retirarNaoEnviado(id)) cont[id]--; else cont[id] = 0; }
-      else { const antes = porEnviarDe(id); V.emSegue = true; try { await tocarProd(id); } finally { V.emSegue = false; } if (porEnviarDe(id) > antes) cont[id] = 1; }
+      const antes = porEnviarDe(id); V.emSegue = true; try { await tocarProd(id); } finally { V.emSegue = false; } if (porEnviarDe(id) > antes) cont[id] = (cont[id] || 0) + 1;
       pinta(); abrirDlg(d); });
     d.querySelector('#vx').onclick = () => d.close();
   };
