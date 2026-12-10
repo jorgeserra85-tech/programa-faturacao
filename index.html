@@ -1189,7 +1189,7 @@ function salaWintouch() {
   const sFora = (sl.setores.find(z => /fora|take/i.test(z.nome)) || {id: 's2', nome: 'Para Fora'});
   const outros = sl.setores.filter(z => z.id !== sSala.id && z.id !== sFora.id);
   const usados = new Set(), mk = (setor, [nome, x, y, w, h, red]) => {
-    const old = velhas.find(m => m.nome === nome && !usados.has(m.id));
+    const old = velhas.find(m => m.nome === nome && !usados.has(m.id)) || velhas.find(m => m.id === 'm' + nome && !usados.has(m.id));
     let id = old ? old.id : 'm' + nome; if (!old && velhas.some(m => m.id === id)) id = 'm' + uid();
     usados.add(id); return {id, nome, setor, forma: red ? 'red' : 'ret', x, y, w, h};
   };
@@ -3754,7 +3754,7 @@ function telaEditorSala() {
     <label class="fld" style="margin-top:10px">Setor<select id="ems">${sl.setores.map(s => `<option value="${s.id}" ${s.id === sm.setor ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select></label>
     <div class="row" style="margin-top:14px"><button class="btn" data-g="mesaDup">⧉ Duplicar</button><button class="btn red" data-g="mesaDel">🗑️ Apagar</button></div>`
     : `<h3>Como mexer</h3><p class="muted" style="margin:0">• Arraste uma mesa para a mudar de sítio.<br>• Puxe o quadradinho laranja ◢ para mudar o tamanho.<br>• Toque numa mesa para mudar o nome, a forma ou o setor.<br>• Os setores (Sala, Esplanada…) aparecem como separadores no ecrã das mesas.</p>`;
-  const cp = S.cat.salaCopia, gravBar = `<div class="row" style="margin-bottom:8px;align-items:center;flex-wrap:wrap;gap:8px"><button class="btn ok" data-g="salaGravar">💾 Gravar sala</button>${cp ? `<button class="btn" data-g="salaRepor">↩️ Repor gravação</button><span class="muted" style="font-size:13px">Última gravação: ${new Date(cp.t).toLocaleDateString('pt-PT')} ${hhmm(cp.t)}${cp.por ? ' · ' + esc(cp.por) : ''}</span>` : '<span class="muted" style="font-size:13px">Cada alteração já fica guardada na hora. A gravação é uma cópia para poder voltar atrás.</span>'}</div>`;
+  const cp = S.cat.salaCopia, gravBar = `<div class="row" style="margin-bottom:8px;align-items:center;flex-wrap:wrap;gap:8px"><button class="btn ok" data-g="salaGravar">💾 Gravar sala</button><button class="btn" data-g="salaOriginal">🏠 Disposição original</button>${cp ? `<button class="btn" data-g="salaRepor">↩️ Repor gravação</button><span class="muted" style="font-size:13px">Última gravação: ${new Date(cp.t).toLocaleDateString('pt-PT')} ${hhmm(cp.t)}${cp.por ? ' · ' + esc(cp.por) : ''}</span>` : '<span class="muted" style="font-size:13px">Cada alteração já fica guardada na hora. A gravação é uma cópia para poder voltar atrás.</span>'}</div>`;
   return gravBar + `<div class="row" style="margin-bottom:8px">${sl.setores.map(s => `<button class="btn ${s.id === V.eSetor ? 'pri' : ''}" data-es="${s.id}">${esc(s.nome)} <small style="opacity:.7">(${sl.mesas.filter(m => m.setor === s.id).length})</small></button>`).join('')}<button class="btn" data-g="novoSetor">＋ Setor</button><button class="btn" data-g="renSetor">✎ Nome do setor</button>${sl.setores.length > 1 ? '<button class="btn red" data-g="delSetor">Apagar setor</button>' : ''}</div>
   <div class="row" style="margin-bottom:10px"><div class="xseg" style="margin:0"><button type="button" data-edisp="pc" class="${V.eDisp !== 'tel' ? 'on' : ''}">🖥️ PC</button><button type="button" data-edisp="tel" class="${V.eDisp === 'tel' ? 'on' : ''}">📱 Telemóvel</button></div>${V.eDisp === 'tel' ? '<button class="btn" data-g="telReset">↺ Copiar a disposição do PC</button>' : ''}</div>
   ${V.eDisp === 'tel' ? '<p class="muted" style="margin:-4px 0 10px">📱 Está a mexer na disposição <b>do telemóvel</b>. A do PC não muda.</p>' : ''}
@@ -3791,6 +3791,13 @@ const ACOES_SALA = {
   salaGravar() {
     const sl = sala(); S.cat.salaCopia = {t: Date.now(), por: (V.func || {}).nome || '', sala: JSON.parse(JSON.stringify(sl))};
     Dados.guardarCat(); toast('💾 Sala gravada (' + sl.mesas.length + ' mesas).', 3000); render();
+  },
+  async salaOriginal() {
+    if (!(await confirmar('Voltar à disposição original?', 'As mesas da Sala e do Para Fora voltam aos números e posições de origem (como no Wintouch), no PC e no telemóvel. A sala de agora fica gravada: se se arrepender, carregue em "Repor gravação". As contas abertas não se perdem.', 'Voltar ao original'))) return;
+    const sl = sala(); S.cat.salaCopia = {t: Date.now(), por: ((V.func || {}).nome || '') + ' (antes do original)', sala: JSON.parse(JSON.stringify(sl))};
+    salaWintouch(); sala().mesas.forEach(m => { delete m.tel; }); (sala().deco || []).forEach(d => { delete d.tel; });
+    telForaDireita(S.cat);
+    V.eMesa = null; V.eDeco = null; Dados.guardarCat(); toast('↩️ Mesas como no original. A sala anterior ficou gravada.', 4000); render();
   },
   async salaRepor() {
     const c = S.cat.salaCopia; if (!c || !c.sala) { toast('Ainda não há nenhuma gravação da sala.'); return; }
