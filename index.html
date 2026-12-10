@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Caixa · Cozinha do Ave</title>
+<script>if (/[?&]fila=1/.test(location.search)) document.title = 'Caixa impressao (escondida)';</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icone-c-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icone-c-iphone.png">
@@ -3017,11 +3018,16 @@ function vigiarFila() {
       const j = d.data(), dest = j.dest || 'caixa', pPosto = /^posto:/.test(dest);
       if (pPosto ? !(eu && dest === 'posto:' + eu.id) : !souCaixa) return;   // cada PC só imprime o que é seu
       if (filaVista.has(d.id)) return; filaVista.add(d.id);
-      F.deleteDoc(F.doc(FS, 'fila', d.id)).catch(() => {});
-      if (Date.now() - (j.t || 0) > 12 * 3600 * 1000) return;
-      if (pPosto) { escposFicheiro(j.txt || '', eu.share, +eu.cols || 42); toast('🖨️ Conta recebida de ' + (j.de || 'telemóvel') + ' e impressa.'); return; }
-      escposFicheiro(j.txt || '', dest);
-      if (j.txt !== GAVETA) toast('🖨️ Recebido e impresso: ' + nomeImp(dest));
+      const ref = F.doc(FS, 'fila', d.id);
+      const imprime = () => {
+        if (Date.now() - (j.t || 0) > 12 * 3600 * 1000) return;
+        if (pPosto) { escposFicheiro(j.txt || '', eu.share, +eu.cols || 42); toast('🖨️ Conta recebida de ' + (j.de || 'telemóvel') + ' e impressa.'); return; }
+        escposFicheiro(j.txt || '', dest);
+        if (j.txt !== GAVETA) toast('🖨️ Recebido e impresso: ' + nomeImp(dest));
+      };
+      // só imprime quem conseguir tirar o pedido da fila (com duas janelas da caixa abertas no PC, não sai duas vezes)
+      F.runTransaction(FS, async tx => { const s = await tx.get(ref); if (!s.exists()) throw new Error('ja-tirado'); tx.delete(ref); })
+        .then(imprime, e => { if (e && e.message === 'ja-tirado') return; F.deleteDoc(ref).catch(() => {}); imprime(); });
     });
   }, erroNuvem);
 }
@@ -3065,7 +3071,7 @@ function verImpLocal() {
   const mi = localStorage.getItem('cxi_imp'); if (mi && mi !== 'ficheiro') return;
   fetch('http://127.0.0.1:8765/ping', {cache: 'no-store'}).then(r => r.ok, () => false).then(ok => {
     if (ok) impLocalFalhou = 0;
-    if (ok !== impLocalOk) { impLocalOk = ok; if (V.tela === 'mesas' || !V.tela) render(); }
+    if (ok !== impLocalOk) { impLocalOk = ok; try { vigiarFila(); } catch (e) {} if (V.tela === 'mesas' || !V.tela) render(); }
   });
 }
 setTimeout(verImpLocal, 300); setTimeout(verImpLocal, 3000); setInterval(verImpLocal, 30000);
