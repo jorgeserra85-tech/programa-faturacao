@@ -579,6 +579,7 @@ dialog h2{font-size:22px;margin-bottom:10px}
   dialog[open]{visibility:hidden}
 }
 @keyframes rodaA{0%,30%{transform:rotate(-90deg)}70%,100%{transform:rotate(0)}}
+.segueG button.sgOn{outline:5px solid #2ecc71;outline-offset:-5px}
 </style>
 </head>
 <body>
@@ -1953,8 +1954,11 @@ function abrirSegue(p, nomeL) {
   const bs = segueDe(A(p)); if (!bs.length) return;
   const d = $('#dlg3'); d.className = 'lado segueD'; const cont = {};
   const pinta = () => {
-    d.innerHTML = `<div class="ladoT">${esc(nomeL || nomeBtn(p))} — juntar?</div><div class="segueG">${bs.map(b => `<button data-sg="${b.id}" style="background:${esc(b.cor || '#e9e5d2')};color:${contraste(b.cor || '#e9e5d2')}"><b>${esc(nomeBtn(b))}</b>${cont[b.id] ? `<span class="segN">${cont[b.id]}</span>` : ''}</button>`).join('')}</div><button class="btn pri" id="vx" style="width:100%;margin-top:14px">✔ Feito</button>`;
-    d.querySelectorAll('[data-sg]').forEach(x => x.onclick = async () => { V.emSegue = true; try { await tocarProd(x.dataset.sg); } finally { V.emSegue = false; } cont[x.dataset.sg] = (cont[x.dataset.sg] || 0) + 1; pinta(); abrirDlg(d); });
+    d.innerHTML = `<div class="ladoT">${esc(nomeL || nomeBtn(p))} — juntar?</div><div class="segueG">${bs.map(b => `<button data-sg="${b.id}" class="${cont[b.id] ? 'sgOn' : ''}" style="background:${esc(b.cor || '#e9e5d2')};color:${contraste(b.cor || '#e9e5d2')}"><b>${cont[b.id] ? '✔ ' : ''}${esc(nomeBtn(b))}</b>${cont[b.id] ? `<span class="segN">${cont[b.id]}</span>` : ''}</button>`).join('')}</div><button class="btn pri" id="vx" style="width:100%;margin-top:14px">✔ Feito</button>`;
+    d.querySelectorAll('[data-sg]').forEach(x => x.onclick = async () => { const id = x.dataset.sg;
+      if (cont[id]) { if (retirarNaoEnviado(id)) cont[id]--; else cont[id] = 0; }
+      else { const antes = porEnviarDe(id); V.emSegue = true; try { await tocarProd(id); } finally { V.emSegue = false; } if (porEnviarDe(id) > antes) cont[id] = 1; }
+      pinta(); abrirDlg(d); });
     d.querySelector('#vx').onclick = () => d.close();
   };
   pinta(); abrirDlg(d);
