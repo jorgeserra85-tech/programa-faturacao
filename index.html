@@ -572,6 +572,13 @@ dialog h2{font-size:22px;margin-bottom:10px}
   .top .tit,.top .st span{display:none}
   .pg{grid-template-columns:1fr}
 }
+#rodaV{display:none}
+@media (orientation:landscape) and (pointer:coarse) and (max-height:520px){
+  #rodaV{display:flex;position:fixed;inset:0;z-index:2147483647;background:#1b2027;color:#fff;flex-direction:column;align-items:center;justify-content:center;gap:14px;font:700 20px system-ui;text-align:center;padding:20px}
+  #rodaV .ic{font-size:64px;animation:rodaA 1.6s ease-in-out infinite}
+  dialog[open]{visibility:hidden}
+}
+@keyframes rodaA{0%,30%{transform:rotate(-90deg)}70%,100%{transform:rotate(0)}}
 </style>
 </head>
 <body>
@@ -4001,6 +4008,13 @@ document.addEventListener('keydown', ev => { if (ev.key !== 'Escape' || $('dialo
 render();
 ligarNuvem();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+<div id="rodaV"><div class="ic">📱</div><div>Rode o telemóvel para a vertical</div></div>
+<script>
+(function(){
+  function tranca(){ try{ if(screen.orientation&&screen.orientation.lock&&matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<=600) screen.orientation.lock('portrait').catch(function(){}); }catch(e){} }
+  tranca(); addEventListener('pointerdown',tranca,{once:true}); document.addEventListener('visibilitychange',function(){ if(!document.hidden) tranca(); });
+})();
 </script>
 </body>
 </html>
