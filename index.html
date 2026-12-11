@@ -1361,7 +1361,7 @@ function ligarPagto() {
     else if (a === 'tudoSD') pagar(V.mesa, null, 0, {semDetalhe: true});
     else if (a === 'p1') pagaC(1, false); else if (a === 'p1SD') pagaC(1, true);
     else if (a === 'pk') pagaC(k, false); else if (a === 'pkSD') pagaC(k, true);
-    else if (a === 'imprimir') { if (!(await exige('consulta'))) return; if (!(await prepConsulta())) return; const nc = nContas(m); imprimirDocumento('consulta', txtTalao({mesa: V.mesa, linhas: m.linhas.slice().sort((x, y) => contaDe(x) - contaDe(y)), desc: m.desc, contas: nc > 1}, 'consulta')); }
+    else if (a === 'imprimir') { if (!(await exige('consulta'))) return; if (!(await prepConsulta())) return; if (!(await registarAntesConta(V.mesa))) return; const nc = nContas(m); imprimirDocumento('consulta', txtTalao({mesa: V.mesa, linhas: m.linhas.slice().sort((x, y) => contaDe(x) - contaDe(y)), desc: m.desc, contas: nc > 1}, 'consulta')); }
     else if (a === 'dividir') { const n = await pedirNumero({titulo: 'Número de refeições', decimal: false, info: 'Em quantas partes iguais se divide a conta (2 a 20).'}); if (!n || n < 2) return; m.div = {n: Math.min(20, Math.round(n)), fix: {}, pagos: {}}; Dados.guardarMesa(V.mesa); render(); }
     else if (a === 'manual') toast('Carregue em ✎ Valor na conta que paga um valor diferente; as outras repartem o resto.', 4500);
     else if (a === 'semDiv') { delete m.div; Dados.guardarMesa(V.mesa); render(); }
@@ -1432,7 +1432,7 @@ async function acaoMesa(id, mid) {
   const m = mesa(mid);
   if (!m || !m.linhas.length) { render(); toast(nomeMesa(mid) + ' está livre.'); return; }
   render();
-  if (id === 'consulta') { if ((await exige('consulta')) && (await prepConsulta())) imprimirDocumento('consulta', txtTalao({mesa: mid, linhas: m.linhas, desc: m.desc}, 'consulta')); if (!m.cp) { m.cp = Date.now(); Dados.guardarMesa(mid); } juntarIguais(mid); }
+  if (id === 'consulta') { if ((await exige('consulta')) && (await prepConsulta()) && (await registarAntesConta(mid))) imprimirDocumento('consulta', txtTalao({mesa: mid, linhas: m.linhas, desc: m.desc}, 'consulta')); if (!m.cp) { m.cp = Date.now(); Dados.guardarMesa(mid); } juntarIguais(mid); }
   else if (id === 'pagar') pagar(mid);
   else if (id === 'parcial') abrirPagto(mid);
   else if (id === 'transferir') transferir(mid);
@@ -2275,7 +2275,7 @@ const ACOES = {
   },
   cozinha() { enviarCozinha(V.mesa); },
   parcial() { abrirPagto(V.mesa); },
-  async consulta() { const m = mesa(V.mesa); if (!m) return; if (!(await exige('consulta'))) return; if (!(await prepConsulta())) return; const nc = nContas(m), c = nc > 1 && V.conta > 0 ? V.conta : 0; const ls = c ? linhasConta(m, c) : m.linhas.slice().sort((a, b) => contaDe(a) - contaDe(b)); imprimirDocumento('consulta', txtTalao({mesa: V.mesa, mesaNome: nomeMesa(V.mesa) + (c ? ' - Conta ' + c : ''), linhas: ls, desc: m.desc, contas: !c && nc > 1}, 'consulta')); },
+  async consulta() { const m = mesa(V.mesa); if (!m) return; if (!(await exige('consulta'))) return; if (!(await prepConsulta())) return; if (!(await registarAntesConta(V.mesa))) return; const mid0 = V.mesa; const nc = nContas(m), c = nc > 1 && V.conta > 0 ? V.conta : 0; const ls = c ? linhasConta(m, c) : m.linhas.slice().sort((a, b) => contaDe(a) - contaDe(b)); imprimirDocumento('consulta', txtTalao({mesa: V.mesa, mesaNome: nomeMesa(V.mesa) + (c ? ' - Conta ' + c : ''), linhas: ls, desc: m.desc, contas: !c && nc > 1}, 'consulta')); if (!m.cp) { m.cp = Date.now(); Dados.guardarMesa(mid0); } juntarIguais(mid0); sairDaMesa(true); },
   anularConta() { limparMesa(V.mesa); },
   mudar() { transferir(V.mesa); },
   pagar() { const m = mesa(V.mesa); if (!m) return; const nc = nContas(m); if (nc > 1 && V.conta > 0) { const ls = linhasConta(m, V.conta); if (ls.length) pagar(V.mesa, ls.map(l => ({id: l.id, qtd: l.qtd})), V.conta); } else pagar(V.mesa); },
@@ -2399,6 +2399,14 @@ const impLista = v => v == null || v === '' ? [] : (Array.isArray(v) ? v.slice()
 const destinos = l => { const a = impLista(destLinha(l)); return a.includes('nao') ? [] : a; };
 const nomesImp = v => impLista(v).map(x => x === 'nao' ? 'não imprime' : nomeImp(x)).join(' + ');
 // envia para a cozinha / bar o que ainda não foi (devolve as impressoras usadas, ou null se não havia nada)
+// imprimir a conta também regista: o que está por enviar sai primeiro na cozinha/bar (como SAIR/REGISTAR)
+async function registarAntesConta(mid) {
+  const m = S.mesas[mid]; if (!m || !m.linhas.some(l => l.qtd > (l.env || 0) || (l.msgP && l.msgP.length))) return true;
+  if (!(pode('pedido') || await exige('pedido'))) return false;
+  const foram = enviarNovas(mid);
+  if (foram) toast(foram.length ? '📤 Pedido enviado: ' + foram.join(' + ') : 'Marcado como enviado.');
+  return true;
+}
 function enviarNovas(mid, quem) {
   const m = S.mesas[mid]; if (!m) return null;
   const novas = m.linhas.filter(l => l.qtd > (l.env || 0)), msgs = m.linhas.filter(l => l.msgP && l.msgP.length);
@@ -2419,7 +2427,7 @@ function enviarNovas(mid, quem) {
   if (msgs.length) registo('pedido', 'Mensagem: ' + msgs.map(l => l.nome + ' » ' + l.msgP.join(' · ')).join('; '), {mesa: nomeMesa(mid)});
   msgs.forEach(l => delete l.msgP);
   if (!novas.length) { Dados.guardarMesa(mid); return foram; }
-  registo('pedido', (quem ? '(automático, 4 min parada) ' : '') + descLinhas(novas.map(l => ({...l, qtd: r2(l.qtd - (l.env || 0))}))) + (foram.length ? ' → ' + foram.join(' + ') : ''), {mesa: nomeMesa(mid)});
+  registo('pedido', (quem ? '(automático, 2 min parada) ' : '') + descLinhas(novas.map(l => ({...l, qtd: r2(l.qtd - (l.env || 0))}))) + (foram.length ? ' → ' + foram.join(' + ') : ''), {mesa: nomeMesa(mid)});
   novas.forEach(l => l.env = l.qtd);
   Dados.guardarMesa(mid);
   return foram;
@@ -2455,7 +2463,7 @@ async function sairDaMesa(auto) {
   if (porEnviarAgora()) {
     if (auto ? pode('pedido') : await exige('pedido')) {
       const foram = enviarNovas(mid);
-      if (foram) toast((auto ? '⏱️ 4 min sem mexer: ' : '') + (foram.length ? '📤 Pedido enviado: ' + foram.join(' + ') : 'Marcado como enviado.'));
+      if (foram) toast((auto ? '⏱️ 2 min sem mexer: ' : '') + (foram.length ? '📤 Pedido enviado: ' + foram.join(' + ') : 'Marcado como enviado.'));
     } else if (!auto) return;
   }
   document.querySelectorAll('dialog[open]').forEach(d => { try { d.close(); } catch (e) {} });
@@ -2540,7 +2548,7 @@ function pintarFilaPend() {
   };
 }
 // ---------- 2 minutos sem mexer numa mesa: regista o pedido e sai ----------
-const INATIVO_MS = 4 * 60 * 1000;
+const INATIVO_MS = 2 * 60 * 1000;
 function verInatividade() {
   if (V.tela === 'venda' && V.mesa && Date.now() - ultimoToque >= INATIVO_MS) sairDaMesa(true).then(() => { if (V.tela === 'mesas' && V.modo === 'front' && saidaDe() === 'logo' && V.func) trocarFunc(); else ultimaMexida = Date.now(); });
   vigiarMesasParadas();
@@ -2557,7 +2565,8 @@ function vigiarMesasParadas() {
     if (!m.linhas.some(l => l.qtd > (l.env || 0))) return;
     if (!m.tu) return; // só mesas mexidas já com esta versão
     const t = m.tu;
-    if (agora - t < INATIVO_MS + 30000) return;
+    // a caixa escondida (impressão) trata primeiro; a do ecrã só 30 s depois (assim o pedido nunca sai duas vezes)
+    if (agora - t < INATIVO_MS + (FILA_IMP ? 30000 : 60000)) return;
     const foram = enviarNovas(m.id, m.fu || 'auto');
     if (foram) toast('⏱️ ' + nomeMesa(m.id) + ' parada há 2 min: pedido enviado' + (foram.length ? ' (' + foram.join(' + ') + ')' : '') + '.');
   });
@@ -3590,7 +3599,7 @@ function telaGestao() {
     corpo = `<div class="card"><h3>Funcionários</h3><p class="muted" style="margin-top:0">No frontoffice, cada funcionário entra com a sua password (só algarismos, para o teclado do ecrã). O nome fica nos talões, nos pedidos e nas vendas. ${fl.length ? '' : '<b>Enquanto não houver funcionários, o frontoffice abre sem password.</b>'}</p>
     ${fl.map(f => `<div class="blin" style="${f.off ? 'opacity:.5' : ''}"><span style="font-size:22px">👤</span><b style="flex:1">${esc(f.nome)}${f.off ? ' <span class="pill">desativado</span>' : ''} <small class="muted" style="font-weight:400">· ${PERMS.filter(([k, , dft]) => ((f.perm || {})[k] != null ? f.perm[k] : dft)).length}/${PERMS.length} permissões</small></b><button class="btn sm" data-fu="nome:${f.id}">Nome</button><button class="btn sm" data-fu="pin:${f.id}">Password</button><button class="btn sm" data-fu="perm:${f.id}">🔑 Permissões</button><button class="btn sm" data-fu="bot:${f.id}" title="Botões da barra lateral deste funcionário">🔘 Botões${Array.isArray(f.botoes) ? ' ★' : ''}</button><button class="btn sm" data-fu="lado:${f.id}" title="De que lado do ecrã fica a conta (na caixa)">${f.lado === 'esq' ? '◧ Conta à esquerda' : 'Conta à direita ◨'}</button><button class="btn sm" data-fu="saida:${f.id}" title="No PC: o que acontece depois de registar / sair da mesa">${esc((SAIDAS.find(x => x[0] === (f.saida || 'aberto')) || SAIDAS[0])[1])}</button><button class="btn sm" data-fu="off:${f.id}">${f.off ? 'Ativar' : 'Desativar'}</button><button class="btn sm red" data-fu="del:${f.id}">Apagar</button></div>`).join('') || '<p class="muted">Ainda não há funcionários.</p>'}
     <div class="row" style="margin-top:12px"><button class="btn pri" data-g="novoFunc">＋ Novo funcionário</button></div></div>
-    <div class="card"><h3>Depois de registar / sair da mesa</h3><p class="muted" style="margin:0">No <b>PC</b>, cada funcionário tem o seu botão (na lista acima): <b>🖥️ Fica sempre aberto</b> nas mesas · <b>⏱️ Aberto só 2 min</b> (depois volta à password) · <b>🔒 Sai logo para a password</b>. O SAIR no ecrã das mesas volta sempre à password.<br>Nos <b>telemóveis</b> fica sempre aberto e o SAIR mostra o ecrã "deslize para entrar".<br>Se um pedido ficar a meio <b>4 minutos</b> sem mexer, é enviado para a cozinha/bar e sai da mesa (em todos os aparelhos).</p></div>`;
+    <div class="card"><h3>Depois de registar / sair da mesa</h3><p class="muted" style="margin:0">No <b>PC</b>, cada funcionário tem o seu botão (na lista acima): <b>🖥️ Fica sempre aberto</b> nas mesas · <b>⏱️ Aberto só 2 min</b> (depois volta à password) · <b>🔒 Sai logo para a password</b>. O SAIR no ecrã das mesas volta sempre à password.<br>Nos <b>telemóveis</b> fica sempre aberto e o SAIR mostra o ecrã "deslize para entrar".<br>Se um pedido ficar a meio <b>2 minutos</b> sem mexer, é enviado para a cozinha/bar e sai da mesa (em todos os aparelhos).</p></div>`;
   } else if (V.gTab === 'bot') {
     const fl = (S.cat.func || []).filter(x => !x.off); if (V.bFunc && !fl.some(x => x.id === V.bFunc)) V.bFunc = '';
     const fb = fl.find(x => x.id === V.bFunc), at = botoesAtivos(V.bFunc || ''), resto = BOTOES.filter(b => !at.includes(b));
