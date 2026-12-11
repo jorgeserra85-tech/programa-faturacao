@@ -1,0 +1,54 @@
+CAIXA COZINHA DO AVE — tudo o que é preciso para continuar (para uma pessoa ou para outro Claude)
+================================================================================================
+Restaurante Cozinha do Ave (Portugal). Programa de caixa (POS) parecido com o Wintouch, feito à medida.
+Dono: Jorge Serra. Fala português de Portugal. Quer respostas curtas, que comecem pelo resultado.
+Gosta de "mostra exemplo antes de fazer" quando pede; nesse caso mostrar o exemplo e esperar.
+
+ONDE ESTÁ CADA COISA
+  Programa (site)     GitHub: jorgeserra85-tech/programa-faturacao  (GitHub Pages)
+                      https://jorgeserra85-tech.github.io/programa-faturacao/
+  Dados               Firebase projeto "programa-faturacao" (conta cozinhadoavedrive@gmail.com)
+                      Firestore: cx (docs: cat = artigos/botões/funcionários/sala/definições,
+                      m-<mesa> = mesas abertas, num = numeração, estado = caixa aberta/fecho, locks),
+                      cxv (vendas, histórico tipo:'hist', cópias diárias dos artigos tipo:'bak'),
+                      fila (talões dos telemóveis à espera de serem impressos no PC da caixa)
+  Cópias              Google Drive da mesma conta, pasta "Caixa Cozinha do Ave - cópias"
+                      (Apps Script extras/apps-script/Code.gs, todos os dias às 4h, guarda 15 zips;
+                      subpasta arquivo-vendas = vendas por mês, NÃO apagar)
+  PCs                 Windows 7, ecrã tátil Elo; Chrome; AutoHotkey 1.1; pasta C:\CAIXA com
+                      teclas-caixa.ahk + imprimir-talao.bat + caixa.ico; arranque pelo Agendador de
+                      Tarefas (tarefa "Caixa", privilégios máximos, no início de sessão).
+                      O script abre a caixa em kiosk + uma caixa ESCONDIDA (?fila=1&imp=caixa ou
+                      &imp=posto&posto=POS2-PC) que imprime sempre, e o imprimir-talao escondido.
+                      F12 = Wintouch, F11 = caixa nova, F10 = diagnóstico, Ctrl+Alt+Q = desligar.
+  Impressão           imprimir-talao.bat = servidor local http://127.0.0.1:8765 (PowerShell) que manda
+                      ESC/POS para as impressoras partilhadas do Windows (caixa, cozinha, bar, pos).
+
+O PROGRAMA (index.html, um só ficheiro, JavaScript simples)
+  - render() desenha conforme V.tela (mesas, venda, pagto, back, gestao…). S = dados, V = ecrã.
+  - Artigos: S.cat.fam (separadores), S.cat.art (artigos, precos[5], rot[5] nomes dos preços),
+    S.cat.prod (botões, ref -> artigo). Migrações em migrarCat() com CAT_V (agora 22).
+  - Linhas da conta: {nome, qtd, preco, env (já enviado), nota (mensagens, uma por linha), tw (take-away)…}
+  - Talões: marcadores \x01 grande, \x02 normal, \x03 alta, \x04 negrito, \x05 campainha,
+    \x06 barra preta (TAKE AWAY). Cozinha/bar: artigo numa só linha, mensagens com várias.
+  - Permissões por funcionário (PERMS); exige(k) pede password de quem tem a permissão.
+  - Descontos em parcelas (m.desc.partes); 1/2 e 1/4 dose (rot "1/2 dose" / "1/4 dose");
+    "abrir também" por dose (a.segueD); sala com disposição PC e telemóvel (m.tel); "Gravar sala".
+
+REGRAS DE TRABALHO (combinadas com o dono)
+  - Cada alteração ao programa: enviar index.html + sw.js com a versão do CACHE aumentada
+    (sw.js: const CACHE='cx-caixa-vNNN'), e terminar sempre com:
+    "Envie o index.html e o sw.js para o repositório programa-faturacao."
+  - Testar antes de entregar (Playwright/Chrome) e dizer o que foi testado.
+  - Nunca mudar a sala/artigos do cliente sem guardar cópia (salaCopia, catbak).
+
+REPOR TUDO DO ZERO
+  1. Firebase novo (se o antigo se perdeu): criar projeto, Authentication email/palavra-passe,
+     Firestore (europe-west) com as regras de regras-firestore.txt; pôr os valores em firebase-config.js.
+  2. GitHub: repositório novo com o conteúdo da pasta programa (sem a pasta extras, se quiser), Pages ligado;
+     no Firebase > Authentication > Domínios autorizados, juntar o domínio do GitHub Pages.
+  3. Dados: entrar na caixa como dono > Gestão > Definições:
+     "Restaurar cópia" com artigos.json  e  "Repor vendas de uma cópia diária" com vendas/*.json
+     (+ caixa-tudo.json para a numeração dos talões).
+  4. PCs: ver pc-caixa/ e o LEIA-ME de cada pasta (Agendador de Tarefas, C:\CAIXA).
+  5. Cópias: apps-script/INSTRUCOES.txt (mudar PROJECT_ID / GITHUB / SITE_URL se mudaram).

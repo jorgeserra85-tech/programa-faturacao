@@ -1,0 +1,11 @@
+rules_version = '2';
+// Caixa Cozinha do Ave — só entra quem tiver conta criada pelo dono em Authentication > Utilizadores.
+// cx = artigos, mesas abertas e numeração · cxv = vendas · fila = talões a imprimir no PC da caixa
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{colecao}/{id} {
+      allow read, write: if request.auth != null
+        && colecao in ['cx', 'cxv', 'fila'];
+    }
+  }
+}

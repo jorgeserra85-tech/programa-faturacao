@@ -1,0 +1,26 @@
+CÓPIA DE SEGURANÇA DIÁRIA DA CAIXA PARA O GOOGLE DRIVE (Apps Script)
+
+Fazer com a conta dona do Firebase da caixa: cozinhadoavedrive@gmail.com
+
+1. Abrir https://script.google.com  >  Novo projeto. Dar o nome "Cópias Caixa".
+2. Apagar o que está no ficheiro Código.gs e colar TODO o conteúdo de Code.gs.
+3. Engrenagem (Definições do projeto) > marcar "Mostrar o ficheiro de manifesto appsscript.json".
+   Voltar ao Editor, abrir appsscript.json, apagar tudo e colar o conteúdo de appsscript.json.
+4. Guardar (ícone da disquete).
+5. Em cima, escolher a função "instalar" e carregar em  ▶ Executar.
+   Autorizar: escolher a conta > "Avançadas" > "Aceder a Cópias Caixa (não seguro)" > Permitir.
+6. Esperar acabar. Em baixo aparece "Instalado: cópia todos os dias às 4h. Pasta: ..."
+   No Google Drive fica a pasta "Caixa Cozinha do Ave - cópias" com o primeiro .zip.
+
+A partir daí: todos os dias às 4h faz um caixa-cozinha-do-ave-AAAA-MM-DD.zip e fica só com os 15 últimos
+(os mais antigos vão para o lixo do Drive, que os apaga de vez ao fim de 30 dias).
+A subpasta "arquivo-vendas" NÃO se apaga: tem as vendas de todos os meses (é dela que se faz cada zip).
+Se a cópia falhar 3 vezes, chega um email a avisar.
+
+CÓPIA MANUAL (botão "☁️ Cópia de segurança agora" no Backoffice da caixa)
+1. No Apps Script: Implementar > Nova implementação > engrenagem "Selecionar tipo" > App da Web.
+   Executar como: Eu (cozinhadoavedrive@gmail.com) · Quem tem acesso: Qualquer pessoa > Implementar.
+2. Copiar o "URL da app da Web" (acaba em /exec).
+3. Na caixa: Backoffice > ☁️ Cópia de segurança agora > colar o URL (fica guardado; muda-se em Gestão > Definições).
+Sempre que o Code.gs mudar: Implementar > Gerir implementações > lápis > Versão: Nova versão > Implementar
+(o URL fica igual).
