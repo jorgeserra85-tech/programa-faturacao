@@ -3670,7 +3670,7 @@ function copiaDiaria(cat) {
 // ---------- ☁️ cópia de segurança manual: chama o Apps Script (App da Web) que faz o zip no Google Drive ----------
 async function configurarCopia() {
   const atual = (S.cat.copiaUrl || '').trim();
-  const u = await pedirTexto('Endereço da cópia (Apps Script › Implementar › App da Web › URL)', atual);
+  const u = await pedirTexto('Endereço da cópia (Apps Script › Implementar › App da Web › URL)', atual, 500);
   if (u == null) return null;
   const v = String(u).trim();
   if (v && !/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(v)) { toast('Esse endereço não é do Apps Script (começa por https://script.google.com/macros/s/…/exec).', 5000); return null; }
@@ -3993,10 +3993,10 @@ function telaEditorSala() {
   <div><div class="card">${painel}</div>
   <div class="card"><h3>Mesas deste setor</h3><p class="muted" style="margin:0 0 8px;font-size:13px">Toque numa mesa para mudar o número.</p><div class="chips">${ms.slice().sort((a, b) => (parseInt(a.nome, 10) || 9999) - (parseInt(b.nome, 10) || 9999) || a.nome.localeCompare(b.nome)).map(m => `<button data-eml="${m.id}" style="min-width:52px;font-weight:800;font-size:16px;${m.id === V.eMesa ? 'background:var(--acc);color:#1a1208;border-color:var(--acc)' : ''}">${esc(m.nome)}</button>`).join('') || '<span class="muted">Sem mesas.</span>'}</div></div></div></div>`;
 }
-function pedirTexto(titulo, valor) {
+function pedirTexto(titulo, valor, max) {
   return new Promise(res => {
     const d = $('#dlg2'); d.className = ''; let v = null;
-    d.innerHTML = `<h2>${esc(titulo)}</h2><input id="tt" class="btn" style="width:100%;text-align:left;font-size:18px;color:var(--txt)" value="${esc(valor || '')}" maxlength="24"><div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" id="tx">Cancelar</button><button class="btn pri" id="to">OK</button></div>`;
+    d.innerHTML = `<h2>${esc(titulo)}</h2><input id="tt" class="btn" style="width:100%;text-align:left;font-size:18px;color:var(--txt)" value="${esc(valor || '')}" maxlength="${max || 24}"><div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" id="tx">Cancelar</button><button class="btn pri" id="to">OK</button></div>`;
     const inp = d.querySelector('#tt');
     d.querySelector('#tx').onclick = () => d.close();
     d.querySelector('#to').onclick = () => { v = inp.value.trim() || null; d.close(); };
