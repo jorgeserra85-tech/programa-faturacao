@@ -125,6 +125,14 @@ dialog.espW[open]{display:flex;flex-direction:column}
 .chB.chS.pisca{animation:sairPisca 1.4s ease-in-out infinite}
 .chB.chP{background:#2f9e44;border-color:#2f9e44}
 .chB.chVt{display:none}
+dialog.ceW{width:100vw;height:100vh;max-width:100vw;max-height:100vh;margin:0;padding:0;border:0;background:#1f2630}
+dialog.ceW .ceC{display:flex;flex-direction:column;height:100%;padding:8px;box-sizing:border-box}
+.ceP{flex:1;overflow:auto;background:#fff;color:#111;border-radius:10px;padding:10px 0;font-family:'Courier New',Courier,monospace;white-space:pre;line-height:1.35}
+.ceP div{min-height:1.35em;padding:0 6px}
+.ceP .g{font-size:2em;font-weight:700;line-height:1.2}.ceP .b{font-weight:700}.ceP .a{font-size:1.6em;font-weight:700}.ceP .i{background:#111;color:#fff}
+.ceB{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.ceB button{height:60px;border:0;border-radius:12px;color:#fff;font-size:20px;font-weight:900}
+.ceB .ceI{background:#3a4452}.ceB .ceF{background:#2b8be6}
 .chVolta{display:none;align-items:center;flex:0 0 auto;background:#2b8be6;color:#fff;border:0;border-radius:12px;padding:10px 18px;font-weight:800;font-size:20px;box-shadow:0 3px 0 #1a5c9e}
 .chVolta:active{transform:translateY(2px);box-shadow:none}
 .chM{display:flex;align-items:center;gap:8px;min-width:0}.chM b{white-space:nowrap}.chM .sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ch b{white-space:nowrap}.ch .sub{white-space:nowrap;font-size:12px}
@@ -563,6 +571,9 @@ dialog h2{font-size:22px;margin-bottom:10px}
   .conta .chBts .chVt i{font-style:normal;font-size:34px;line-height:1;font-weight:900}
   .conta .chBts .chVt.chAn{background:#f28c28;color:#fff}
   .conta .chBts .chVt.chAn:disabled{opacity:.45}
+  .conta .chBts .chVt.chCe{background:#2b8be6;color:#fff;font-size:13px;line-height:1.1;text-align:center}
+  .conta .chBts .chVt.chCe i{font-size:28px}
+  .conta .chBts .chVt.chCe:disabled{opacity:.45}
   .conta .vgRow{display:flex;gap:8px;margin:6px 8px}
   .conta .vgRow .anularG{margin:0}
   .conta .anularG.voltarG{background:#2b8be6;box-shadow:0 3px 0 #1a5ea3;flex:1.6}
@@ -1847,7 +1858,7 @@ function telaVenda() {
   const fx = V.func && (S.cat.func || []).find(x => x.id === V.func.id), ladoE = fx && fx.lado === 'esq';
   return `<div class="venda ${ladoE ? 'cEsq' : ''}">${V.modo === 'front' ? `<div class="mTopo"><div class="mMesa">${esc(nomeMesa(V.mesa))}</div><button class="tb sairF mSair ${porEnviar ? 'pisca' : ''}" data-modo="sairF" title="Sair / registar">🚪<span class="tl">SAIR /<br>REGISTAR</span></button>${fh}</div>` : ''}<div class="mult"><button class="mLupa ${V.pesqOn || V.pesq ? 'on' : ''}" data-a="lupa" title="Procurar artigo">🔍</button><button class="mLupa mCod" data-a="codigo" title="Registar pelo código">123</button>${mult}<button data-a="qtd">…</button></div>
   <div class="centro"><div class="fams">${fh}${V.modo !== 'front' ? '' : (() => { const r = (4 - fl.length % 4) % 4; return `<div class="famX" style="grid-column:${r ? 'span ' + r : '1 / -1'}">${V.modo === 'front' ? `<button class="tb sairF ${porEnviar ? 'pisca' : ''}" data-modo="sairF" title="${porEnviar ? 'Há artigos por enviar à cozinha' : 'Sair'}">🚪<span class="tl"> SAIR</span></button>` : ''}</div>`; })()}</div><div class="pesq ${V.pesqOn || V.pesq ? 'aberta' : ''}"><input id="pesq" type="search" placeholder="🔍 Procurar artigo…" value="${esc(V.pesq)}" autocomplete="off"><button class="pesqX" data-a="fecharPesq" title="Fechar a pesquisa">✕</button></div><div class="prods ${gridSt ? 'cols' : ''}" style="${gridSt}">${ph}</div></div>
-  <div class="conta ${V.verConta ? 'ver' : ''}"><div class="ch"><div class="chBts"><button class="chB chVt chAn" data-a="apagar" title="Anular o artigo escolhido" ${m.linhas.length ? '' : 'disabled'}><i>🗑️</i>ANULAR</button>${V.modo === 'front' ? `<button class="chB chS sairF ${porEnviar ? 'pisca' : ''}" data-modo="sairF" title="Envia o pedido (cozinha / bar) e sai (tecla Esc)"><i>🚪</i>SAIR / REGISTAR</button>` : ''}<button class="chB chP" data-a="pagar" ${podePagar ? '' : 'disabled'}><i>💶</i>${cAt ? 'PAGAR ' + cAt : (nc > 1 ? 'PAGAR TUDO' : 'PAGAR')}</button><button class="chB chC" data-a="consulta" ${m.linhas.length ? '' : 'disabled'} title="Imprimir a conta"><i>🧾</i>CONTA</button></div><div class="chM">${V.modo === 'front' ? `<button class="chA" data-a="apagar" ${m.linhas.length ? '' : 'disabled'} title="Anular o artigo selecionado (ou o último)">🗑️ ANULAR</button>` : ''}<button class="chVolta" data-a="fecharConta" title="Voltar aos artigos">‹ VOLTAR</button><b>${esc(nomeMesa(V.mesa))}</b><span class="sub">${V.func ? esc(V.func.nome) + ' · ' : ''}${m.t0 && m.linhas.length ? 'aberta às ' + hhmm(m.t0) : 'conta nova'}</span></div></div>
+  <div class="conta ${V.verConta ? 'ver' : ''}"><div class="ch"><div class="chBts"><button class="chB chVt chAn" data-a="apagar" title="Anular o artigo escolhido" ${m.linhas.length ? '' : 'disabled'}><i>🗑️</i>ANULAR</button><button class="chB chVt chCe" data-a="contaEcra" title="Ver a conta no ecrã" ${m.linhas.length ? '' : 'disabled'}><i>📱</i>CONTA NO ECRÃ</button>${V.modo === 'front' ? `<button class="chB chS sairF ${porEnviar ? 'pisca' : ''}" data-modo="sairF" title="Envia o pedido (cozinha / bar) e sai (tecla Esc)"><i>🚪</i>SAIR / REGISTAR</button>` : ''}<button class="chB chP" data-a="pagar" ${podePagar ? '' : 'disabled'}><i>💶</i>${cAt ? 'PAGAR ' + cAt : (nc > 1 ? 'PAGAR TUDO' : 'PAGAR')}</button><button class="chB chC" data-a="consulta" ${m.linhas.length ? '' : 'disabled'} title="Imprimir a conta"><i>🧾</i>CONTA</button></div><div class="chM">${V.modo === 'front' ? `<button class="chA" data-a="apagar" ${m.linhas.length ? '' : 'disabled'} title="Anular o artigo selecionado (ou o último)">🗑️ ANULAR</button>` : ''}<button class="chVolta" data-a="fecharConta" title="Voltar aos artigos">‹ VOLTAR</button><b>${esc(nomeMesa(V.mesa))}</b><span class="sub">${V.func ? esc(V.func.nome) + ' · ' : ''}${m.t0 && m.linhas.length ? 'aberta às ' + hhmm(m.t0) : 'conta nova'}</span></div></div>
   ${ctabs}<div class="corpoC">${ctV}<div class="linhas">${lh}</div></div>
   <div class="vgRow"><button class="ab anularG voltarG" data-a="fecharConta" title="Voltar aos artigos">‹ VOLTAR</button>${V.modo === 'front' ? `<button class="ab anularG regG ${porEnviar ? 'pisca' : ''}" data-modo="sairF" title="Envia o pedido (cozinha / bar) e sai da mesa">🚪 REGISTAR</button>` : ''}</div>
   <div class="tot">${dv ? `<div class="r"><span>Subtotal</span><span>${eur(sub)}</span></div>${partesDesc(m).length > 1 ? partesDesc(m).map((x, k) => `<div class="r"><span>Desconto ${k + 1}</span><span>−${eur(x)}</span></div>`).join('') : `<div class="r"><span>Desconto${m.desc.tipo === '%' ? ' ' + nq(m.desc.v) + '%' : ''}</span><span>−${eur(dv)}</span></div>`}` : ''}${cAt ? `<div class="r"><span>Mesa (todas as contas)</span><span>${eur(tot)}</span></div><div class="big"><span>CONTA ${cAt}</span><b>${eur(totC(cAt))}</b></div>` : `<div class="big"><span>TOTAL</span><b>${eur(tot)}</b></div>`}</div>
@@ -2376,6 +2387,7 @@ const ACOES = {
   },
   cozinha() { enviarCozinha(V.mesa); },
   parcial() { abrirPagto(V.mesa); },
+  async contaEcra() { const m = mesa(V.mesa); if (!m || !m.linhas.length) return; if (!(await exige('consulta'))) return; const mid = V.mesa, nc = nContas(m), c = nc > 1 && V.conta > 0 ? V.conta : 0; const ls = c ? linhasConta(m, c) : m.linhas.slice().sort((a, b) => contaDe(a) - contaDe(b)); mostrarContaEcra(txtTalao({mesa: mid, mesaNome: nomeMesa(mid) + (c ? ' - Conta ' + c : ''), linhas: ls, desc: m.desc, contas: !c && nc > 1}, 'consulta'), mid); },
   async consulta() { const m = mesa(V.mesa); if (!m) return; if (!(await exige('consulta'))) return; if (!(await prepConsulta())) return; if (!(await registarAntesConta(V.mesa))) return; const mid0 = V.mesa; const nc = nContas(m), c = nc > 1 && V.conta > 0 ? V.conta : 0; const ls = c ? linhasConta(m, c) : m.linhas.slice().sort((a, b) => contaDe(a) - contaDe(b)); imprimirDocumento('consulta', txtTalao({mesa: V.mesa, mesaNome: nomeMesa(V.mesa) + (c ? ' - Conta ' + c : ''), linhas: ls, desc: m.desc, contas: !c && nc > 1}, 'consulta')); if (!m.cp) { m.cp = Date.now(); Dados.guardarMesa(mid0); } juntarIguais(mid0); sairDaMesa(true); },
   anularConta() { limparMesa(V.mesa); },
   mudar() { transferir(V.mesa); },
@@ -4326,6 +4338,18 @@ function importarArtigos(art) {
   });
   Dados.guardarCat(); render();
   toast(`Importação: ${novos} artigo(s) novo(s), ${atual} atualizado(s). Ponha-os nos separadores em 🖥️ Ecrã.`, 5000);
+}
+// conta no ecrã (telemóveis): o mesmo texto que sai na impressora, em ecrã completo
+function mostrarContaEcra(txt, mid) {
+  let d = document.getElementById('ceW');
+  if (!d) { d = document.createElement('dialog'); d.id = 'ceW'; d.className = 'ceW'; document.body.appendChild(d); }
+  const ls = String(txt).split('\n'), cls = {1: 'g', 3: 'a', 4: 'b', 6: 'i'};
+  let cols = 0; const linhas = ls.map(l => { let k = ''; const c = l.charCodeAt(0); if (c >= 1 && c <= 6) { k = cls[c] || ''; l = l.slice(1); } l = l.replace(/[\x01-\x06]/g, ''); cols = Math.max(cols, k === 'g' || k === 'a' ? l.length * 2 : l.length); return '<div class="' + k + '">' + esc(l) + '</div>'; });
+  d.innerHTML = '<div class="ceC"><div class="ceP">' + linhas.join('') + '</div><div class="ceB"><button class="ceI">🖨️ IMPRIMIR</button><button class="ceF">✕ FECHAR</button></div></div>';
+  const p = d.querySelector('.ceP'), fit = () => { const w = p.clientWidth - 12; p.style.fontSize = Math.max(8, Math.min(18, w / (Math.max(cols, 24) * 0.6))) + 'px'; };
+  d.querySelector('.ceF').onclick = () => d.close();
+  d.querySelector('.ceI').onclick = () => { d.close(); if (V.mesa === mid) ACOES.consulta(); };
+  abrirDlg(d); fit();
 }
 function abrirDlg(d) { if (!d.open) d.showModal(); }
 // ---------- deslizar com o dedo em ecrãs táteis que o Windows trata como rato (ex.: Elo + Windows 7) ----------
