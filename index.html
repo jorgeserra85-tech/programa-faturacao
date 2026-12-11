@@ -1557,6 +1557,7 @@ function telaBack() {
    ${caixaAberta() ? '' : t('abrircx', '🔓', 'Abrir caixa', 'A caixa está fechada. Abra para começar o dia.')}
    ${t('fecho', '🖨️', 'Fecho do dia', 'Imprime o resumo do dia (totais, IVA, pagamentos).')}
    ${t('csv', '⬇️', 'Exportar vendas', 'Ficheiro para Excel com todas as linhas do dia.')}
+   ${t('copiaNuvem', '☁️', 'Cópia de segurança agora', 'Faz já uma cópia total para o Google Drive (a mesma pasta das cópias diárias).')}
    ${t('art', '🏷️', 'Artigos', 'A lista de artigos: nomes, códigos, preços (dose, 1/2 dose…), IVA e impressora.')}
    ${t('editar', '✏️', 'Editar artigos no ecrã', 'O ecrã de vendas: toque num artigo para mudar o nome, o preço, a meia dose ou a cor.')}
    ${t('ecra', '🖥️', 'Ecrã dos separadores', 'Os botões de cada separador: pôr e tirar artigos, cores, ordem e pastas. Não apaga artigos.')}
@@ -1906,6 +1907,7 @@ function ligar() {
     if (k === 'vendas') { V.diaFixo = false; irPara('vendas'); }
     else if (k === 'fecho') fecharDia();
     else if (k === 'abrircx') abrirCaixa();
+    else if (k === 'copiaNuvem') copiaAgora();
     else if (k === 'csv') { if (S.dia !== hojeISO()) Dados.verVendas(hojeISO()); exportarCSV(); }
     else if (k === 'caixa') irPara('mesas');
     else if (k === 'editar') { V.pasta = null; V.tela = 'editar'; render(); }
@@ -3665,6 +3667,57 @@ function copiaDiaria(cat) {
   const ref = F.doc(FS, 'cxv', 'catbak-' + d);
   F.getDoc(ref).then(sn => { if (!sn.exists()) return F.setDoc(ref, {tipo: 'bak', bk: d, t: Date.now(), cat: JSON.stringify(cat)}); }).catch(() => {});
 }
+// ---------- ☁️ cópia de segurança manual: chama o Apps Script (App da Web) que faz o zip no Google Drive ----------
+async function configurarCopia() {
+  const atual = (S.cat.copiaUrl || '').trim();
+  const u = await pedirTexto('Endereço da cópia (Apps Script › Implementar › App da Web › URL)', atual);
+  if (u == null) return null;
+  const v = String(u).trim();
+  if (v && !/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(v)) { toast('Esse endereço não é do Apps Script (começa por https://script.google.com/macros/s/…/exec).', 5000); return null; }
+  S.cat.copiaUrl = v; Dados.guardarCat(); toast(v ? '✔ Endereço da cópia guardado.' : 'Endereço da cópia apagado.'); return v;
+}
+async function copiaAgora() {
+  if (S.modo !== 'nuvem') { toast('Precisa de internet.'); return; }
+  let url = (S.cat.copiaUrl || '').trim();
+  if (!url) { url = await configurarCopia(); if (!url) return; }
+  if (V.copiaEm) { toast('⏳ A cópia já está a ser feita…'); return; }
+  V.copiaEm = true; toast('☁️ A fazer a cópia de segurança… (pode demorar até 1 minuto)', 60000);
+  try {
+    const r = await fetch(url + (url.includes('?') ? '&' : '?') + 'a=copia', {redirect: 'follow'});
+    const j = await r.json();
+    if (j.ok) { toast('✔ Cópia guardada no Drive: ' + j.nome + ' (' + j.vendas + ' vendas)', 7000); registo('back', 'Cópia de segurança manual: ' + j.nome); }
+    else toast('⚠️ A cópia não foi feita: ' + (j.erro || 'erro'), 7000);
+  } catch (e) {
+    // sem resposta legível (ex.: bloqueio do navegador): o pedido normalmente chega na mesma
+    try { await fetch(url + (url.includes('?') ? '&' : '?') + 'a=copia', {mode: 'no-cors'}); toast('☁️ Pedido de cópia enviado. Confirme no Drive daqui a 1 minuto.', 7000); }
+    catch (x) { toast('⚠️ Não foi possível falar com o Apps Script. Veja o endereço em Gestão › Definições.', 7000); }
+  } finally { V.copiaEm = false; }
+}
+// ---------- repor vendas / numeração a partir da cópia diária do Drive (ficheiros .json do zip) ----------
+async function reporDeCopia(files) {
+  if (S.modo !== 'nuvem') { toast('Precisa de ligação à base de dados.'); return; }
+  const docsV = {}, docsCx = {}; let erros = 0;
+  for (const f of files) {
+    try {
+      const j = JSON.parse(await f.text());
+      if (/^vendas-/i.test(f.name)) Object.keys(j).forEach(id => { docsV[id] = j[id]; });
+      else if (/caixa-tudo/i.test(f.name)) Object.keys(j).forEach(id => { if (id === 'num' || id === 'estado') docsCx[id] = j[id]; });
+      else erros++;
+    } catch (e) { erros++; }
+  }
+  const nV = Object.keys(docsV).length, nC = Object.keys(docsCx).length;
+  if (!nV && !nC) { toast('Esses ficheiros não são de uma cópia da caixa (vendas-AAAA-MM.json ou caixa-tudo.json).', 5000); return; }
+  if (!(await exige('back'))) return;
+  if (!(await confirmar('Repor da cópia?', 'Vão ser escritas na base de dados ' + nV + ' vendas/registos' + (nC ? ' e a numeração dos talões / estado da caixa' : '') + '. As que já existirem com o mesmo número ficam iguais às da cópia.' + (erros ? ' (' + erros + ' ficheiro(s) ignorado(s))' : ''), 'Repor'))) return;
+  const todos = Object.entries(docsV).map(([id, d]) => ['cxv', id, d]).concat(Object.entries(docsCx).map(([id, d]) => ['cx', id, d]));
+  let ok = 0, falhou = 0;
+  for (let i = 0; i < todos.length; i += 25) {
+    await Promise.all(todos.slice(i, i + 25).map(([c, id, d]) => { const o = {...d}; delete o.id; return F.setDoc(F.doc(FS, c, id), limpo(o)).then(() => ok++, () => falhou++); }));
+    toast('⤒ A repor… ' + Math.min(i + 25, todos.length) + ' / ' + todos.length, 1500);
+  }
+  registo('preco', 'Repôs da cópia: ' + ok + ' documento(s)' + (falhou ? ', ' + falhou + ' falharam' : ''));
+  toast(falhou ? '⚠️ Repostos ' + ok + ', falharam ' + falhou + '. Tente outra vez com os mesmos ficheiros.' : '✔ Reposto: ' + ok + ' documento(s).', 6000);
+}
 async function recuperarArtigos() {
   if (S.modo !== 'nuvem') { toast('Precisa de ligação à base de dados.'); return; }
   let lst = [];
@@ -3763,7 +3816,9 @@ function telaGestao() {
     <div class="chips">${nomesPreco().map((n, i) => `<button data-np="${i}" title="Tirar">${esc(n)} ✕</button>`).join('')}</div>
     <div class="row" style="margin-top:10px"><button class="btn" data-g="novoNomePreco">＋ Acrescentar nome</button></div></div>
     <div class="card"><h3>PIN do backoffice</h3><p class="muted" style="margin-top:0">Pedido para entrar no backoffice e, no frontoffice, para limpar mesas, anular e reabrir talões. ${S.cat.pin ? '<b style="color:#7ee2a2">PIN ativo.</b>' : 'Sem PIN.'}</p><div class="row"><button class="btn" data-g="pin">${S.cat.pin ? 'Mudar PIN' : 'Definir PIN'}</button>${S.cat.pin ? '<button class="btn red" data-g="semPin">Tirar PIN</button>' : ''}</div></div>
-    <div class="card"><h3>Cópia de segurança dos artigos</h3><p class="muted" style="margin-top:0">Todos os dias é guardada sozinha uma cópia dos artigos na base de dados.</p><div class="row"><button class="btn pri" data-recbk="1">♻️ Recuperar artigos de um dia anterior</button><button class="btn" data-g="exp">⬇️ Guardar cópia (JSON)</button><label class="btn">⤒ Restaurar cópia (ou dados-*.json das encomendas)<input type="file" id="impj" accept=".json,application/json" hidden></label><button class="btn red" data-g="reset">Repor artigos de origem</button></div></div>`;
+    <div class="card"><h3>Cópia de segurança dos artigos</h3><p class="muted" style="margin-top:0">Todos os dias é guardada sozinha uma cópia dos artigos na base de dados.</p><div class="row"><button class="btn pri" data-recbk="1">♻️ Recuperar artigos de um dia anterior</button><button class="btn" data-g="exp">⬇️ Guardar cópia (JSON)</button><label class="btn">⤒ Restaurar cópia (ou dados-*.json das encomendas)<input type="file" id="impj" accept=".json,application/json" hidden></label><button class="btn red" data-g="reset">Repor artigos de origem</button></div></div>
+    <div class="card"><h3>Repor vendas de uma cópia diária (Google Drive)</h3><p class="muted" style="margin-top:0">Para usar só se a base de dados se perder. Abra o zip da cópia (caixa-cozinha-do-ave-AAAA-MM-DD.zip), extraia-o e escolha os ficheiros <b>vendas-AAAA-MM.json</b> (pasta vendas) e, se quiser a numeração dos talões e o estado da caixa, o <b>caixa-tudo.json</b>. Os artigos repõem-se acima, com o artigos.json.</p><div class="row"><label class="btn pri">⤒ Escolher ficheiros da cópia<input type="file" id="repV" accept=".json,application/json" multiple hidden></label></div></div>
+    <div class="card"><h3>☁️ Cópia de segurança manual (Google Drive)</h3><p class="muted" style="margin-top:0">O botão "Cópia de segurança agora" do Backoffice chama o Apps Script das cópias. Endereço: <b>${S.cat.copiaUrl ? esc(S.cat.copiaUrl.slice(0, 60)) + "…" : "ainda não está configurado"}</b></p><div class="row"><button class="btn" data-g="copiaCfg">✏️ Mudar o endereço</button><button class="btn pri" data-g="copiaJa">☁️ Fazer cópia agora</button></div></div>`;
   }
   return `<div class="pag"><div class="wrap" style="${V.gTab === 'sala' ? 'max-width:1400px' : ''}"><div class="tabs">${t('art', '🏷️ Artigos')}${t('ecra', '🖥️ Ecrã dos separadores')}${t('fam', '🎨 Famílias')}${t('sala', '🪑 Sala e mesas')}${t('bot', '🔘 Botões')}${t('func', '👥 Funcionários')}${t('docs', '🧾 Documentos')}${t('def', '🔧 Definições')}</div>${corpo}</div></div>`;
 }
@@ -3873,6 +3928,7 @@ function ligarGestao() {
   document.querySelectorAll('[data-br]').forEach(b => b.onclick = () => setBot(ids().filter(x => x !== b.dataset.br)));
   document.querySelectorAll('[data-bu],[data-bd]').forEach(b => b.onclick = () => { const l = ids(), id = b.dataset.bu || b.dataset.bd, i = l.indexOf(id), j = i + (b.dataset.bu ? -1 : 1); if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; setBot(l); });
   const lc = $('#lcol'); if (lc) lc.onchange = () => { localStorage.setItem('cxi_cols', lc.value); toast('Guardado neste aparelho.'); };
+  const rv = $('#repV'); if (rv) rv.onchange = () => { const fs = [...rv.files]; rv.value = ''; if (fs.length) reporDeCopia(fs); };
   const ij = $('#impj'); if (ij) ij.onchange = () => { const f = ij.files[0]; if (!f) return; f.text().then(t => { try { const j = JSON.parse(t); if (j.fam && j.prod) { S.cat = Object.assign(S.cat, j); Dados.guardarCat(); toast('Cópia restaurada.'); render(); } else if (Array.isArray(j.art)) { importarArtigos(j.art); } else toast('Ficheiro não reconhecido.'); } catch (e) { toast('Ficheiro inválido.'); } }); };
   document.querySelectorAll('[data-g]').forEach(b => b.onclick = () => ({
     novoArt() { editarArtigo(null); },
@@ -3966,6 +4022,8 @@ const ACOES_SALA = {
     const sl = sala(); S.cat.salaCopia = {t: Date.now(), por: (V.func || {}).nome || '', sala: JSON.parse(JSON.stringify(sl))};
     Dados.guardarCat(); toast('💾 Sala gravada (' + sl.mesas.length + ' mesas).', 3000); render();
   },
+  async copiaCfg() { await configurarCopia(); render(); },
+  copiaJa() { copiaAgora(); },
   async salaOriginal() {
     if (!(await confirmar('Voltar à disposição original?', 'As mesas da Sala e do Para Fora voltam aos números e posições de origem (como no Wintouch), no PC e no telemóvel. A sala de agora fica gravada: se se arrepender, carregue em "Repor gravação". As contas abertas não se perdem.', 'Voltar ao original'))) return;
     const sl = sala(); S.cat.salaCopia = {t: Date.now(), por: ((V.func || {}).nome || '') + ' (antes do original)', sala: JSON.parse(JSON.stringify(sl))};
