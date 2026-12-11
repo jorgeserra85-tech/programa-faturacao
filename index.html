@@ -561,6 +561,13 @@ dialog h2{font-size:22px;margin-bottom:10px}
   .conta .acoes .ab:nth-child(5){grid-column:auto}
   .conta .chBts .chVt{display:flex;background:#2b8be6;color:#fff}
   .conta .chBts .chVt i{font-style:normal;font-size:34px;line-height:1;font-weight:900}
+  .conta .chBts .chVt.chAn{background:#f28c28;color:#fff}
+  .conta .chBts .chVt.chAn:disabled{opacity:.45}
+  .conta .vgRow{display:flex;gap:8px;margin:6px 8px}
+  .conta .vgRow .anularG{margin:0}
+  .conta .anularG.voltarG{background:#2b8be6;box-shadow:0 3px 0 #1a5ea3;flex:1.6}
+  .conta .anularG.regG{background:#c62828;box-shadow:0 3px 0 #7f1515;flex:1;font-size:18px}
+  .conta .chBts .chP{display:none!important}
   .chM .sub{text-align:center;min-width:0}
   .chM b{grid-column:2;grid-row:1}
   .famX{display:none!important}
@@ -593,6 +600,17 @@ dialog h2{font-size:22px;margin-bottom:10px}
 .msgD .msgL{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#2b313a;border-radius:10px;padding:8px 8px 8px 14px;margin:0 0 6px;font-size:26px;font-weight:800;color:#ffd27a}
 .msgD .msgL button{flex:0 0 auto;width:52px;height:46px;border:0;border-radius:10px;background:#c0392b;color:#fff;font-size:24px;font-weight:900}
 .msgD .chips button{font-size:19px}
+/* PC, dentro da mesa: Mensagem (comprido) e Preço (curto) na barra de cima, no lugar de Mesas / Backoffice */
+.top .tb.tbMsg{min-width:300px;justify-content:center;background:#2b313a;border-color:#f28c28;color:#fff;font-size:18px;font-weight:900}
+.top .tb.tbPm{min-width:120px;justify-content:center;font-size:17px;font-weight:800}
+.top .tb.tbMsg:disabled,.top .tb.tbPm:disabled{opacity:.45}
+@media (min-width:901px){.venda .conta .acoes .ab.abMsg,.venda .conta .acoes .ab[data-a="precoMan"]{display:none!important}}
+@media (max-width:900px){.top .tb.tbMsg,.top .tb.tbPm{display:none!important}}
+.descD{min-width:360px}
+.descD .dsL{display:flex;align-items:center;gap:12px;background:#2b313a;border-radius:10px;padding:8px 8px 8px 14px;margin:0 0 8px;font-size:20px}
+.descD .dsL span{flex:1}.descD .dsL b{color:#7bd88f;font-size:22px}
+.descD .dsL button{width:52px;height:46px;border:0;border-radius:10px;background:#c0392b;color:#fff;font-size:22px;font-weight:900}
+.descD .dsT{display:flex;justify-content:space-between;font-size:18px;padding:4px 6px;border-top:1px solid #444;margin-top:4px}
 </style>
 </head>
 <body>
@@ -1236,6 +1254,43 @@ const contaDe = l => +l.c || 1;
 const nContas = m => (m && m.linhas ? Math.max(+m.nc || 1, ...m.linhas.map(contaDe), 1) : 1);
 const linhasConta = (m, c) => m.linhas.filter(l => contaDe(l) === c);
 function subtotal(m) { return r2((m.linhas || []).reduce((s, l) => s + l.qtd * l.preco, 0)); }
+// ---------- Descontos em parcelas (ex.: 5 € + 3 €) ----------
+// m.desc = {tipo:'€', v: soma, partes:[5, 3]}. 1.º toque: escreve o desconto. Depois: lista com ✕ + "Novo desconto".
+const partesDesc = m => !m.desc || !m.desc.v ? [] : m.desc.tipo === '€' ? (Array.isArray(m.desc.partes) && m.desc.partes.length ? m.desc.partes.slice() : [m.desc.v]) : [];
+function porPartes(m, ps, mid) {
+  ps = ps.filter(x => x > 0).map(r2);
+  if (!ps.length) { m.desc = null; return; }
+  let tot = r2(ps.reduce((a, b) => a + b, 0)); const sub = subtotal(m);
+  if (tot > sub) { const ex = r2(tot - sub); ps[ps.length - 1] = r2(ps[ps.length - 1] - ex); ps = ps.filter(x => x > 0); tot = r2(ps.reduce((a, b) => a + b, 0)); }
+  m.desc = {tipo: '€', v: tot, partes: ps};
+}
+async function editarDescontos(m, mid) {
+  const novo = async () => {
+    const v = await pedirNumero({titulo: '€ Desconto (em euros)', sufixo: '€', decimal: true, valor: '', info: 'Subtotal ' + eur(subtotal(m)) + (partesDesc(m).length ? ' · já tem ' + eur(descontoV(m)) + ' de desconto' : '')});
+    if (!(v > 0)) return false;
+    if (m.desc && m.desc.tipo === '%') m.desc = null;
+    porPartes(m, partesDesc(m).concat([r2(v)]), mid);
+    registo('desconto', eur(r2(v)) + ' sobre ' + eur(subtotal(m)), {mesa: nomeMesa(mid)});
+    return true;
+  };
+  if (!partesDesc(m).length) { await novo(); return; }
+  await new Promise(res => {
+    const d = document.createElement('dialog'); d.className = 'descD'; document.body.appendChild(d);
+    const pinta = () => {
+      const ps = partesDesc(m);
+      d.innerHTML = `<h2 style="margin-top:0">％ Descontos · ${esc(nomeMesa(mid))}</h2>
+        ${ps.length ? ps.map((x, k) => `<div class="dsL"><span>Desconto ${ps.length > 1 ? k + 1 : ''}</span><b>−${eur(x)}</b><button data-dx="${k}" title="Anular este desconto">✕</button></div>`).join('') : '<p class="muted">Sem descontos.</p>'}
+        ${ps.length > 1 ? `<div class="dsT"><span>Total de descontos</span><b>−${eur(descontoV(m))}</b></div>` : ''}
+        <div class="row" style="margin-top:14px;justify-content:space-between"><button class="btn ok" id="dsN" style="font-size:18px;padding:12px 18px">＋ Novo desconto</button><button class="btn" id="dsF" style="font-size:18px;padding:12px 22px">Fechar</button></div>`;
+      d.querySelectorAll('[data-dx]').forEach(b => b.onclick = () => { const ps2 = partesDesc(m), x = ps2.splice(+b.dataset.dx, 1)[0]; porPartes(m, ps2, mid); registo('desconto', 'Anulou o desconto de ' + eur(x), {mesa: nomeMesa(mid)}); pinta(); });
+      d.querySelector('#dsN').onclick = async () => { d.close(); await novo(); pinta(); abrirDlg(d); };
+      d.querySelector('#dsF').onclick = () => { d.close(); fim(); };
+    };
+    const fim = () => { d.remove(); res(); };
+    d.addEventListener('cancel', e => { e.preventDefault(); d.close(); fim(); });
+    pinta(); abrirDlg(d);
+  });
+}
 function descontoV(m) { const s = subtotal(m), d = m.desc; if (!d || !d.v) return 0; return r2(Math.min(s, d.tipo === '%' ? s * d.v / 100 : d.v)); }
 function totalM(m) { return r2(subtotal(m) - descontoV(m)); }
 function resumoIva(linhas, desc, sub) {
@@ -1679,7 +1734,7 @@ function topo(naMesas) {
   const tag = V.modo === 'back' ? '<span class="modoTag b">BACKOFFICE</span>' : '<span class="modoTag f">FRONTOFFICE</span>';
   const nav = V.modo === 'back'
     ? `${t('back', '🏠 Backoffice')}${t('editar', '✏️ Editar')}${t('vendas', '📊 Vendas')}${t('hist', '🕑 Histórico')}${t('gestao', '⚙️ Gestão')}${t('mesas', '🍽️ Caixa')}<button class="tb boSair" data-modo="sair" title="Sair do backoffice">🔓<span class="tl"> Sair</span></button>`
-    : `${V.func ? `<button class="tb" data-modo="trocar" title="Trocar de funcionário"><span class="fchip" style="padding:0;background:none">👤 ${esc(V.func.nome)}</span></button>` : ''}${t('mesas', '🍽️ Mesas')}<button class="tb bo" data-modo="back" title="Backoffice (PIN)">🔒<span class="tl"> Backoffice</span></button><button class="tb sairF ${porEnviarAgora() ? 'pisca' : ''}" data-modo="sairF" title="Sair (tecla Esc)">🚪<span class="tl"> SAIR</span></button>`;
+    : `${V.func ? `<button class="tb" data-modo="trocar" title="Trocar de funcionário"><span class="fchip" style="padding:0;background:none">👤 ${esc(V.func.nome)}</span></button>` : ''}${V.tela === 'venda' && V.mesa ? `<button class="tb tbMsg" data-a="mensagem" ${V.sel ? '' : 'disabled'}>✏️<span class="tl"> Mensagem</span></button><button class="tb tbPm" data-a="precoMan" ${(mesa(V.mesa) || {linhas: []}).linhas.length ? '' : 'disabled'} title="Alterar o preço do artigo escolhido">✍️<span class="tl"> Preço</span></button>` : t('mesas', '🍽️ Mesas') + '<button class="tb bo" data-modo="back" title="Backoffice (PIN)">🔒<span class="tl"> Backoffice</span></button>'}<button class="tb sairF ${porEnviarAgora() ? 'pisca' : ''}" data-modo="sairF" title="Sair (tecla Esc)">🚪<span class="tl"> SAIR</span></button>`;
   let navT = nav;
   if (naMesas === true && V.modo === 'front') {
     const sl = sala(); if (!V.setor || !sl.setores.find(z => z.id === V.setor)) V.setor = sl.setores[0].id;
@@ -1785,10 +1840,10 @@ function telaVenda() {
   const fx = V.func && (S.cat.func || []).find(x => x.id === V.func.id), ladoE = fx && fx.lado === 'esq';
   return `<div class="venda ${ladoE ? 'cEsq' : ''}">${V.modo === 'front' ? `<div class="mTopo"><div class="mMesa">${esc(nomeMesa(V.mesa))}</div><button class="tb sairF mSair ${porEnviar ? 'pisca' : ''}" data-modo="sairF" title="Sair / registar">🚪<span class="tl">SAIR /<br>REGISTAR</span></button>${fh}</div>` : ''}<div class="mult"><button class="mLupa ${V.pesqOn || V.pesq ? 'on' : ''}" data-a="lupa" title="Procurar artigo">🔍</button><button class="mLupa mCod" data-a="codigo" title="Registar pelo código">123</button>${mult}<button data-a="qtd">…</button></div>
   <div class="centro"><div class="fams">${fh}${V.modo !== 'front' ? '' : (() => { const r = (4 - fl.length % 4) % 4; return `<div class="famX" style="grid-column:${r ? 'span ' + r : '1 / -1'}">${V.modo === 'front' ? `<button class="tb sairF ${porEnviar ? 'pisca' : ''}" data-modo="sairF" title="${porEnviar ? 'Há artigos por enviar à cozinha' : 'Sair'}">🚪<span class="tl"> SAIR</span></button>` : ''}</div>`; })()}</div><div class="pesq ${V.pesqOn || V.pesq ? 'aberta' : ''}"><input id="pesq" type="search" placeholder="🔍 Procurar artigo…" value="${esc(V.pesq)}" autocomplete="off"><button class="pesqX" data-a="fecharPesq" title="Fechar a pesquisa">✕</button></div><div class="prods ${gridSt ? 'cols' : ''}" style="${gridSt}">${ph}</div></div>
-  <div class="conta ${V.verConta ? 'ver' : ''}"><div class="ch"><div class="chBts"><button class="chB chVt" data-a="fecharConta" title="Voltar aos artigos"><i>‹</i>VOLTAR</button>${V.modo === 'front' ? `<button class="chB chS sairF ${porEnviar ? 'pisca' : ''}" data-modo="sairF" title="Envia o pedido (cozinha / bar) e sai (tecla Esc)"><i>🚪</i>SAIR / REGISTAR</button>` : ''}<button class="chB chP" data-a="pagar" ${podePagar ? '' : 'disabled'}><i>💶</i>${cAt ? 'PAGAR ' + cAt : (nc > 1 ? 'PAGAR TUDO' : 'PAGAR')}</button><button class="chB chC" data-a="consulta" ${m.linhas.length ? '' : 'disabled'} title="Imprimir a conta"><i>🧾</i>CONTA</button></div><div class="chM">${V.modo === 'front' ? `<button class="chA" data-a="apagar" ${m.linhas.length ? '' : 'disabled'} title="Anular o artigo selecionado (ou o último)">🗑️ ANULAR</button>` : ''}<button class="chVolta" data-a="fecharConta" title="Voltar aos artigos">‹ VOLTAR</button><b>${esc(nomeMesa(V.mesa))}</b><span class="sub">${V.func ? esc(V.func.nome) + ' · ' : ''}${m.t0 && m.linhas.length ? 'aberta às ' + hhmm(m.t0) : 'conta nova'}</span></div></div>
+  <div class="conta ${V.verConta ? 'ver' : ''}"><div class="ch"><div class="chBts"><button class="chB chVt chAn" data-a="apagar" title="Anular o artigo escolhido" ${m.linhas.length ? '' : 'disabled'}><i>🗑️</i>ANULAR</button>${V.modo === 'front' ? `<button class="chB chS sairF ${porEnviar ? 'pisca' : ''}" data-modo="sairF" title="Envia o pedido (cozinha / bar) e sai (tecla Esc)"><i>🚪</i>SAIR / REGISTAR</button>` : ''}<button class="chB chP" data-a="pagar" ${podePagar ? '' : 'disabled'}><i>💶</i>${cAt ? 'PAGAR ' + cAt : (nc > 1 ? 'PAGAR TUDO' : 'PAGAR')}</button><button class="chB chC" data-a="consulta" ${m.linhas.length ? '' : 'disabled'} title="Imprimir a conta"><i>🧾</i>CONTA</button></div><div class="chM">${V.modo === 'front' ? `<button class="chA" data-a="apagar" ${m.linhas.length ? '' : 'disabled'} title="Anular o artigo selecionado (ou o último)">🗑️ ANULAR</button>` : ''}<button class="chVolta" data-a="fecharConta" title="Voltar aos artigos">‹ VOLTAR</button><b>${esc(nomeMesa(V.mesa))}</b><span class="sub">${V.func ? esc(V.func.nome) + ' · ' : ''}${m.t0 && m.linhas.length ? 'aberta às ' + hhmm(m.t0) : 'conta nova'}</span></div></div>
   ${ctabs}<div class="corpoC">${ctV}<div class="linhas">${lh}</div></div>
-  <button class="ab anularG" data-a="apagar" ${m.linhas.length ? '' : 'disabled'}>🗑️ ANULAR</button>
-  <div class="tot">${dv ? `<div class="r"><span>Subtotal</span><span>${eur(sub)}</span></div><div class="r"><span>Desconto${m.desc.tipo === '%' ? ' ' + nq(m.desc.v) + '%' : ''}</span><span>−${eur(dv)}</span></div>` : ''}${cAt ? `<div class="r"><span>Mesa (todas as contas)</span><span>${eur(tot)}</span></div><div class="big"><span>CONTA ${cAt}</span><b>${eur(totC(cAt))}</b></div>` : `<div class="big"><span>TOTAL</span><b>${eur(tot)}</b></div>`}</div>
+  <div class="vgRow"><button class="ab anularG voltarG" data-a="fecharConta" title="Voltar aos artigos">‹ VOLTAR</button>${V.modo === 'front' ? `<button class="ab anularG regG ${porEnviar ? 'pisca' : ''}" data-modo="sairF" title="Envia o pedido (cozinha / bar) e sai da mesa">🚪 REGISTAR</button>` : ''}</div>
+  <div class="tot">${dv ? `<div class="r"><span>Subtotal</span><span>${eur(sub)}</span></div>${partesDesc(m).length > 1 ? partesDesc(m).map((x, k) => `<div class="r"><span>Desconto ${k + 1}</span><span>−${eur(x)}</span></div>`).join('') : `<div class="r"><span>Desconto${m.desc.tipo === '%' ? ' ' + nq(m.desc.v) + '%' : ''}</span><span>−${eur(dv)}</span></div>`}` : ''}${cAt ? `<div class="r"><span>Mesa (todas as contas)</span><span>${eur(tot)}</span></div><div class="big"><span>CONTA ${cAt}</span><b>${eur(totC(cAt))}</b></div>` : `<div class="big"><span>TOTAL</span><b>${eur(tot)}</b></div>`}</div>
   <div class="acoes"><button class="ab abG abMsg" data-a="mensagem" ${V.sel ? '' : 'disabled'}>✏️ Mensagem</button>${mesaFora(V.mesa) ? '' : `<button class="ab abG abTw ${(linhaSel() || {}).tw ? 'on' : ''}" data-a="takeAway" ${m.linhas.length ? '' : 'disabled'} title="Marcar o artigo selecionado como take-away">🥡 Take-away</button>`}<button class="ab rd" data-a="apagar" ${m.linhas.length ? '' : 'disabled'}>🗑️ Anular</button><button class="ab" data-a="precoMan" ${m.linhas.length ? '' : 'disabled'}>✍️ Preço manual</button><button class="ab" data-a="reimpPed" ${m.linhas.some(l => (l.env || 0) > 0) ? '' : 'disabled'} title="Reimprimir o pedido na cozinha e no bar">🖨️ Reimprimir</button>
   <button class="ab" data-a="parcial" ${m.linhas.length ? '' : 'disabled'} title="Pagamento parcial">✂️ Parcial</button>${(() => { const ls = linhaSel(); return ls && ls.un === 'kg' ? `<button class="ab abKg" data-a="repesar">⚖️ Repetir leitura balança · ${esc(ls.nome)}</button>` : ''; })()}</div></div></div>
   ${V.verConta ? '<div class="contaFundo" data-a="fecharConta"></div>' : ''}
@@ -2267,10 +2322,7 @@ const ACOES = {
   async desc() {
     if (!(await exige('desconto'))) return;
     const m = mesa(V.mesa); if (!m || !m.linhas.length) return;
-    const v = await pedirNumero({titulo: '€ Desconto (em euros)', sufixo: '€', decimal: true, valor: m.desc && m.desc.tipo === '€' ? m.desc.v : '', info: 'Subtotal ' + eur(subtotal(m)) + (m.desc ? ' · para tirar o desconto ponha 0' : '')});
-    if (v == null) return;
-    if (!(v > 0)) { if (m.desc) { m.desc = null; registo('desconto', 'Tirou o desconto', {mesa: nomeMesa(V.mesa)}); } }
-    else { const dv = Math.min(r2(v), subtotal(m)); m.desc = {tipo: '€', v: dv}; registo('desconto', eur(dv) + ' sobre ' + eur(subtotal(m)), {mesa: nomeMesa(V.mesa)}); }
+    await editarDescontos(m, V.mesa);
     Dados.guardarMesa(V.mesa); render();
   },
   cozinha() { enviarCozinha(V.mesa); },
@@ -2718,10 +2770,7 @@ async function pagar(mid = V.mesa, sel = null, contaN = 0, opts = {}) {
     d.querySelector('#imp').onclick = () => { st.imp = !st.imp; pinta(); };
     d.querySelector('#pdesc').onclick = async () => {
       if (!(await exige('desconto'))) return;
-      const v = await pedirNumero({titulo: '€ Desconto (em euros)', sufixo: '€', decimal: true, valor: m.desc && m.desc.tipo === '€' ? m.desc.v : '', info: 'Subtotal ' + eur(subtotal(m)) + (m.desc ? ' · para tirar o desconto ponha 0' : '')});
-      if (v == null) return;
-      if (!(v > 0)) { if (m.desc) { m.desc = null; registo('desconto', 'Tirou o desconto', {mesa: nomeMesa(mid)}); } }
-      else { const x = Math.min(r2(v), subtotal(m)); m.desc = {tipo: '€', v: x}; registo('desconto', eur(x) + ' sobre ' + eur(subtotal(m)), {mesa: nomeMesa(mid)}); }
+      d.close(); await editarDescontos(m, mid);
       if (m === real) { Dados.guardarMesa(mid); render(); }
       pinta(); abrirDlg(d);
     };
@@ -2938,7 +2987,7 @@ function txtTalao(v, tipo) {
   });   // as mensagens (notas) não saem na conta nem no talão
   L(pts);
   const dv = v.desc && typeof v.desc === 'object' ? descontoV({linhas: v.linhas, desc: v.desc}) : (+v.desc || 0);
-  if (dv > 0) { L(lr('Subtotal', n2(subt))); L(lr('Desconto', '-' + n2(dv))); }
+  if (dv > 0) { L(lr('Subtotal', n2(subt))); const pp = v.desc && typeof v.desc === 'object' && v.desc.tipo === '€' && Array.isArray(v.desc.partes) && v.desc.partes.length > 1 ? v.desc.partes : null; if (pp) pp.forEach((x, k) => L(lr('Desconto ' + (k + 1), '-' + n2(x)))); else L(lr('Desconto', '-' + n2(dv))); }
   const T = r2(subt - dv);
   L(lr('TOTAL', n2(T) + ' EUR', Wd(dc.lTot)), dc.lTot);
   L(pts);
@@ -3274,6 +3323,7 @@ function mexeImp(lst, k) {
 const impGuardar = lst => !lst.length ? null : lst.length === 1 ? lst[0] : lst.slice();
 // ---------- 1/2 dose: qual dos preços é a meia dose ----------
 const ehMeiaRot = r => /1\/2|½|meia|meio/i.test(TROCA_ROT[r] || r || '');
+const ehQuartoRot = r => /1\/4|¼|quarto/i.test(r || '');
 function meiaIdx(a) { const r = (a && a.rot) || []; for (let i = 0; i < 5; i++) if (ehMeiaRot(r[i])) return i; return -1; }
 // k = índice do preço da meia dose (-1 = não tem). Os botões que só usavam a dose passam a usar também a meia.
 function porMeia(a, k) {
@@ -3334,7 +3384,7 @@ function editarRapido(p) {
   const a = novo ? {id: 'a' + uid(), cod: '', nome: '', precos: [0, 0, 0, 0, 0], rot: null, un: 'un', iva: fam.iva != null ? +fam.iva : 13, imp: null, grupo: fam.nome || ''} : (t === 'art' ? A(p) : null);
   if (t === 'art' && !a) return;
   const ps = a ? precosDe(a) : [], usa1 = p && Array.isArray(p.usa) && p.usa.length === 1 ? p.usa[0] : null;
-  const st = {cor: (p && p.cor) || '#e9e5d2', imp: a ? impLista(a.imp) : [], rot: a && a.rot ? a.rot.slice() : null, meiaK: undefined, meiaOn: !!(a && meiaIdx(a) >= 0)};
+  const st = {cor: (p && p.cor) || '#e9e5d2', imp: a ? impLista(a.imp) : [], rot: a && a.rot ? a.rot.slice() : null, meiaK: undefined, meiaOn: !!(a && meiaIdx(a) >= 0), quartoOn: !!(a && ehQuartoRot((a.rot || [])[2]) && ps[2] > 0)};
   const v = x => x > 0 ? String(x).replace('.', ',') : '';
   const campos = {};
   const d = $('#dlg'); d.className = 'lg xdlg';
@@ -3344,7 +3394,8 @@ function editarRapido(p) {
     ${t === 'art' ? descHtml(a, 'x') : ''}
     ${t === 'art' ? (usa1 != null ? `<div class="xpr"><label class="fld">Preço (${esc(rotPreco(a, usa1))})<input id="xp${usa1}" inputmode="decimal" value="${v(ps[usa1])}" placeholder="0,00"></label></div>${meiaHtml({rot: st.rot}, ps, 'xq')}`
       : `<label class="meiaL" style="cursor:pointer"><input type="checkbox" id="xMeia" ${st.meiaOn ? 'checked' : ''}> <b>Tem 1/2 dose</b> <span class="muted" style="font-size:13px">(ao tocar no artigo pergunta: dose ou 1/2 dose)</span></label>
-        <div class="xpr"><label class="fld">Preço${st.meiaOn ? ' (' + (a.rot && a.rot[0] && !ehMeiaRot(a.rot[0]) ? esc(rotPreco(a, 0)) : 'dose') + ')' : ''}<input id="xp0" inputmode="decimal" value="${v(ps[0])}" placeholder="0,00"></label>${st.meiaOn ? `<label class="fld">Preço da 1/2 dose<input id="xp1" inputmode="decimal" value="${v(ps[1])}" placeholder="0,00"></label>` : ''}</div>`) : ''}
+        <label class="meiaL" style="cursor:pointer;margin-top:6px"><input type="checkbox" id="xQuarto" ${st.quartoOn ? 'checked' : ''}> <b>Tem 1/4 dose</b> <span class="muted" style="font-size:13px">(também aparece na pergunta da dose; na cozinha sai "1/4 ...")</span></label>
+        <div class="xpr"><label class="fld">Preço${st.meiaOn || st.quartoOn ? ' (' + (a.rot && a.rot[0] && !ehMeiaRot(a.rot[0]) ? esc(rotPreco(a, 0)) : 'dose') + ')' : ''}<input id="xp0" inputmode="decimal" value="${v(ps[0])}" placeholder="0,00"></label>${st.meiaOn ? `<label class="fld">Preço da 1/2 dose<input id="xp1" inputmode="decimal" value="${v(ps[1])}" placeholder="0,00"></label>` : ''}${st.quartoOn ? `<label class="fld">Preço do 1/4 dose<input id="xp2" inputmode="decimal" value="${v(ps[2])}" placeholder="0,00"></label>` : ''}</div>`) : ''}
     </div><div class="xc2">${t === 'art' ? impHtml(st.imp, 'x') : ''}
     <div class="fld" style="margin-top:12px">Cor</div><div class="chips">${CORES_BTN.map(c => `<button data-xc="${c}" style="background:${c};width:36px;height:36px;border-radius:8px;${c === st.cor ? 'outline:4px solid #fff;outline-offset:1px' : ''}"></button>`).join('')}</div>
     ${novo ? '' : `<div class="row" style="margin-top:14px"><button class="btn" data-xm="-1">◀ Mover</button><button class="btn" data-xm="1">Mover ▶</button><button class="btn" id="xoff">${p.off ? '👁️ Mostrar' : '🙈 Esconder'}</button>${t === 'art' ? '<button class="btn" id="xmais">⚙️ Mais (código, IVA, outros preços)</button>' : ''}<button class="btn red" id="xtir">Tirar do ecrã</button></div>`}
@@ -3352,6 +3403,7 @@ function editarRapido(p) {
     d.querySelectorAll('[data-xc]').forEach(b => b.onclick = () => { st.cor = b.dataset.xc; guardaCampos(); pinta(); });
     d.querySelectorAll('[data-xi]').forEach(b => b.onclick = () => { st.imp = mexeImp(st.imp, b.dataset.xi); guardaCampos(); pinta(); });
     const xm = d.querySelector('#xMeia'); if (xm) xm.onchange = () => { guardaCampos(); st.meiaOn = xm.checked; if (st.meiaOn && !num(campos.xp1) && ps[1] > 0) campos.xp1 = v(ps[1]); pinta(); setTimeout(() => { const i1 = d.querySelector('#xp1'); if (i1 && !i1.value) i1.focus(); }, 60); };
+    const xq = d.querySelector('#xQuarto'); if (xq) xq.onchange = () => { guardaCampos(); st.quartoOn = xq.checked; if (st.quartoOn && !num(campos.xp2) && ps[2] > 0) campos.xp2 = v(ps[2]); pinta(); setTimeout(() => { const i2 = d.querySelector('#xp2'); if (i2 && !i2.value) i2.focus(); }, 60); };
     const mOn = d.querySelector('#xqMeiaOn'), mK = d.querySelector('#xqMeiaK');
     if (mOn) { const ap = () => { guardaCampos(); const k = mOn.checked && mK.value !== '' ? +mK.value : -1; if (mOn.checked && k < 0) { toast('Este artigo só tem um preço. Use ⚙️ Mais para pôr o preço da 1/2 dose.'); mOn.checked = false; return; } st.meiaK = k; const tmp = {id: '__', rot: st.rot}; porMeia(tmp, k); st.rot = tmp.rot; pinta(); }; mOn.onchange = ap; mK.onchange = ap; }
     d.querySelector('#xx').onclick = () => d.close();
@@ -3377,10 +3429,16 @@ function editarRapido(p) {
       if (st.meiaK !== undefined) porMeia(a, st.meiaK);
       if (usa1 == null && t === 'art') {
         if (st.meiaOn && !(pr[1] > 0)) { toast('Escreva o preço da 1/2 dose.'); return; }
+        if (st.quartoOn && !(pr[2] > 0)) { toast('Escreva o preço do 1/4 dose.'); return; }
         if (!novo) porMeia(a, st.meiaOn ? 1 : -1);
         else if (st.meiaOn) a.rot = ['Uma dose', '1/2 dose', '', '', ''];
-        // sem 1/2 dose: o botão usa só o preço 1 (não pergunta)
-        if (!novo) p.usa = st.meiaOn ? (pr.slice(2).some(x => x > 0) ? [0, 1] : null) : (pr.slice(1).some(x => x > 0) ? [0] : null);
+        // 1/4 dose = preço 3
+        const rq = a.rot ? a.rot.slice() : ['', '', '', '', '']; while (rq.length < 5) rq.push('');
+        if (st.quartoOn) { rq[2] = '1/4 dose'; if (!rq[0]) rq[0] = 'Uma dose'; }
+        else if (ehQuartoRot(rq[2])) { rq[2] = ''; pr[2] = 0; a.precos = pr; if (!st.meiaOn && rq.filter(Boolean).length === 1 && /^(uma dose|dose)$/i.test(rq[0])) rq[0] = ''; }
+        a.rot = rq.some(Boolean) ? rq : null;
+        // o botão usa: dose + (1/2) + (1/4); se forem todos os preços que o artigo tem, não precisa de lista
+        if (!novo) { const us = [0].concat(st.meiaOn ? [1] : [], st.quartoOn ? [2] : []), todos = pr.map((x, i) => x > 0 ? i : -1).filter(i => i >= 0); p.usa = todos.every(i => us.includes(i)) ? null : us; }
       }
       if (novo) {
         S.cat.art = arts().concat([a]);
