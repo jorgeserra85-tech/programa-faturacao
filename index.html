@@ -904,6 +904,11 @@ function pode(k) {
 // Anular artigos já enviados: 3 maneiras, escolhidas em cada funcionário
 const MODOS_ANULAR = [['pass', '🔒 Pede a password de quem tem permissão'], ['confirmar', '❓ Pergunta "Anular?" e anula'], ['livre', '✔ Anula logo, sem perguntar']];
 function modoAnularDe(f) { return f.anular || (permDe(f, 'apagar') ? 'livre' : 'pass'); }
+// depois de autorizar uma anulação, as seguintes na mesma mesa não voltam a perguntar durante 30 s
+async function anularAutorizado(mid, txt) {
+  if (V.anulOk && V.anulOk.mid === mid && Date.now() - V.anulOk.t < 30000) { V.anulOk.t = Date.now(); return true; }
+  const ok = await exigeAnular(txt); if (ok) V.anulOk = {mid, t: Date.now()}; return ok;
+}
 async function exigeAnular(txt) {
   if (V.modo === 'back' || !V.func || !funcs().length) return true;
   const f = funcs().find(x => x.id === V.func.id); if (!f) return true;
@@ -1688,7 +1693,8 @@ document.addEventListener('keydown', ev => {
     ev.preventDefault();
     const m = mesa(V.mesa); if (!m || !m.linhas.length) return;
     if (!linhaSel()) { const ls_ = nContas(m) > 1 && V.conta > 0 ? linhasConta(m, V.conta) : m.linhas; const u = ls_[ls_.length - 1]; if (!u) return; V.sel = u.id; }
-    ACOES.apagar(); return;
+    if (V.apagando) return;
+    V.apagando = true; Promise.resolve(ev.key === 'Delete' ? ACOES.apagarQtd() : ACOES.apagar()).finally(() => { V.apagando = false; }); return;   // Backspace tira 1; Delete pergunta quantos
   }
   if (ev.key !== 'Escape' || V.modo !== 'front' || document.querySelector('dialog[open]') || $('#lg')) return;
   ev.preventDefault(); sairFunc();
@@ -2333,13 +2339,32 @@ const ACOES = {
     const ultima = () => { const ls_ = nContas(m) > 1 && V.conta > 0 ? linhasConta(m, V.conta) : m.linhas; return ls_[ls_.length - 1]; };
     if (!linhaSel()) { const u = ultima(); if (!u) return; V.sel = u.id; render(); }   // sem nada selecionado: anula o último
     const l = linhaSel(); if (!l) return;
-    if ((l.env || 0) > 0 && !(await exigeAnular('Anular ' + (meiaDe(l) ? '1/2 ' + meiaDe(l) : l.nome) + '? Já foi enviado para a cozinha / bar.'))) return;
+    if ((l.env || 0) > 0 && !(await anularAutorizado(V.mesa, 'Anular ' + (meiaDe(l) ? '1/2 ' + meiaDe(l) : l.nome) + '? Já foi enviado para a cozinha / bar.'))) return;
     registo('apagar', descLinhas([{...l, qtd: l.qtd > 1 && l.un !== 'kg' ? 1 : l.qtd}]) + ' (' + eur(l.preco) + ')' + ((l.env || 0) > 0 ? ' — já tinha ido para a cozinha' : ''), {mesa: nomeMesa(V.mesa)});
     const envA = l.env || 0;
     if (l.qtd > 1 && l.un !== 'kg') l.qtd = r2(l.qtd - 1), l.env = Math.min(l.env || 0, l.qtd);
     else { m.linhas = m.linhas.filter(x => x !== l); const u = ultima(); V.sel = u ? u.id : null; }   // fica selecionado o último, para anular seguido
     anularEnviados(V.mesa, [{l, q: r2(envA - (m.linhas.includes(l) ? (l.env || 0) : 0))}]);
     Dados.guardarMesa(V.mesa); render();
+  },
+  // tecla Delete: pergunta quantos anular (ex.: 5 cafés → anular 2 → ficam 3)
+  async apagarQtd() {
+    const m = mesa(V.mesa); if (!m || !m.linhas.length) return;
+    const ultima = () => { const ls_ = nContas(m) > 1 && V.conta > 0 ? linhasConta(m, V.conta) : m.linhas; return ls_[ls_.length - 1]; };
+    if (!linhaSel()) { const u = ultima(); if (!u) return; V.sel = u.id; render(); }
+    const l = linhaSel(); if (!l) return;
+    const nomeL = meiaDe(l) ? '1/2 ' + meiaDe(l) : l.nome;
+    if (l.un === 'kg' || !(l.qtd > 1)) return ACOES.apagar();
+    const q0 = await pedirNumero({titulo: '🗑️ Anular quantos? · ' + nomeL, valor: 1, decimal: false, info: 'Tem ' + nq(l.qtd) + ' · ponha ' + nq(l.qtd) + ' para anular tudo'});
+    if (q0 == null || !(q0 > 0)) return;
+    const q = Math.min(Math.round(q0), l.qtd), envA = l.env || 0, porEnv = r2(l.qtd - envA);
+    if (q > porEnv && !(await anularAutorizado(V.mesa, 'Anular ' + q + ' × ' + nomeL + '? ' + (q - porEnv) + ' já foram enviados para a cozinha / bar.'))) return;
+    registo('apagar', descLinhas([{...l, qtd: q}]) + ' (' + eur(l.preco) + ')' + (q > porEnv ? ' — já tinha ido para a cozinha' : ''), {mesa: nomeMesa(V.mesa)});
+    if (q < l.qtd) { l.qtd = r2(l.qtd - q); l.env = Math.min(envA, l.qtd); }
+    else { m.linhas = m.linhas.filter(x => x !== l); const u = ultima(); V.sel = u ? u.id : null; }
+    const envDepois = m.linhas.includes(l) ? (l.env || 0) : 0;
+    if (envA - envDepois > 0) anularEnviados(V.mesa, [{l, q: r2(envA - envDepois)}]);
+    Dados.guardarMesa(V.mesa); render(); toast('🗑️ Anulado: ' + q + ' × ' + nomeL + (m.linhas.includes(l) ? ' (ficam ' + nq(l.qtd) + ')' : ''));
   },
   async desc() {
     if (!(await exige('desconto'))) return;
@@ -2509,17 +2534,22 @@ function enviarNovas(mid, quem) {
 // reimprimir o pedido: volta a sair na cozinha e no bar tudo o que já foi enviado desta mesa (marcado REIMPRESSAO)
 async function reimprimirPedido(mid) {
   const m = S.mesas[mid]; if (!m) return;
-  const ls = m.linhas.filter(l => (l.env || 0) > 0).map(l => ({...l, qtd: l.env, env: 0}));
-  if (!ls.length) { toast('Ainda não foi enviado nenhum pedido desta mesa.'); return; }
-  const grupos = {};
+  const enviados = () => m.linhas.filter(l => (l.env || 0) > 0).map(l => ({...l, qtd: l.env, env: 0}));
+  const novos = m.linhas.filter(l => l.qtd > (l.env || 0) || (l.msgP && l.msgP.length));
+  if (!enviados().length) { toast('Ainda não foi enviado nenhum pedido desta mesa.'); return; }
+  if (!(await exige('reimprimir'))) return;
+  if (!(await confirmar('Reimprimir o pedido da ' + nomeMesa(mid) + '?', (novos.length ? 'Primeiro sai o pedido do que é novo (' + novos.map(l => l.nome).join(', ') + '). ' : '') + 'Depois sai tudo outra vez com o título REIMPRESSÃO. Não muda a conta.', '🖨️ Reimprimir'))) return;
+  // 1.º talão: o que ainda não tinha ido (como o SAIR/REGISTAR)
+  if (novos.length && !(await registarAntesConta(mid))) return;
+  // 2.º talão: tudo o que a mesa tem (já com o novo)
+  const ls = enviados(), grupos = {};
   ls.forEach(l => { const ds = destinos(l); ds.forEach(d => { if (d !== 'nao') (grupos[d] = grupos[d] || []).push(l); }); });
   const ds = Object.keys(grupos);
   if (!ds.length) { toast('Os artigos desta mesa não têm impressora.'); return; }
-  if (!(await exige('reimprimir'))) return;
-  if (!(await confirmar('Reimprimir o pedido da ' + nomeMesa(mid) + '?', 'Sai outra vez em: ' + ds.map(nomeImp).join(' + ') + ', com o título REIMPRESSÃO. Não muda a conta.', '🖨️ Reimprimir'))) return;
   ds.forEach(d => { const tl = grupos[d].filter(l => ehTake(m, l)), nl = grupos[d].filter(l => !ehTake(m, l)); if (nl.length) imprimirDocumento('pedido', txtCozinha(m, nl, d, true), d, true); if (tl.length) imprimirDocumento('pedido', txtCozinha(m, tl, d, true, true), d, true); });
   registo('pedido', 'Reimprimiu o pedido → ' + ds.map(nomeImp).join(' + '), {mesa: nomeMesa(mid)});
-  toast('🖨️ Pedido reimpresso: ' + ds.map(nomeImp).join(' + '));
+  toast((novos.length ? '📤 Novo enviado + ' : '') + '🖨️ Pedido reimpresso: ' + ds.map(nomeImp).join(' + '));
+  render();
 }
 async function enviarCozinha(mid) {
   if (!(await exige('pedido'))) return;
@@ -3036,6 +3066,8 @@ function txtTalao(v, tipo) {
 }
 // nome no talão da cozinha: meia dose como "(1/2) Espetada"
 // quantidade + artigo para a cozinha / bar: meias e quartos saem em fração (1/2 Leitao, 2/2 Leitao, 1/4 Leitao, 3/4 Leitao)
+// corta o texto para caber numa linha de W letras (o preço, se houver, fica sempre no fim)
+function umaLinha(t, W, fim) { t = String(t || '').replace(/\s+/g, ' ').trim(); const f = fim ? ' ' + fim : ''; const max = Math.max(4, W - f.length); return (t.length > max ? t.slice(0, max).trimEnd() : t) + f; }
 function qtdNomeCoz(l, q) {
   const n = String((l.nc || l.nome) || ''), b = meiaDe({...l, nome: n});
   if (b && Number.isInteger(+q)) return q + '/2 ' + b.replace(/\s*\bdoses?\b/gi, '').trim();
@@ -3052,12 +3084,23 @@ function txtAnulacao(m, itens, tw) {
   wrapT(String(da.titulo || 'ANULACAO PEDIDO').toUpperCase(), h).forEach(x => out.push(B + x)); out.push(P + '-'.repeat(C));
   out.push(B + nm.slice(0, h - hr.length - 1).padEnd(h - hr.length) + hr);
   out.push(P + '-'.repeat(C));
-  itens.forEach(({l, q}) => wrapT(qtdNomeCoz(l, q), h).forEach((x, k) => out.push(B + (k ? '  ' : '') + x)));
+  itens.forEach(({l, q}) => out.push(B + umaLinha(qtdNomeCoz(l, q), h)));   // o artigo cabe sempre numa só linha
   if (da.func && opAtual()) { out.push(P + '-'.repeat(C)); out.push(P + ascii(opAtual())); }
   return acabarDoc(out, dc);
 }
 // manda a anulação para a impressora de cada artigo (só o que já tinha ido para a cozinha / bar)
+// as anulações seguidas (ex.: Backspace carregado) juntam-se num só talão por impressora, 1,5 s depois da última
+const ANUL_BUF = {};
 function anularEnviados(mid, itens) {
+  const b = ANUL_BUF[mid] = ANUL_BUF[mid] || {itens: [], t: null};
+  itens.filter(x => x.q > 0.0001).forEach(x => { const j = b.itens.find(y => y.l.id === x.l.id && y.l.preco === x.l.preco); if (j) j.q = r2(j.q + x.q); else b.itens.push({l: {...x.l}, q: x.q}); });
+  clearTimeout(b.t); b.t = setTimeout(() => anularAgora(mid), 1500);
+}
+function anularTudoAgora() { Object.keys(ANUL_BUF).forEach(anularAgora); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) anularTudoAgora(); });
+function anularAgora(mid) {
+  const b = ANUL_BUF[mid]; if (!b) return; clearTimeout(b.t); delete ANUL_BUF[mid];
+  const itens = b.itens;
   const m = {id: mid}, grupos = {};
   itens.filter(x => x.q > 0.0001).forEach(x => destinos(x.l).forEach(d => (grupos[d] = grupos[d] || []).push(x)));
   if (!docCfg('anulacao').on) return;
@@ -3094,7 +3137,8 @@ function txtCozinha(m, novas, dest, reimp, tw) {
   // agrupado por família, pela ordem dos separadores
   const vistos = new Set();
   novas = novas.filter(l => { if (!l.dg) return true; if (vistos.has(l.dg)) return false; vistos.add(l.dg); return true; }).map(l => l.dg ? {...l, nome: l.dn || l.nome, qtd: l.dq || 1, env: 0} : l);
-  const linha = l => { const q = l.qtd - (l.env || 0); wrapT(qtdNomeCoz(l, q) + (dc.precos ? ' ' + n2(q * l.preco) : ''), W).forEach((x, k) => L(AL + (k ? '  ' : '') + x)); if (l.nota) notaLinhas(l.nota).forEach(nt => wrapT('>> ' + nt, W).forEach(x => L(AL + x))); };   // mensagem do mesmo tamanho que o artigo
+  const linha = l => { const q = l.qtd - (l.env || 0); L(AL + umaLinha(qtdNomeCoz(l, q), W, dc.precos ? n2(q * l.preco) : ''));   // artigo numa só linha (as mensagens continuam a poder ter várias)
+ if (l.nota) notaLinhas(l.nota).forEach(nt => wrapT('>> ' + nt, W).forEach(x => L(AL + x))); };   // mensagem do mesmo tamanho que o artigo
   if (dc.familias) fams().concat([{id: null}]).forEach(f => {
     const ls_ = novas.filter(l => f.id ? l.fam === f.id : !famPorId(l.fam)); if (!ls_.length) return;
     if (f.nome) L(P + '[' + ascii(f.nome.toUpperCase()) + ']');
