@@ -2032,7 +2032,7 @@ async function tocarProd(pid, el) {
   const b = document.querySelector(`[data-prod="${pid}"]`); if (b) b.classList.add('flash');
   if (V.pasta && V.pasta !== '__msg' && !ls.get('cxi_ficaPasta', false)) { /* fica na pasta para lançar mais */ }
   const sel = document.querySelector('.ln.sel'); if (sel) sel.scrollIntoView({block: 'nearest'});
-  if (!V.emSegue && segueDe(A(p)).length && !(Array.isArray(A(p).segueP) && A(p).segueP.length && !A(p).segueP.includes(iP))) abrirSegue(p, nome);
+  if (!V.emSegue && segueDePreco(A(p), iP).length) abrirSegue(p, nome, iP);
 }
 // ---------- registar pelo código (ex.: 5 + OK → 0005 Presunto). Sem código só com números, tenta B005 ----------
 const normCod = c => String(c || '').trim().toUpperCase();
@@ -2099,8 +2099,17 @@ document.addEventListener('keydown', ev => {
 });
 // ---------- "abrir também": ao lançar um artigo (ex.: 1/4 Leitão) abre uma janela com outros (ex.: Batata, Salada) ----------
 const segueDe = a => ((a && a.segue) || []).map(id => S.cat.prod.find(b => b.id === id)).filter(b => b && tipoDe(b) === 'art');
-function abrirSegue(p, nomeL) {
-  const bs = segueDe(A(p)); if (!bs.length) return;
+const idsBtn = ids => (ids || []).map(id => S.cat.prod.find(b => b.id === id)).filter(b => b && tipoDe(b) === 'art');
+// por dose: a.segueD = {0: [...], 2: [...]} (ex.: no 1/4 dose → Batata, Salada). Os antigos a.segue / a.segueP continuam a valer.
+function segueMapa(a) {
+  if (a && a.segueD && typeof a.segueD === 'object') return a.segueD;
+  const m = {}; if (!a || !Array.isArray(a.segue) || !a.segue.length) return m;
+  const ps = precosDe(a).map((v, i) => v > 0 ? i : -1).filter(i => i >= 0), sp = Array.isArray(a.segueP) && a.segueP.length ? a.segueP : (ps.length ? ps : [0]);
+  sp.forEach(i => { m[i] = a.segue.slice(); }); return m;
+}
+const segueDePreco = (a, iP) => idsBtn(segueMapa(a)[iP || 0]);
+function abrirSegue(p, nomeL, iP) {
+  const bs = segueDePreco(A(p), iP); if (!bs.length) return;
   const d = $('#dlg3'); d.className = 'lado segueD'; const cont = {};
   const pinta = () => {
     d.innerHTML = `<div class="ladoT">${esc(nomeL || nomeBtn(p))} — juntar?</div><div class="segueG">${bs.map(b => `<button data-sg="${b.id}" class="${cont[b.id] ? 'sgOn' : ''}" style="background:${esc(b.cor || '#e9e5d2')};color:${contraste(b.cor || '#e9e5d2')}"><b>${esc(nomeBtn(b))}</b>${cont[b.id] ? `<span class="segN">${cont[b.id]}</span>` : ''}</button>`).join('')}</div><button class="btn pri" id="vx" style="width:100%;margin-top:14px">✔ Feito</button>`;
@@ -2112,28 +2121,41 @@ function abrirSegue(p, nomeL) {
   pinta(); abrirDlg(d);
 }
 // escolher os artigos que abrem a seguir (no editor do artigo)
-const segueChips = a => { const bs = segueDe(a); if (!bs.length) return '<span class="muted">nenhum</span>'; const sp = Array.isArray(a.segueP) && a.segueP.length ? a.segueP : null; return bs.map(b => `<span class="segC">${esc(nomeBtn(b))}</span>`).join('') + `<span class="muted">· ${sp ? 'só em: ' + sp.map(i => esc(rotPreco(a, i))).join(', ') : 'em todos os preços'}</span>`; };
+const segueChips = a => { const mp = segueMapa(a), ks = Object.keys(mp).filter(k => idsBtn(mp[k]).length); if (!ks.length) return '<span class="muted">nenhum</span>'; const varios = precosDe(a).filter(v => v > 0).length > 1; return ks.map(k => `${varios ? `<b style="margin-right:4px">${esc(/^Preço \d/.test(rotPreco(a, +k)) ? (['Uma dose', '1/2 dose', '1/4 dose'][+k] || rotPreco(a, +k)) : rotPreco(a, +k))}:</b>` : ''}${idsBtn(mp[k]).map(b => `<span class="segC">${esc(nomeBtn(b))}</span>`).join('')}`).join(' <span class="muted">·</span> '); };
 function ligarSegue(d, a, pref) {
   const bt = d.querySelector('#' + pref + 'segBt'); if (!bt) return;
-  bt.onclick = () => escolherSegue(a, () => { const bx = d.querySelector('#' + pref + 'segBox'); if (bx) bx.innerHTML = segueChips(a); });
+  bt.onclick = () => escolherSegue(a, () => { const bx = d.querySelector('#' + pref + 'segBox'); if (bx) bx.innerHTML = segueChips(a); }, d, pref);
 }
-function escolherSegue(a, depois) {
-  const d = $('#dlg3'); d.className = 'lado'; let sel = (a.segue || []).slice(), q = '', sp = Array.isArray(a.segueP) ? a.segueP.slice() : [];
-  const psA = precosDe(a).map((v, i) => [i, v]).filter(x => x[1] > 0);
+function escolherSegue(a, depois, dE, pref) {
+  const d = $('#dlg3'); d.className = 'lado'; let q = '';
+  // preços e nomes como estão AGORA no editor (mesmo antes de guardar: ex.: 1/4 dose acabado de marcar)
+  const campo = id => dE && dE.querySelector('#' + id);
+  const psA = [0, 1, 2, 3, 4].map(i => { const f = pref && campo(pref + 'p' + i); const v = f ? r2(parseFloat(String(f.value).replace(',', '.')) || 0) : precosDe(a)[i]; return [i, v]; }).filter(x => x[1] > 0);
+  const nomeP = i => { const sr = pref && campo(pref + 'r' + i); if (sr && sr.value) return TROCA_ROT[sr.value] || sr.value;
+    if (pref === 'x') { if (i === 1 && campo('xMeia') && campo('xMeia').checked) return '1/2 dose'; if (i === 2 && campo('xQuarto') && campo('xQuarto').checked) return '1/4 dose'; if (i === 0 && psA.length > 1) return (a.rot && a.rot[0] && !ehMeiaRot(a.rot[0]) ? rotPreco(a, 0) : 'Uma dose'); }
+    return rotPreco(a, i); };
+  const mapa = {}; const m0 = segueMapa(a); Object.keys(m0).forEach(k => { mapa[k] = (m0[k] || []).slice(); });
+  const varios = psA.length > 1;
+  let dose = varios ? (psA.find(([i]) => (mapa[i] || []).length) || psA[psA.length - 1])[0] : (psA[0] ? psA[0][0] : 0);
   const todos = S.cat.prod.filter(b => tipoDe(b) === 'art' && !b.off && b.ref !== a.id);
   const pinta = () => {
-    const qq = q.toLowerCase(), ls = todos.filter(b => !qq || nomeBtn(b).toLowerCase().includes(qq) || ((famPorId(b.fam) || {}).nome || '').toLowerCase().includes(qq));
+    const sel = mapa[dose] || [], qq = q.toLowerCase(), ls = todos.filter(b => !qq || nomeBtn(b).toLowerCase().includes(qq) || ((famPorId(b.fam) || {}).nome || '').toLowerCase().includes(qq));
     d.innerHTML = `<h2 style="margin-top:0">➕ Abrir também ao lançar <span style="font-weight:400">${esc(a.nome || '')}</span></h2>
-      <p class="muted" style="margin-top:0">Toque nos artigos que quer ver logo a seguir (ex.: Batata, Salada). Escolhidos: <b>${sel.length}</b></p>
-      ${psA.length > 1 ? `<div class="fld" style="margin-bottom:8px">Abre só quando escolhe <small class="muted">(nenhum marcado = em todos)</small><div class="row" style="flex-wrap:wrap;gap:6px">${psA.map(([i, v]) => `<button class="btn ${sp.includes(i) ? 'pri' : ''}" data-spp="${i}">${sp.includes(i) ? '✔ ' : ''}${esc(rotPreco(a, i))} · ${eur(v)}</button>`).join('')}</div></div>` : ''}
+      ${varios ? `<div class="fld" style="margin-bottom:8px">1.º escolha a dose <small class="muted">(cada dose tem os seus artigos)</small><div class="row" style="flex-wrap:wrap;gap:6px">${psA.map(([i, v]) => { const n = (mapa[i] || []).length; return `<button class="btn ${i === dose ? 'pri' : ''}" data-spp="${i}" style="font-size:17px;padding:10px 16px">${esc(nomeP(i))} · ${eur(v)}${n ? ` <b>(${n})</b>` : ''}</button>`; }).join('')}</div></div>` : ''}
+      <p class="muted" style="margin-top:0">${varios ? '2.º toque' : 'Toque'} nos artigos que aparecem ao escolher <b>${esc(varios ? nomeP(dose) : (a.nome || ''))}</b> (ex.: Batata, Salada). Escolhidos: <b>${sel.length}</b></p>
       <input id="sgq" type="search" placeholder="🔍 Procurar…" value="${esc(q)}" style="width:100%;font-size:17px;margin-bottom:8px">
-      <div style="max-height:50vh;overflow:auto;display:flex;flex-wrap:wrap;gap:6px">${ls.map(b => `<button class="btn ${sel.includes(b.id) ? 'pri' : ''}" data-sp="${b.id}">${sel.includes(b.id) ? '✔ ' : ''}${esc(nomeBtn(b))} <small class="muted">${esc((famPorId(b.fam) || {}).nome || '')}</small></button>`).join('') || '<span class="muted">Nenhum artigo.</span>'}</div>
-      <div class="row barFixa" style="justify-content:space-between"><button class="btn" id="sgl">Limpar</button><button class="btn pri" id="sgok">✔ OK</button></div>`;
+      <div style="max-height:46vh;overflow:auto;display:flex;flex-wrap:wrap;gap:6px">${ls.map(b => `<button class="btn ${sel.includes(b.id) ? 'pri' : ''}" data-sp="${b.id}">${sel.includes(b.id) ? '✔ ' : ''}${esc(nomeBtn(b))} <small class="muted">${esc((famPorId(b.fam) || {}).nome || '')}</small></button>`).join('') || '<span class="muted">Nenhum artigo.</span>'}</div>
+      <div class="row barFixa" style="justify-content:space-between"><button class="btn" id="sgl">Limpar${varios ? ' esta dose' : ''}</button><button class="btn pri" id="sgok">✔ OK</button></div>`;
     const qi = d.querySelector('#sgq'); qi.oninput = () => { q = qi.value; const pos = qi.selectionStart; pinta(); const n = d.querySelector('#sgq'); n.focus(); n.selectionStart = n.selectionEnd = pos; };
-    d.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { const id = b.dataset.sp; sel = sel.includes(id) ? sel.filter(x => x !== id) : sel.concat(id); pinta(); });
-    d.querySelectorAll('[data-spp]').forEach(b => b.onclick = () => { const i = +b.dataset.spp; sp = sp.includes(i) ? sp.filter(x => x !== i) : sp.concat(i); pinta(); });
-    d.querySelector('#sgl').onclick = () => { sel = []; sp = []; pinta(); };
-    d.querySelector('#sgok').onclick = () => { if (sel.length) a.segue = sel; else delete a.segue; if (sel.length && sp.length) a.segueP = sp; else delete a.segueP; d.close(); depois && depois(); };
+    d.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { const id = b.dataset.sp, cur = mapa[dose] || []; mapa[dose] = cur.includes(id) ? cur.filter(x => x !== id) : cur.concat(id); pinta(); });
+    d.querySelectorAll('[data-spp]').forEach(b => b.onclick = () => { dose = +b.dataset.spp; pinta(); });
+    d.querySelector('#sgl').onclick = () => { mapa[dose] = []; pinta(); };
+    d.querySelector('#sgok').onclick = () => {
+      const lim = {}; Object.keys(mapa).forEach(k => { if ((mapa[k] || []).length) lim[k] = mapa[k]; });
+      delete a.segue; delete a.segueP;
+      if (Object.keys(lim).length) a.segueD = lim; else delete a.segueD;
+      d.close(); depois && depois();
+    };
   };
   pinta(); abrirDlg(d);
 }
