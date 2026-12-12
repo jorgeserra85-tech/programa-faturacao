@@ -2663,7 +2663,7 @@ function telaReimp() {
   const lin = (a, b, k, i) => `<div class="row" style="justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #ffffff14"><span>${a}</span><span class="row" style="gap:10px;align-items:center"><b>${b}</b>${bt(k, i)}</span></div>`;
   const vOk = D.vendas.filter(v => !v.anulada), tot = r2(vOk.reduce((s, v) => s + v.total, 0));
   const sec = (t, h) => `<div class="card" style="padding:12px"><h3 style="margin:0 0 6px">${t}</h3>${h}</div>`, vaz = t => `<p class="muted" style="margin:4px 0">${t}</p>`;
-  return `<div class="pag"><div class="wrap"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px"><h2 style="margin:0">🖨️ Reimprimir documentos</h2><button class="btn" id="rRef">↻ Atualizar</button></div>
+  return `<div class="pag"><div class="wrap"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px"><h2 style="margin:0">🖨️ Reimprimir documentos</h2><span class="row" style="gap:8px"><button class="btn" id="rRef">↻ Atualizar</button><button class="btn" id="rFechar" style="background:#c62828;border-color:#c62828;color:#fff;font-weight:900">✕ Fechar</button></span></div>
   <div class="card" style="padding:10px"><label class="fld">Dia<input type="date" id="rDia" value="${V.rDia || hojeISO()}" max="${diaCal()}"></label></div>
   ${V.rCarrega ? vaz('A carregar…') : `
   ${sec('🔓 Abertura de caixa', ab.length ? ab.map((e, i) => lin(hhmm(e.t) + ' · ' + esc(e.quem || ''), '', 'ab', i)).join('') : vaz('Sem abertura guardada neste dia.'))}
@@ -2674,6 +2674,7 @@ function telaReimp() {
 function ligarReimp() {
   const g = id => document.getElementById(id);
   if (g('rRef')) g('rRef').onclick = () => { V.rDados = null; render(); };
+  if (g('rFechar')) g('rFechar').onclick = () => { V.tela = 'back'; render(); };
   if (g('rDia')) g('rDia').onchange = e => { V.rDia = e.target.value || hojeISO(); V.rDados = null; render(); };
   document.querySelectorAll('[data-rp]').forEach(b => b.onclick = () => {
     const D = V.rDados; if (!D) return; const k = b.dataset.rp, i = +b.dataset.ri, ab = D.docs.filter(e => e.docT === 'abertura'), fc = D.docs.filter(e => e.docT === 'fecho');
@@ -2681,7 +2682,7 @@ function ligarReimp() {
     if (k === 'ab' && ab[i]) { impF(ab[i].doc); registo('pedido', 'Reimprimiu a abertura de caixa de ' + dataPT(V.rDia)); }
     else if (k === 'fc' && fc[i]) { impF(fc[i].doc); registo('pedido', 'Reimprimiu o fecho do dia ' + dataPT(V.rDia)); }
     else if (k === 'fr') { impF(txtFecho(true, D.vendas, V.rDia)); registo('pedido', 'Reimprimiu o resumo do dia ' + dataPT(V.rDia)); }
-    else if (k === 'v' && D.vendas[i]) { const v = D.vendas[i]; imprimir(txtTalao(v, 'segunda'), docCfg('talao').imp || 'caixa'); registo('pedido', 'Reimprimiu o talão n.º ' + v.num + ' de ' + dataPT(V.rDia)); }
+    else if (k === 'v' && D.vendas[i]) { const v = D.vendas[i]; imprimir(txtTalao(v, 'talao'), docCfg('talao').imp || 'caixa'); registo('pedido', 'Reimprimiu o talão n.º ' + v.num + ' de ' + dataPT(V.rDia)); }
     else return;
     toast('🖨️ Enviado para a impressora.');
   });
@@ -3700,7 +3701,7 @@ function txtFecho(previa, lista, diaX) {
   L(ctr('Conservatoria:' + (lj.conservatoria || ''))); L(ctr('Matricula:' + (lj.matricula || ''))); L(ctr('Cap.social:' + (lj.capital || '0')));
   L(ctr('N.contribuinte:' + (lj.nif || ''))); L(''); L('');
   dots(); L('Fecho de dia : Servico de mesas'); dots();
-  L('Data : ' + dt(diaReal(agora.getTime())) + '  ' + hhmm(agora.getTime())); L(lista ? 'Dia: ' + dt(dX) + ' (reimpressao)' : 'Numero:' + nF);
+  const tD = lista ? (vs.length ? vs[vs.length - 1].t : agora.getTime()) : agora.getTime(); L('Data : ' + (lista ? dt(dX) : dt(diaReal(tD))) + '  ' + hhmm(tD)); if (!lista) L('Numero:' + nF);
   dots(); L(lin('Entradas      :', mil(tot))); L(lin('Fundo maneio  :', mil(0)));
   dots(); L(lin('Subtotal', mil(tot)));
   dots(); L(lin('Saldo         :', mil(tot)));
