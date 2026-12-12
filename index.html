@@ -187,6 +187,7 @@ body.tPagto .top .sairF{display:none}
 .dvL{display:flex;flex-direction:column;gap:8px;overflow:auto}
 .dvR{display:grid;grid-template-columns:60px minmax(0,1fr) auto auto;gap:10px;align-items:center;background:#2b313a;border-radius:12px;padding:10px 14px}
 .dvR .v{font:700 26px 'Bricolage Grotesque',serif;color:#fff;text-align:right}
+.dvN{display:flex;flex-direction:column;min-width:0}.dvN b{font-size:19px;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dvR.pago{opacity:.55}
 .dvR.fixo .v{color:#ffc68a}
 @media (max-width:900px){.pgS{grid-template-columns:minmax(0,1fr) 50px minmax(0,1fr)}.pgP .ln{grid-template-columns:30px 1fr auto;padding:8px}}
@@ -358,6 +359,8 @@ body.tPainel .top .sairF{display:none}
 /* ---------- login do funcionário ---------- */
 .login{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;background:radial-gradient(circle at 50% 30%,#2a323d,#14181d)}
 .login img{height:44px}
+.lgHora{text-align:center;color:#fff;line-height:1}.lgHora b{display:block;font:800 min(120px,15vh)/1 'Bricolage Grotesque',sans-serif;letter-spacing:2px}.lgHora span{display:block;font-size:min(24px,3.2vh);color:#cfd6e0;font-weight:700;margin-top:4px}
+@media (max-width:600px){.lgHora b{font-size:56px}.lgHora span{font-size:16px}}
 .login .cx{width:min(380px,100%)}
 .login .kv{letter-spacing:10px;text-align:center}
 .login .kp button{height:70px;font-size:28px}
@@ -366,7 +369,7 @@ body.tPainel .top .sairF{display:none}
 .login .wtH button{background:none;border:0;color:#fff;font-size:30px;line-height:1;padding:0 4px}
 .login .wtk .kv{margin:0;border-radius:0;background:#2c3036;min-height:56px}
 .login .wtKp{display:grid;grid-template-columns:repeat(3,1fr);background:#5a6068}
-.login .wtKp button{background:none;border:0;color:#fff;font:700 40px "Bricolage Grotesque",serif;height:88px}
+.login .wtKp button{background:none;border:0;color:#fff;font:700 40px "Bricolage Grotesque",serif;height:min(88px,9.5vh)}
 .login .wtKp button:active{background:#6d747d}
 .login .wtKp .wtOk{font-size:42px}.login .wtKp .wtBs{font-size:30px;opacity:.75}
 .login.erro .kv{animation:abana .35s}
@@ -1359,13 +1362,16 @@ async function abrirPagto(mid) { if (!(await exige('parcial'))) return; const m 
 function totalLinhas(m, ls) { const s_ = ls.reduce((t, l) => t + l.qtd * l.preco, 0); return r2(m.desc && m.desc.tipo === '%' ? s_ * (1 - m.desc.v / 100) : s_); }
 // valores de cada parte numa divisão por número de refeições (as fixas ficam, as outras repartem o resto)
 function partesDiv(m) {
-  const d = m.div, tot = totalM(m), pagos = d.pagos || {}, fix = d.fix || {};
+  const d = m.div, tot = totalM(m), pagos = d.pagos || {}, fix = d.fix || {}, pes = d.pes || {}, w = i => pes[i] || 1;
   const vals = new Array(d.n).fill(0);
   let resto = tot; const livres = [];
   for (let i = 0; i < d.n; i++) { if (pagos[i]) { vals[i] = pagos[i].v; resto -= pagos[i].v; } else if (fix[i] != null) { vals[i] = fix[i]; resto -= fix[i]; } else livres.push(i); }
   resto = r2(resto);
-  if (livres.length) { const cada = Math.floor(resto / livres.length * 100) / 100; livres.forEach((i, k) => { vals[i] = k === livres.length - 1 ? r2(resto - cada * (livres.length - 1)) : cada; }); }
+  if (livres.length) { const W = livres.reduce((t, i) => t + w(i), 0); let dado = 0; livres.forEach((i, k) => { if (k === livres.length - 1) vals[i] = r2(resto - dado); else { vals[i] = Math.floor(resto * w(i) / W * 100) / 100; dado = r2(dado + vals[i]); } }); }
   return {vals, tot, resto};
+}
+// número total de pessoas de uma divisão (uma conta pode pagar por 2 ou mais pessoas)
+function pessoasDiv(d) { let t = 0; for (let i = 0; i < d.n; i++) t += (d.pes || {})[i] || 1; return t;
 }
 // uma parte em valor vira uma "conta" com os artigos na proporção certa (para o IVA e os relatórios)
 function parteComoConta(real, i) {
@@ -1383,9 +1389,9 @@ function telaPagto() {
   if (m.div) {
     const {vals, resto} = partesDiv(m), pagos = m.div.pagos || {}, fix = m.div.fix || {}, porPagar = r2(tot - Object.values(pagos).reduce((t, x) => t + x.v, 0));
     return `<div class="pgW"><div class="pgTop"><button class="btn" data-pg="manual">✎ Seleção manual</button>${Object.keys(pagos).length ? '' : '<button class="btn red" data-pg="semDiv">✖ Cancelar divisão</button>'}
-      ${'<button class="tb sairF pgSair" data-pg="sair" title="Voltar às mesas">🚪<span class="tl"> SAIR</span></button>'}<div class="tot"><div class="muted">${esc(nomeMesa(V.mesa))} · TOTAL</div><b>${eur(tot)}</b><div class="muted">Por pessoa ${eur(tot / m.div.n)} · falta pagar <b style="font-size:16px;color:#ffc68a">${eur(porPagar)}</b></div></div></div>
+      ${'<button class="tb sairF pgSair" data-pg="sair" title="Voltar às mesas">🚪<span class="tl"> SAIR</span></button>'}<div class="tot"><div class="muted">${esc(nomeMesa(V.mesa))} · TOTAL</div><b>${eur(tot)}</b><div class="muted">${pessoasDiv(m.div)} pessoas · por pessoa ${eur(tot / pessoasDiv(m.div))} · falta pagar <b style="font-size:16px;color:#ffc68a">${eur(porPagar)}</b></div></div></div>
       <div class="sec" style="margin:4px 0 0">Contas 1 a ${m.div.n}${resto < -0.004 ? ' <span class="pill warn">os valores fixos passam o total</span>' : ''}</div>
-      <div class="dvL">${vals.map((v, i) => `<div class="dvR ${pagos[i] ? 'pago' : ''} ${fix[i] != null && !pagos[i] ? 'fixo' : ''}"><b style="font-size:20px">${i + 1}</b><span class="muted">${pagos[i] ? '✓ pago' : fix[i] != null ? 'valor fixo' : 'parte igual'}</span><span class="v">${eur(v)}</span>${pagos[i] ? '<span></span>' : `<div class="row"><button class="btn" data-dvv="${i}">✎ Valor</button><button class="btn ok" data-dvp="${i}">💶 Pagar</button></div>`}</div>`).join('')}</div></div>`;
+      <div class="dvL">${vals.map((v, i) => `<div class="dvR ${pagos[i] ? 'pago' : ''} ${fix[i] != null && !pagos[i] ? 'fixo' : ''}"><b style="font-size:20px">${i + 1}</b><span class="dvN">${(m.div.nomes || {})[i] ? `<b>${esc(m.div.nomes[i])}</b>` : ''}<span class="muted">${pagos[i] ? '✓ pago' : fix[i] != null ? 'valor fixo' : 'parte igual'}${((m.div.pes || {})[i] || 1) > 1 ? ` · <b style="color:#8fd3ff">${m.div.pes[i]} pessoas</b>` : ''}</span></span><span class="v">${eur(v)}</span>${pagos[i] ? `<div class="row"><button class="btn" data-dvn="${i}">👤 Nome</button></div>` : `<div class="row"><button class="btn" data-dvn="${i}">👤 Nome</button><button class="btn" data-dvw="${i}">👥 Pessoas</button><button class="btn" data-dvv="${i}">✎ Valor</button><button class="btn ok" data-dvp="${i}">💶 Pagar</button></div>`}</div>`).join('')}</div></div>`;
   }
   const k = Math.min(Math.max(V.pgK || 2, 2), 8);
   const esq = linhasConta(m, 1), dir = linhasConta(m, k);
@@ -1427,6 +1433,16 @@ function ligarPagto() {
   document.querySelectorAll('[data-pl]').forEach(b => b.onclick = () => { const l = m.linhas.find(x => x.id === b.dataset.pl); if (!l) return; if (b.dataset.lado === 'e') moverUnidade(m, l, k, V.pgF || 1); else moverUnidade(m, l, 1, 99999); Dados.guardarMesa(V.mesa); render(); });
   const pagaC = (c, sd) => { const ls = linhasConta(m, c); if (ls.length) pagar(V.mesa, ls.map(l => ({id: l.id, qtd: l.qtd})), nContas(m) > 1 ? c : 0, {semDetalhe: sd}); };
   document.querySelectorAll('[data-dvp]').forEach(b => b.onclick = () => pagar(V.mesa, null, 0, {parte: +b.dataset.dvp, semDetalhe: true}));
+  document.querySelectorAll('[data-dvn]').forEach(b => b.onclick = async () => { const i = +b.dataset.dvn; m.div.nomes = m.div.nomes || {}; const t = await pedirTexto('Nome de quem paga a conta ' + (i + 1), m.div.nomes[i] || '', 30); if (t == null) return; if (t.trim()) m.div.nomes[i] = t.trim(); else delete m.div.nomes[i]; if (m.div.pagos && m.div.pagos[i]) m.div.pagos[i].nome = t.trim(); Dados.guardarMesa(V.mesa); render(); });
+  document.querySelectorAll('[data-dvw]').forEach(b => b.onclick = async () => {
+    const i = +b.dataset.dvw, d = m.div; d.pes = d.pes || {}; const antes = d.pes[i] || 1;
+    const k = await pedirNumero({titulo: 'Quantas pessoas paga a conta ' + (i + 1) + '?', decimal: false, info: 'Ex.: dividir por 7 e um paga por 2 → escreva 2. As contas livres do fim são tiradas para o total de pessoas ficar igual.'});
+    if (k == null || k < 1) return; const kk = Math.min(20, Math.round(k)); if (kk > 1) d.pes[i] = kk; else delete d.pes[i];
+    let dif = kk - antes; const livre = j => j !== i && !(d.pagos || {})[j] && (d.fix || {})[j] == null && !(d.nomes || {})[j] && !(d.pes || {})[j];
+    while (dif > 0 && d.n > 2 && livre(d.n - 1)) { d.n--; dif--; }
+    if (dif < 0) d.n = Math.min(20, d.n - dif);
+    if (dif > 0) toast('Não há contas livres no fim para tirar: o total passa a ' + pessoasDiv(d) + ' pessoas.', 4500);
+    Dados.guardarMesa(V.mesa); render(); });
   document.querySelectorAll('[data-dvv]').forEach(b => b.onclick = async () => { const i = +b.dataset.dvv, v = await pedirNumero({titulo: 'Valor da conta ' + (i + 1), sufixo: '€', info: 'As outras contas repartem o resto.'}); if (v == null) return; m.div.fix = m.div.fix || {}; if (v > 0) m.div.fix[i] = r2(v); else delete m.div.fix[i]; Dados.guardarMesa(V.mesa); render(); });
   document.querySelectorAll('[data-pg]').forEach(b => b.onclick = async () => {
     const a = b.dataset.pg;
@@ -1599,8 +1615,10 @@ function restaurarFunc() {
   if (f) { V.func = {id: f.id, nome: f.nome}; return true; }
   return false;
 }
+function horaGrande() { const d = new Date(), dia = d.toLocaleDateString('pt-PT', {weekday: 'long', day: 'numeric', month: 'long'}); return '<b>' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + '</b><span>' + dia.charAt(0).toUpperCase() + dia.slice(1) + '</span>'; }
+let lgRelogio = null;
 function telaLogin() {
-  return `<div class="login" id="lg"><img src="logo-v3-escuro.png" alt="" onerror="this.remove()"><div class="cx wtk">
+  return `<div class="login" id="lg"><div class="lgHora" id="lgHora">${horaGrande()}</div><img src="logo-v3-escuro.png" alt="" onerror="this.remove()"><div class="cx wtk">
   <div class="wtH"><span>INDIQUE PASSWORD</span><button data-lk="C" title="Limpar">✕</button></div>
   ${caixaAberta() ? '' : '<div class="lgFech">🔒 CAIXA FECHADA<small>Abra a caixa no Backoffice</small></div>'}
   <div class="kv" id="lgv">&nbsp;</div>
@@ -1609,6 +1627,7 @@ function telaLogin() {
   </div></div>`;
 }
 function ligarLogin() {
+  clearInterval(lgRelogio); lgRelogio = setInterval(() => { const h = document.getElementById('lgHora'); if (!h) { clearInterval(lgRelogio); return; } h.innerHTML = horaGrande(); }, 5000);
   let cod = '';
   const vis = () => { $('#lgv').innerHTML = cod ? '•'.repeat(cod.length) : '&nbsp;'; };
   const tenta = async () => {
@@ -2921,11 +2940,11 @@ async function fecharTodasDinheiro() {
 async function fecharVenda(mid, m, st, ent, troco, sel, contaN, opts = {}) {
   const sub = subtotal(m), dv = descontoV(m), tot = r2(sub - dv), agora = Date.now();
   const id = uid();
-  const v = {id, num: 0, dia: hojeISO(), t: agora, mesa: mid, mesaNome: nomeMesa(mid) + (contaN ? ' - Conta ' + contaN : '') + (opts.parte != null ? ' - Parte ' + (opts.parte + 1) + '/' + ((mesa(mid) || {}).div || {}).n : ''), conta: contaN || 0, parcial: !!sel || opts.parte != null, semDetalhe: !!opts.semDetalhe, linhas: m.linhas.map(l => ({pid: l.pid, fam: l.fam, nome: l.nome, qtd: l.qtd, preco: l.preco, iva: l.iva, un: l.un, nota: l.nota || ''})),
+  const v = {id, num: 0, dia: hojeISO(), t: agora, mesa: mid, mesaNome: nomeMesa(mid) + (contaN ? ' - Conta ' + contaN : '') + (opts.parte != null ? ' - Parte ' + (opts.parte + 1) + '/' + ((mesa(mid) || {}).div || {}).n + ((((mesa(mid) || {}).div || {}).nomes || {})[opts.parte] ? ' - ' + mesa(mid).div.nomes[opts.parte] : '') : ''), conta: contaN || 0, parcial: !!sel || opts.parte != null, semDetalhe: !!opts.semDetalhe, linhas: m.linhas.map(l => ({pid: l.pid, fam: l.fam, nome: l.nome, qtd: l.qtd, preco: l.preco, iva: l.iva, un: l.un, nota: l.nota || ''})),
     sub, desc: dv, total: tot, ivas: resumoIva(m.linhas, dv, sub), pag: {m: st.m, entregue: st.m === 'dinheiro' ? (ent || tot) : tot, troco}, nif: st.nif || '', nomeCli: st.nome || '', op: opAtual(), aberta: m.t0 || agora, anulada: false};
   if (opts.parte != null) {
     const real = mesa(mid);
-    if (real && real.div) { real.div.pagos = real.div.pagos || {}; real.div.pagos[opts.parte] = {v: tot, id}; if (Object.keys(real.div.pagos).length >= real.div.n) delete S.mesas[mid]; }
+    if (real && real.div) { real.div.pagos = real.div.pagos || {}; real.div.pagos[opts.parte] = {v: tot, id, nome: (real.div.nomes || {})[opts.parte] || ''}; if (Object.keys(real.div.pagos).length >= real.div.n) delete S.mesas[mid]; }
   } else if (sel) {
     const real = mesa(mid);
     if (real) { sel.forEach(s => { const l = real.linhas.find(x => x.id === s.id); if (!l) return; l.qtd = r2(l.qtd - s.qtd); l.env = Math.min(l.env || 0, l.qtd); }); real.linhas = real.linhas.filter(l => l.qtd > 0.0001); if (!real.linhas.length) delete S.mesas[mid]; }
