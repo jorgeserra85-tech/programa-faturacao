@@ -675,7 +675,10 @@ const n2 = v => r2(v).toFixed(2).replace('.', ',');
 const nq = v => (Math.round(v * 1000) / 1000).toString().replace('.', ',');
 const norm = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 // dia de trabalho: as vendas até às 05:00 contam para o dia anterior (o fecho feito depois da meia-noite apanha a noite toda)
-const hojeISO = (d = new Date(Date.now() - 5 * 3600000)) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const diaCal = (d = new Date(Date.now() - 5 * 3600000)) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+// dia de trabalho: com a caixa aberta é o dia em que foi aberta (mesmo depois da meia-noite) até se fazer o fecho
+function diaTrab() { try { const c = (S.est || {caixa: S.cat && S.cat.caixa}).caixa; if (c && c.aberta !== false && c.dia) return c.dia; } catch (e) {} return diaCal(); }
+const hojeISO = d => d ? diaCal(d) : diaTrab();
 const hhmm = t => new Date(t).toLocaleTimeString('pt-PT', {hour: '2-digit', minute: '2-digit'});
 const dataPT = iso => { const [y, m, d] = iso.split('-'); return d + '/' + m + '/' + y; };
 const ls = {
@@ -1060,7 +1063,7 @@ async function ligarNuvem() {
     if (mudouCat && docs.has('cat')) copiaDiaria(docs.get('cat'));
     if (mudouCat && docs.has('cat') && !V.arrastar && !V.ecSujo) { S.cat = Object.assign(catalogoInicialLeve(), docs.get('cat')); if (migrarCat()) { Dados.guardarCat(); setTimeout(() => toast('✔ Artigos atualizados para a lista nova.', 4000), 300); } }
     if (docs.has('num')) S.num = Math.max(S.num, docs.get('num').n || 0);
-    if (docs.has('estado')) { S.est = docs.get('estado'); ls.set('cxi_est', S.est); }
+    if (docs.has('estado')) { S.est = docs.get('estado'); ls.set('cxi_est', S.est); if (S.dia && S.dia !== hojeISO() && !V.diaFixo && V.tela !== 'vendas') setTimeout(() => Dados.verVendas(hojeISO()), 0); }
     S.locks = docs.get('locks') || {};
     // só o "batimento" dos bloqueios (de 30 em 30 s) não precisa de redesenhar o ecrã
     const sigL = Object.entries(S.locks).filter(([, v]) => v && v.dev).map(([k, v]) => k + ':' + v.dev).sort().join('|');
@@ -1449,8 +1452,11 @@ const mesasAbertas = () => Object.entries(S.mesas).filter(([, m]) => m && m.linh
 async function abrirCaixa() {
   if (caixaAberta()) return true;
   if (V.modo !== 'back' && !(await exige('fecho'))) return false;
-  S.est = {...estCx(), caixa: {aberta: true, dia: hojeISO(), t: Date.now(), op: opAtual() || ''}};
-  Dados.guardarEst(); registo('caixa', 'Abriu a caixa (' + dataPT(hojeISO()) + ')'); render(); toast('🔓 Caixa aberta. Bom serviço!'); return true;
+  const dA = diaCal(), tA = Date.now(), txA = txtAbertura(tA);
+  S.est = {...estCx(), caixa: {aberta: true, dia: dA, t: tA, op: opAtual() || ''}};
+  if (S.dia !== dA && !V.diaFixo) Dados.verVendas(dA);
+  imprimirDocumento('fecho', txA);
+  Dados.guardarEst(); registo('caixa', 'Abriu a caixa (' + dataPT(dA) + ')', {doc: txA, docT: 'abertura'}); render(); toast('🔓 Caixa aberta. Bom serviço!'); return true;
 }
 // fecho do dia: só com todas as mesas fechadas. Imprime o talão e fecha a caixa.
 async function fecharDia() {
@@ -1467,8 +1473,9 @@ async function fecharDia() {
   if (!caixaAberta()) { toast('A caixa já está fechada. O fecho já foi feito.'); return; }
   if (!(await confirmar('Fechar o dia?', 'Imprime o fecho de caixa e fecha a caixa. Para trabalhar outra vez é preciso "Abrir caixa".', 'Fechar o dia'))) return;
   if (S.dia !== hojeISO()) { V.diaFixo = false; await Dados.verVendas(hojeISO()); }
-  registo('fecho', 'Fechou o dia (fecho de caixa)');
-  imprimirDocumento('fecho', txtFecho());
+  const txF = txtFecho();
+  registo('fecho', 'Fechou o dia (fecho de caixa)', {doc: txF, docT: 'fecho'});
+  imprimirDocumento('fecho', txF);
   S.est = {caixa: {aberta: false, dia: hojeISO(), t: Date.now(), op: opAtual() || ''},
     ultFecho: {dia: hojeISO(), t: Date.now()}};   // a partir daqui os valores do painel recomeçam do 0
   Dados.guardarEst(); Dados.guardarCat(); render(); toast('🔒 Dia fechado. Caixa fechada. Os valores voltam a 0.');
@@ -1576,6 +1583,7 @@ function telaBack() {
    ${t('sala', '🪑', 'Sala e mesas', 'Planta das mesas e setores.')}
    ${t('bot', '🔘', 'Botões laterais', 'O que aparece na barra do ecrã das mesas.')}
    ${t('func', '👥', 'Funcionários', 'Nome e password de cada funcionário; sair ou manter depois de registar.')}
+   ${t('reimp', '🖨️', 'Reimprimir documentos', 'Aberturas, fechos do dia e talões de qualquer dia, mesmo já fechado.')}
    ${t('hist', '🕑', 'Histórico de operações', 'Quem fez o quê e quando: pedidos, apagados, descontos, pagamentos, anulações…')}
    ${t('fila', '🧾', 'Talões pendentes', 'Talões à espera de imprimir no PC da caixa — cancelar ou eliminar.')}
    ${t('def', '🔧', 'Definições', 'Dados da loja, impressão, PIN e cópias de segurança.')}
@@ -1728,7 +1736,7 @@ function render() {
   document.body.classList.toggle('tBack', V.modo === 'back');
   document.body.classList.toggle('tPagto', V.tela === 'pagto');
   document.body.classList.toggle('tPainel', V.tela === 'painel');
-  if (V.modo !== 'back' && V.tela === 'hist') V.tela = 'mesas';
+  if (V.modo !== 'back' && (V.tela === 'hist' || V.tela === 'reimp')) V.tela = 'mesas';
   // guarda onde estava o scroll (lista de artigos, conta, página) para não saltar para cima ao tocar num artigo
   const chave = [V.tela, V.fam, V.pasta, V.mesa, V.pesq].join('|'), sc = [];
   if (chave === render.chave) {
@@ -1737,9 +1745,10 @@ function render() {
   }
   const winY = chave === render.chave ? (window.scrollY || 0) : 0;
   render.chave = chave;
-  app.innerHTML = topo(tl) + ({mesas: telaMesas, venda: telaVenda, vendas: telaVendas, gestao: telaGestao, back: telaBack, pagto: telaPagto, hist: telaHist, painel: telaPainel, editar: telaEditar}[V.tela] || telaMesas)();
+  app.innerHTML = topo(tl) + ({mesas: telaMesas, venda: telaVenda, vendas: telaVendas, gestao: telaGestao, back: telaBack, pagto: telaPagto, hist: telaHist, reimp: telaReimp, painel: telaPainel, editar: telaEditar}[V.tela] || telaMesas)();
   ligar();
   if (V.tela === 'hist') ligarHist();
+  if (V.tela === 'reimp') ligarReimp();
   if (V.tela === 'painel') ligarPainel();
   if (V.tela === 'editar') ligarEditar();
   ouvirFilaPend(V.tela === 'gestao' && V.gTab === 'def'); pintarFilaPend();
@@ -1924,6 +1933,7 @@ function ligar() {
     else if (k === 'editar') { V.pasta = null; V.tela = 'editar'; render(); }
     else if (k === 'sair') sairBack(false);
     else if (k === 'hist') { V.hLista = null; V.hDia = hojeISO(); V.tela = 'hist'; render(); }
+    else if (k === 'reimp') { V.rDados = null; V.rDia = V.rDia || hojeISO(); V.tela = 'reimp'; render(); }
     else if (k === 'fila') { V.gTab = 'def'; irPara('gestao').then(() => setTimeout(() => { const c = document.getElementById('filaPend'); if (c) c.scrollIntoView({block: 'center'}); }, 60)); }
     else { V.gTab = k; irPara('gestao'); }
   });
@@ -2616,7 +2626,7 @@ function telaHist() {
   const vis = lst.filter(e => (!V.hQuem || e.quem === V.hQuem) && (!V.hTipo || e.acao === V.hTipo) && (!q || norm(e.txt + ' ' + e.quem + ' ' + (e.mesa || '')).includes(q)));
   const lin = vis.map(e => { const h = HIST[e.acao] || ['•', e.acao]; return `<div class="hl"><span class="hh">${hhmm(e.t)}</span><span class="hi" title="${esc(h[1])}">${h[0]}</span><span class="hb"><b>${esc(h[1])}</b>${e.mesa ? ' · ' + esc(e.mesa) : ''}<small>${esc(e.txt)}</small></span><span class="hq">${esc(e.quem)}${e.aut ? `<small>autorizado por ${esc(e.aut)}</small>` : ''}${e.ap ? `<small>${esc(e.ap)}</small>` : ''}</span></div>`; }).join('');
   return `<div class="pag"><div class="wrap"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px"><h2 style="margin:0">🕑 Histórico de operações</h2><button class="btn" id="hRef">↻ Atualizar</button></div>
-  <div class="card" style="padding:10px"><div class="hf"><label class="fld">Dia<input type="date" id="hDia" value="${V.hDia || hojeISO()}" max="${hojeISO()}"></label>
+  <div class="card" style="padding:10px"><div class="hf"><label class="fld">Dia<input type="date" id="hDia" value="${V.hDia || hojeISO()}" max="${diaCal()}"></label>
   <label class="fld">Funcionário<select id="hQuem"><option value="">Todos</option>${quem.map(n => `<option ${V.hQuem === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
   <label class="fld">Operação<select id="hTipo"><option value="">Todas</option>${Object.entries(HIST).map(([k, v]) => `<option value="${k}" ${V.hTipo === k ? 'selected' : ''}>${v[0]} ${esc(v[1])}</option>`).join('')}</select></label>
   <label class="fld">Procurar<input id="hPesq" value="${esc(V.hPesq || '')}" placeholder="mesa, artigo…"></label></div></div>
@@ -2630,6 +2640,51 @@ function ligarHist() {
   if (g('hQuem')) g('hQuem').onchange = e => { V.hQuem = e.target.value; render(); };
   if (g('hTipo')) g('hTipo').onchange = e => { V.hTipo = e.target.value; render(); };
   if (g('hPesq')) g('hPesq').oninput = e => { V.hPesq = e.target.value; clearTimeout(V.hT); V.hT = setTimeout(() => { render(); const i = g('hPesq'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 300); };
+}
+// ---------- reimprimir documentos (aberturas, fechos do dia e talões de qualquer dia) ----------
+async function carregarReimp() {
+  const dia = V.rDia || hojeISO(); V.rCarrega = true;
+  let hs = ls.get('cxi_hist', []).filter(e => e.hd === dia), vs = ls.get('cxi_vendas', []).filter(v => v.dia === dia);
+  if (S.modo === 'nuvem') {
+    try {
+      const [a, b] = await Promise.all([F.getDocs(F.query(F.collection(FS, 'cxv'), F.where('hd', '==', dia))), F.getDocs(F.query(F.collection(FS, 'cxv'), F.where('dia', '==', dia)))]);
+      const mh = new Map(a.docs.map(d => [d.id, d.data()])); hs.forEach(e => { if (!mh.has(e.id)) mh.set(e.id, e); }); hs = [...mh.values()];
+      const mv = new Map(b.docs.map(d => [d.id, d.data()])); vs.forEach(v => { if (!mv.has(v.id)) mv.set(v.id, v); }); vs = [...mv.values()];
+    } catch (e) { erroNuvem(e); }
+  }
+  if (V.rDia !== dia) return;
+  V.rDados = {docs: hs.filter(e => e.doc).sort((x, y) => x.t - y.t), vendas: vs.filter(v => !v.tipo).sort((x, y) => x.t - y.t)};
+  V.rCarrega = false; if (V.tela === 'reimp') render();
+}
+function telaReimp() {
+  if (!V.rDados && !V.rCarrega) setTimeout(carregarReimp, 0);
+  const D = V.rDados || {docs: [], vendas: []}, ab = D.docs.filter(e => e.docT === 'abertura'), fc = D.docs.filter(e => e.docT === 'fecho');
+  const bt = (k, i) => `<button class="btn" data-rp="${k}" data-ri="${i}" style="font-size:16px;padding:8px 14px">🖨️ Imprimir</button>`;
+  const lin = (a, b, k, i) => `<div class="row" style="justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #ffffff14"><span>${a}</span><span class="row" style="gap:10px;align-items:center"><b>${b}</b>${bt(k, i)}</span></div>`;
+  const vOk = D.vendas.filter(v => !v.anulada), tot = r2(vOk.reduce((s, v) => s + v.total, 0));
+  const sec = (t, h) => `<div class="card" style="padding:12px"><h3 style="margin:0 0 6px">${t}</h3>${h}</div>`, vaz = t => `<p class="muted" style="margin:4px 0">${t}</p>`;
+  return `<div class="pag"><div class="wrap"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px"><h2 style="margin:0">🖨️ Reimprimir documentos</h2><button class="btn" id="rRef">↻ Atualizar</button></div>
+  <div class="card" style="padding:10px"><label class="fld">Dia<input type="date" id="rDia" value="${V.rDia || hojeISO()}" max="${diaCal()}"></label></div>
+  ${V.rCarrega ? vaz('A carregar…') : `
+  ${sec('🔓 Abertura de caixa', ab.length ? ab.map((e, i) => lin(hhmm(e.t) + ' · ' + esc(e.quem || ''), '', 'ab', i)).join('') : vaz('Sem abertura guardada neste dia.'))}
+  ${sec('🔒 Fecho do dia', (fc.length ? fc.map((e, i) => lin('Fecho das ' + hhmm(e.t) + ' · ' + esc(e.quem || ''), '', 'fc', i)).join('') : vaz('Sem fecho guardado neste dia (os fechos ficam guardados a partir desta versão).')) + (vOk.length ? lin('Resumo do dia inteiro (feito agora a partir das vendas)', eur(tot), 'fr', 0) : ''))}
+  ${sec('🧾 Talões / contas pagas (' + D.vendas.length + ')', D.vendas.length ? D.vendas.map((v, i) => lin('N.º ' + (v.num || '-') + ' · ' + esc(v.mesaNome || nomeMesa(v.mesa) || '') + ' · ' + hhmm(v.t) + (v.anulada ? ' · <span style="color:#ff6b6b">ANULADO</span>' : ''), eur(v.total), 'v', i)).join('') : vaz('Sem talões neste dia.'))}`}
+  </div></div>`;
+}
+function ligarReimp() {
+  const g = id => document.getElementById(id);
+  if (g('rRef')) g('rRef').onclick = () => { V.rDados = null; render(); };
+  if (g('rDia')) g('rDia').onchange = e => { V.rDia = e.target.value || hojeISO(); V.rDados = null; render(); };
+  document.querySelectorAll('[data-rp]').forEach(b => b.onclick = () => {
+    const D = V.rDados; if (!D) return; const k = b.dataset.rp, i = +b.dataset.ri, ab = D.docs.filter(e => e.docT === 'abertura'), fc = D.docs.filter(e => e.docT === 'fecho');
+    const impF = t => imprimir(t, docCfg('fecho').imp || 'caixa');
+    if (k === 'ab' && ab[i]) { impF(ab[i].doc); registo('pedido', 'Reimprimiu a abertura de caixa de ' + dataPT(V.rDia)); }
+    else if (k === 'fc' && fc[i]) { impF(fc[i].doc); registo('pedido', 'Reimprimiu o fecho do dia ' + dataPT(V.rDia)); }
+    else if (k === 'fr') { impF(txtFecho(true, D.vendas, V.rDia)); registo('pedido', 'Reimprimiu o resumo do dia ' + dataPT(V.rDia)); }
+    else if (k === 'v' && D.vendas[i]) { const v = D.vendas[i]; imprimir(txtTalao(v, 'segunda'), docCfg('talao').imp || 'caixa'); registo('pedido', 'Reimprimiu o talão n.º ' + v.num + ' de ' + dataPT(V.rDia)); }
+    else return;
+    toast('🖨️ Enviado para a impressora.');
+  });
 }
 // ---------- talões pendentes na fila (ainda não impressos pelo PC da caixa) ----------
 let filaPendUnsub = null; S.filaPend = [];
@@ -3621,7 +3676,14 @@ function telaEspeciais() {
   pinta(); abrirDlg(d);
 }
 // Talão do fecho de caixa (igual ao do Wintouch)
-function txtFecho(previa) {
+// talão de abertura de caixa (igual ao do Wintouch)
+function txtAbertura(t) {
+  const C = COLS(), P = '\x02', d = new Date(t || Date.now()), dots = '.'.repeat(C);
+  const lin = (a, v) => a + ' '.repeat(Math.max(1, C - a.length - v.length)) + v;
+  const dt = String(d.getDate()).padStart(2, '0') + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + d.getFullYear();
+  return [dots, 'Abertura de caixa Servico de mesas', dots, 'Data : ' + dt + '  ' + hhmm(d.getTime()), '', lin('Fundo maneio :', '0,00'), dots, '', '', ''].map(x => P + x).join('\n');
+}
+function txtFecho(previa, lista, diaX) {
   const C = COLS(), P = '\x02', out = [], L = t => out.push(P + t), A = t => ascii(String(t));
   const dots = () => L('.'.repeat(C));
   const ctr = t => { t = A(t); return ' '.repeat(Math.max(0, Math.floor((C - t.length) / 2))) + t; };
@@ -3630,7 +3692,7 @@ function txtFecho(previa) {
   const lin = (a, v) => { a = A(a); v = A(v); return a + ' '.repeat(Math.max(1, C - a.length - v.length)) + v; };
   const dt = d => { const [y, m, dd] = String(d).split('-'); return dd + '-' + m + '-' + y; };
   const diaReal = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-  const vs = vendasCaixa().filter(v => !v.anulada && !v.tipo).sort((x, y) => (x.t || 0) - (y.t || 0));
+  const vs = (lista || vendasCaixa()).filter(v => !v.anulada && !v.tipo).sort((x, y) => (x.t || 0) - (y.t || 0)), dX = diaX || S.dia;
   const tot = r2(vs.reduce((s, v) => s + v.total, 0)), med = vs.length ? r2(tot / vs.length) : 0, lj = S.cat.loja || {};
   const agora = new Date(), nF = (S.cat.nFecho || 0) + 1, cx = S.cat.nCaixa || '1';
   // cabeçalho
@@ -3638,7 +3700,7 @@ function txtFecho(previa) {
   L(ctr('Conservatoria:' + (lj.conservatoria || ''))); L(ctr('Matricula:' + (lj.matricula || ''))); L(ctr('Cap.social:' + (lj.capital || '0')));
   L(ctr('N.contribuinte:' + (lj.nif || ''))); L(''); L('');
   dots(); L('Fecho de dia : Servico de mesas'); dots();
-  L('Data : ' + dt(diaReal(agora.getTime())) + '  ' + hhmm(agora.getTime())); L('Numero:' + nF);
+  L('Data : ' + dt(diaReal(agora.getTime())) + '  ' + hhmm(agora.getTime())); L(lista ? 'Dia: ' + dt(dX) + ' (reimpressao)' : 'Numero:' + nF);
   dots(); L(lin('Entradas      :', mil(tot))); L(lin('Fundo maneio  :', mil(0)));
   dots(); L(lin('Subtotal', mil(tot)));
   dots(); L(lin('Saldo         :', mil(tot)));
@@ -3655,10 +3717,10 @@ function txtFecho(previa) {
     Object.keys(iv).sort((a, b) => a - b).forEach(k => { tb += iv[k].b; ti += iv[k].i; L(col(k + '%', n2(iv[k].b), n2(iv[k].i), n2(iv[k].b + iv[k].i))); });
     dots(); L(col('', n2(tb), n2(ti), n2(tb + ti)));
   };
-  L('IVA ' + dt(S.dia)); dots(); L(col('TAXA', 'BASE', 'IVA', 'VALOR'));
+  L('IVA ' + dt(dX)); dots(); L(col('TAXA', 'BASE', 'IVA', 'VALOR'));
   const datas = [...new Set(vs.map(v => diaReal(v.t || Date.now())))].sort();
   datas.forEach(d => bloco(dt(d), vs.filter(v => diaReal(v.t || Date.now()) === d)));
-  bloco('TOTAL ' + dt(S.dia), vs);
+  bloco('TOTAL ' + dt(dX), vs);
   L(''); L(dir('Documentos')); dots();
   L(lin('Taloes', mil(tot) + ' (' + vs.length + ')')); dots();
   L(dir('Estatisticas')); dots();
@@ -3668,7 +3730,7 @@ function txtFecho(previa) {
   L('Taloes ' + cx + ': ' + (nums.length ? nums[0] + ' - ' + nums[nums.length - 1] : '-')); dots();
   L(ctr('Fecho de Caixa  ' + cx + 'o')); dots();
   L(A(lj.nome || 'Cozinha do Ave')); if (lj.morada) wrapT(lj.morada, C).forEach(x => L(x));
-  if (!previa && S.dia === hojeISO()) { S.cat.nFecho = nF; try { Dados.guardarCat(); } catch (e) {} }
+  if (!previa && !lista && S.dia === hojeISO()) { S.cat.nFecho = nF; try { Dados.guardarCat(); } catch (e) {} }
   return out.join('\n');
 }
 
