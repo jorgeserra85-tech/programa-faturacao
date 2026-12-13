@@ -423,7 +423,14 @@ tr.anul td{opacity:.45;text-decoration:line-through}
 .topSet{display:flex;gap:4px;overflow-x:auto;min-width:0;flex:0 1 auto}.topSet .tb{white-space:nowrap;padding:8px 10px;font-weight:800}
 @keyframes sairPisca{50%{background:#ff9f1a;border-color:#ffe08a;color:#1a1208;text-shadow:none}}
 .setBar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:2px 2px 8px}.sbTabs{display:flex;flex-wrap:wrap;gap:6px}
-.sbTabs .tb{padding:11px 22px;font-size:17px;font-weight:800}.setBar .ltRes{margin-left:auto;font-size:14px}.setBar .sbSair{padding:9px 26px;font-size:18px;order:2}.setBar .sbTabs{order:1}.setBar .ltRes{order:3}
+.sbTabs .tb{padding:11px 22px;font-size:17px;font-weight:800}.setBar .ltRes{margin-left:auto;font-size:14px}.setBar .sbSair{padding:9px 26px;font-size:18px;order:1}.setBar .sbTabs{order:2}.setBar .sbLeit{order:3}.setBar .ltRes{order:4}
+.tb.sbLeit{padding:11px 18px;font-size:17px;font-weight:800;border:2px solid #f28c28;color:#fff}
+.mobSairL{display:flex;gap:6px}.mobSairL .sairG{flex:2}.mobSairL .sbLeit{flex:1;border-radius:12px;margin-bottom:6px;font-size:15px;line-height:1.15;padding:6px}
+#lgOv{position:fixed;inset:0;z-index:9000;display:flex;flex-direction:column;background:#14181d}#lgOv[hidden]{display:none}
+#lgOv .lgBar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 10px;padding-top:max(6px,env(safe-area-inset-top));background:#1f2630;border-bottom:2px solid #f28c28;color:#fff;font-weight:800}
+#lgOv .lgBar small{color:#aab4c0;font-weight:600}#lgOv .lgBar button{background:#c62828;color:#fff;border:0;border-radius:10px;padding:10px 18px;font-size:18px;font-weight:900}
+#lgOv iframe{flex:1;border:0;width:100%;background:#fff}
+@media (max-width:700px){#lgOv .lgBar small{display:none}}
 @media (max-width:700px){.setBar{display:none}}
 .ltSet b{font:700 20px "Bricolage Grotesque",serif;color:#f1f4f7}.ltTabs{display:flex;flex-wrap:wrap;gap:5px}.ltTabs .tb{padding:7px 9px;font-size:13px}.ltRes{color:#dfe5ea;font-size:12px}
 .lateral .lb{padding:16px 12px}
@@ -1576,6 +1583,26 @@ async function entrarBack(manterTela) {
 }
 function sairBack(paraInicio) {
   if (V.ecSujo) { ecDescartar(); toast('Alterações do ecrã não guardadas foram descartadas.'); } V.func = null; V.modo = paraInicio ? null : 'front'; V.tela = 'mesas'; V.acao = null; render(); }
+// ---------- programa dos leitões aberto por cima da caixa (mesma janela: funciona em quiosque) ----------
+const LEIT_URL = 'https://jorgeserra85-tech.github.io/programa-leitoes/';
+const leitAberto = () => { const o = document.getElementById('lgOv'); return !!(o && !o.hidden); };
+function abrirLeitoes() {
+  let o = document.getElementById('lgOv');
+  if (!o) {
+    o = document.createElement('div'); o.id = 'lgOv';
+    o.innerHTML = '<div class="lgBar"><span style="font-size:16px">🐷 Encomendas leitões</span><span style="display:flex;gap:10px;align-items:center"><small>F9 também volta</small><button id="lgVolta">✕ Voltar à caixa</button></span></div><iframe id="lgFr" title="Programa dos leitões" allow="clipboard-write; fullscreen"></iframe>';
+    document.body.appendChild(o);
+    o.querySelector('#lgVolta').onclick = fecharLeitoes;
+    const fr = o.querySelector('#lgFr');
+    fr.onload = () => { try { fr.contentWindow.addEventListener('keydown', e => { if (e.key === 'F9') { e.preventDefault(); fecharLeitoes(); } }, true); } catch (e) {} };
+    fr.src = LEIT_URL;
+  }
+  o.hidden = false; registo('pedido', 'Abriu o programa dos leitões');
+}
+function fecharLeitoes() { const o = document.getElementById('lgOv'); if (o) o.hidden = true; ultimoToque = Date.now(); try { window.focus(); } catch (e) {} }
+// com os leitões abertos: as teclas não vão para a caixa (só o F9, que volta) e a caixa não sai sozinha por inatividade
+window.addEventListener('keydown', e => { if (!leitAberto()) return; if (e.key === 'F9') { e.preventDefault(); fecharLeitoes(); } e.stopImmediatePropagation(); }, true);
+setInterval(() => { if (leitAberto()) ultimoToque = Date.now(); }, 5000);
 // sai sozinho do backoffice ao fim de 10 minutos sem mexer
 let ultimoToque = Date.now(); const mexeu = () => { ultimoToque = Date.now(); };
 ['pointerdown', 'keydown'].forEach(e => document.addEventListener(e, mexeu, true));
@@ -1829,9 +1856,9 @@ function telaMesas() {
   const plano = ms.map(m => { const c = S.mesas[m.id], ab = c && c.linhas.length, nc = ab ? nContas(c) : 1; return `<button class="pm ${m.forma === 'red' ? 'red' : ''} ${ab ? 'aberta' + (c.cp ? ' cp' : '') : ''} ${m.toalha ? 'toalha-' + m.toalha : ''}" data-mesa="${m.id}" style="${px_(m)}"><span class="pn">${esc(m.nome)}</span>${lkT(m.id)}${ab ? `<span class="pv">${eur(totalM(c))}</span><span class="pt">${nc > 1 ? nc + ' contas' : hhmm(c.t0)}</span>` : ''}</button>`; }).join('');
   const acao = V.acao && BOTOES.find(b => b.id === V.acao);
   const b = (id, esp) => { const m = S.mesas[id], ab = m && m.linhas.length; return `<button class="mesa ${esp ? 'esp' : ''} ${ab ? 'aberta' + (m.cp ? ' cp' : '') : ''}" data-mesa="${id}"><b>${esc(nomeMesa(id))}</b>${lkT(id)}${ab ? `<small>desde ${hhmm(m.t0)} · ${m.linhas.reduce((s, l) => s + (l.un === 'kg' ? 1 : l.qtd), 0)} art.</small><span class="v">${eur(totalM(m))}</span>` : '<small>livre</small><span></span>'}</button>`; };
-  const stL = `<div class="setBar">${V.modo === 'front' ? `<button class="tb sairF sbSair ${''}" data-modo="sairF" title="Sair (tecla Esc)">🚪<span class="tl"> SAIR</span></button>` : ''}${sl.setores.length > 1 ? `<div class="sbTabs">${sl.setores.map(s => { const n = sl.mesas.filter(m => m.setor === s.id && aberta(m.id)).length; return `<button class="tb ${s.id === V.setor ? 'on' : ''}" data-setor="${s.id}">${esc(s.nome)}${n ? ' · ' + n : ''}</button>`; }).join('')}</div>` : ''}<div class="ltRes">${abertas.length ? abertas.length + ' conta(s) aberta(s)' : 'Todas as mesas livres'}</div></div>`;
+  const stL = `<div class="setBar">${V.modo === 'front' ? `<button class="tb sairF sbSair ${''}" data-modo="sairF" title="Sair (tecla Esc)">🚪<span class="tl"> SAIR</span></button>` : ''}${sl.setores.length > 1 ? `<div class="sbTabs">${sl.setores.map(s => { const n = sl.mesas.filter(m => m.setor === s.id && aberta(m.id)).length; return `<button class="tb ${s.id === V.setor ? 'on' : ''}" data-setor="${s.id}">${esc(s.nome)}${n ? ' · ' + n : ''}</button>`; }).join('')}</div>` : ''}${V.modo === 'front' ? '<button class="tb sbLeit" data-leit title="Abrir o programa dos leitões (F9 volta à caixa)">🐷 ENCOMENDAS LEITÕES</button>' : ''}<div class="ltRes">${abertas.length ? abertas.length + ' conta(s) aberta(s)' : 'Todas as mesas livres'}</div></div>`;
   const tx = V.transf, txBar = tx ? `<div class="txBar"><span>⇄ ${tx.sel ? 'Artigos de' : 'Conta de'} <b>${esc(nomeMesa(tx.mid))}</b> → toque na mesa de destino</span><button class="btn" data-txcancel>Cancelar</button></div>` : '';
-  return `<div class="salaW ${acao || tx ? 'escolher' : ''} ${tx ? 'transf' : ''}" ${tx ? `data-orig="${esc(tx.mid)}"` : ''}><div class="lateral">${topo('lado')}${bts || '<div class="muted" style="padding:12px;font-size:13px">Sem botões. Acrescente em ⚙️ Gestão › Botões.</div>'}</div><div class="salaC">${txBar}${stL}<div class="soMob ${V.modo === 'front' ? 'sairFixo' : ''}">${V.modo === 'front' ? `<button class="tb sairF sairG" data-modo="sairF">🚪<span class="tl"> SAIR</span></button>` : st}</div>
+  return `<div class="salaW ${acao || tx ? 'escolher' : ''} ${tx ? 'transf' : ''}" ${tx ? `data-orig="${esc(tx.mid)}"` : ''}><div class="lateral">${topo('lado')}${bts || '<div class="muted" style="padding:12px;font-size:13px">Sem botões. Acrescente em ⚙️ Gestão › Botões.</div>'}</div><div class="salaC">${txBar}${stL}<div class="soMob ${V.modo === 'front' ? 'sairFixo' : ''}">${V.modo === 'front' ? `<div class="mobSairL"><button class="tb sairF sairG" data-modo="sairF">🚪<span class="tl"> SAIR</span></button><button class="tb sbLeit" data-leit>🐷 Encomendas<br>leitões</button></div>` : st}</div>
 
   <div class="resumo soMob">${abertas.length ? abertas.length + ' conta(s) aberta(s)' : 'Todas as mesas livres'}</div>
   <div class="planoW"><div class="plano">${(sl.deco || []).filter(d => d.setor === V.setor && (!usaTel || d.tel)).map(d => usaTel ? {...d, ...d.tel} : d).map(d => `<div class="deco deco-${d.tipo}" style="${px_(d)}" aria-hidden="true">${DECO_SVG[d.tipo] || ''}</div>`).join('')}${plano || '<div class="vazio">Sem mesas neste setor. Crie-as em ⚙️ Gestão › Sala.</div>'}</div></div>
@@ -1961,6 +1988,7 @@ function ligar() {
   if (V.transf) document.querySelectorAll('[data-mesa]').forEach(x => { if (x.dataset.mesa === V.transf.mid) x.classList.add('txOrig'); });
   document.querySelectorAll('[data-bt]').forEach(b => b.onclick = () => botao(b.dataset.bt));
   document.querySelectorAll('[data-setor]').forEach(b => b.onclick = () => { V.setor = b.dataset.setor; render(); });
+  document.querySelectorAll('[data-leit]').forEach(b => b.onclick = abrirLeitoes);
   document.querySelectorAll('[data-a2="setores"]').forEach(b => b.onclick = () => escolherSetor());
   document.querySelectorAll('[data-fam]').forEach(b => b.onclick = () => { V.fam = b.dataset.fam; V.pasta = null; V.pesq = ''; V.pesqOn = false; render(); });
   document.querySelectorAll('[data-cta]').forEach(b => b.onclick = () => { V.conta = +b.dataset.cta; V.sel = null; render(); });
