@@ -3154,14 +3154,14 @@ function txtTalao(v, tipo) {
   return acabarDoc(out.filter((x, i) => !(x === '\x02' + pts && out[i - 1] === '\x02' + pts)), dc);
 }
 // nome no talão da cozinha: meia dose como "(1/2) Espetada"
-// quantidade + artigo para a cozinha / bar: meias e quartos saem em fração (1/2 Leitao, 2/2 Leitao, 1/4 Leitao, 3/4 Leitao)
+// quantidade + artigo para a cozinha / bar: meias e quartos saem em fração (1/2 Leitao, 2x1/2 Leitao, 1/4 Leitao, 3x1/4 Leitao)
 // corta o texto para caber numa linha de W letras (o preço, se houver, fica sempre no fim)
 function umaLinha(t, W, fim) { t = String(t || '').replace(/\s+/g, ' ').trim(); const f = fim ? ' ' + fim : ''; const max = Math.max(4, W - f.length); return (t.length > max ? t.slice(0, max).trimEnd() : t) + f; }
 function qtdNomeCoz(l, q) {
   const n = String((l.nc || l.nome) || ''), b = meiaDe({...l, nome: n});
-  if (b && Number.isInteger(+q)) return q + '/2 ' + b.replace(/\s*\bdoses?\b/gi, '').trim();
+  if (b && Number.isInteger(+q)) return (+q > 1 ? q + 'x' : '') + '1/2 ' + b.replace(/\s*\bdoses?\b/gi, '').trim();
   const r = l.un !== 'kg' && !l.dg && (/^(?:1\/4|¼)(?: de)?(?: dose)?\s+(.+)$/i.exec(n) || /^(.+?)\s*\((?:1\/4|¼)(?: dose)?\)$/i.exec(n));
-  if (r && Number.isInteger(+q)) return q + '/4 ' + r[1].replace(/\s*\bdoses?\b/gi, '').trim();
+  if (r && Number.isInteger(+q)) return (+q > 1 ? q + 'x' : '') + '1/4 ' + r[1].replace(/\s*\bdoses?\b/gi, '').trim();
   return nq(q) + (l.un === 'kg' ? 'kg' : '') + ' ' + nomeCoz(l);
 }
 function nomeCoz(l) { if (l.nc) l = {...l, nome: l.nc}; const b = meiaDe(l); return (b ? '(1/2) ' + b : String(l.nome)).replace(/\s*\bdoses?\b/gi, '').replace(/\s{2,}/g, ' ').trim(); }
@@ -3720,7 +3720,7 @@ function txtFecho(previa, lista, diaX) {
   L(ctr('Conservatoria:' + (lj.conservatoria || ''))); L(ctr('Matricula:' + (lj.matricula || ''))); L(ctr('Cap.social:' + (lj.capital || '0')));
   L(ctr('N.contribuinte:' + (lj.nif || ''))); L(''); L('');
   dots(); L('Fecho de dia : Servico de mesas'); dots();
-  const tD = lista ? (vs.length ? vs[vs.length - 1].t : agora.getTime()) : agora.getTime(); L('Data : ' + (lista ? dt(dX) : dt(diaReal(tD))) + '  ' + hhmm(tD)); if (!lista) L('Numero:' + nF);
+  const tD = lista ? (vs.length ? vs[vs.length - 1].t : agora.getTime()) : agora.getTime(); L('Data : ' + dt(dX) + '  ' + hhmm(tD)); if (!lista) L('Numero:' + nF);
   dots(); L(lin('Entradas      :', mil(tot))); L(lin('Fundo maneio  :', mil(0)));
   dots(); L(lin('Subtotal', mil(tot)));
   dots(); L(lin('Saldo         :', mil(tot)));
@@ -3738,8 +3738,7 @@ function txtFecho(previa, lista, diaX) {
     dots(); L(col('', n2(tb), n2(ti), n2(tb + ti)));
   };
   L('IVA ' + dt(dX)); dots(); L(col('TAXA', 'BASE', 'IVA', 'VALOR'));
-  const datas = [...new Set(vs.map(v => diaReal(v.t || Date.now())))].sort();
-  datas.forEach(d => bloco(dt(d), vs.filter(v => diaReal(v.t || Date.now()) === d)));
+  bloco(dt(dX), vs); // tudo conta para o dia em que a caixa foi aberta, mesmo o que foi vendido depois da meia-noite
   bloco('TOTAL ' + dt(dX), vs);
   L(''); L(dir('Documentos')); dots();
   L(lin('Taloes', mil(tot) + ' (' + vs.length + ')')); dots();
