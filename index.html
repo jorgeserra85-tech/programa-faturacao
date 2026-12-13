@@ -1586,7 +1586,12 @@ function sairBack(paraInicio) {
 // ---------- programa dos leitões aberto por cima da caixa (mesma janela: funciona em quiosque) ----------
 const LEIT_URL = 'https://jorgeserra85-tech.github.io/programa-leitoes/';
 const leitAberto = () => { const o = document.getElementById('lgOv'); return !!(o && !o.hidden); };
-function abrirLeitoes() {
+// no PC da caixa (o que tem o imprimir-talao) os leitões imprimem direto: modo texto ligado (ficheiros cda-imprimir-*.txt)
+// e ficam carregados escondidos desde o arranque, para imprimirem também os talões dos leitões que vêm dos telemóveis
+function leitPCcaixa() { try { return !EH_MOVEL() && !FILA_IMP && modoImp() === 'ficheiro'; } catch (e) { return false; } }
+function prepararLeitoes() { if (!leitPCcaixa()) return; try { localStorage.setItem('cda_txt', '1'); if (!localStorage.getItem('cda_txtc')) localStorage.setItem('cda_txtc', String(COLS())); } catch (e) {} if (!document.getElementById('lgOv')) abrirLeitoes(true); }
+function abrirLeitoes(escondido) {
+  if (escondido !== true && leitPCcaixa()) try { localStorage.setItem('cda_txt', '1'); } catch (e) {}
   let o = document.getElementById('lgOv');
   if (!o) {
     o = document.createElement('div'); o.id = 'lgOv';
@@ -1597,6 +1602,7 @@ function abrirLeitoes() {
     fr.onload = () => { try { fr.contentWindow.addEventListener('keydown', e => { if (e.key === 'F9') { e.preventDefault(); fecharLeitoes(); } }, true); } catch (e) {} };
     fr.src = LEIT_URL;
   }
+  if (escondido === true) { o.hidden = true; return; }
   o.hidden = false; registo('pedido', 'Abriu o programa dos leitões');
 }
 function fecharLeitoes() { const o = document.getElementById('lgOv'); if (o) o.hidden = true; ultimoToque = Date.now(); try { window.focus(); } catch (e) {} }
@@ -3369,6 +3375,7 @@ function verImpLocal() {
   fetch('http://127.0.0.1:8765/ping', {cache: 'no-store'}).then(r => r.ok, () => false).then(ok => {
     if (ok) impLocalFalhou = 0;
     if (ok !== impLocalOk) { impLocalOk = ok; try { vigiarFila(); } catch (e) {} if (V.tela === 'mesas' || !V.tela) render(); }
+    if (ok) setTimeout(prepararLeitoes, 8000);
   });
 }
 setTimeout(verImpLocal, 300); setTimeout(verImpLocal, 3000); setInterval(verImpLocal, 30000);
