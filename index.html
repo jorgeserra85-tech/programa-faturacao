@@ -3180,7 +3180,7 @@ function txtTalao(v, tipo) {
   const quando = v.t || Date.now(), mn = v.mesaNome || nomeMesa(v.mesa);
   if (dc.data) L(lr(mn, new Date(quando).toLocaleDateString('pt-PT') + ' ' + hhmm(quando))); else L(A(mn));
   L(pts);
-  const W = Wd(dc.lArt), wq = dc.aQtd ? 5 : 0, wp = dc.aPUn ? 7 : 0, wt = dc.aTot ? 8 : 0, wa = Math.max(8, W - wq - (wp ? wp + 1 : 0) - (wt ? wt + 1 : 0));
+  const W = Wd(dc.lArt), wq = dc.aQtd ? 4 : 0, wp = dc.aPUn ? 6 : 0, wt = dc.aTot ? 8 : 0, wa = Math.max(8, W - wq - (wp ? wp + 1 : 0) - (wt ? wt + 1 : 0));
   const row = (q, n, pu, t) => (wq ? String(q).slice(0, wq - 1).padEnd(wq) : '') + String(n).padEnd(wa).slice(0, wa) + (wp ? ' ' + String(pu).padStart(wp) : '') + (wt ? ' ' + String(t).padStart(wt) : '');
   L(row('Qtd', 'Artigo', 'P.Un', 'Total'), dc.lArt === 'grande' ? 'grande' : 'normal');
   L(pts);
@@ -3192,8 +3192,8 @@ function txtTalao(v, tipo) {
   let ultCt = 0;
   if (!v.semDetalhe) agruparLinhas(v.linhas, !!v.contas).forEach(l => {
     if (v.contas && contaDe(l) !== ultCt) { ultCt = contaDe(l); L('-- Conta ' + ultCt + ' --'); }
-    const ns = wrapT(l.nome + (l.un === 'kg' && !/kg/i.test(l.nome) ? ' (kg)' : ''), wa);
-    ns.forEach((x, k) => L(k ? ' '.repeat(wq) + x : row(nq(l.qtd), x, n2(l.preco), n2(l.qtd * l.preco)), dc.lArt));
+    const nmA = (l.nome + (l.un === 'kg' && !/kg/i.test(l.nome) ? ' (kg)' : '')).replace(/\s+/g, ' ').trim();
+    L(row(nq(l.qtd), nmA.length > wa ? nmA.slice(0, wa - 1).replace(/\s+$/, '') + '.' : nmA, n2(l.preco), n2(l.qtd * l.preco)), dc.lArt); // artigo sempre numa só linha
   });   // as mensagens (notas) não saem na conta nem no talão
   L(pts);
   const dv = v.desc && typeof v.desc === 'object' ? descontoV({linhas: v.linhas, desc: v.desc}) : (+v.desc || 0);
