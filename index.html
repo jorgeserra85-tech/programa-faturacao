@@ -430,6 +430,10 @@ tr.anul td{opacity:.45;text-decoration:line-through}
 #lgOv .lgBar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 10px;padding-top:max(6px,env(safe-area-inset-top));background:#1f2630;border-bottom:2px solid #f28c28;color:#fff;font-weight:800}
 #lgOv .lgBar small{color:#aab4c0;font-weight:600}#lgOv .lgBar button{background:#c62828;color:#fff;border:0;border-radius:10px;padding:10px 18px;font-size:18px;font-weight:900}
 #lgOv iframe{flex:1;border:0;width:100%;background:#fff}
+#lgPdf{position:absolute;left:0;right:0;bottom:0;top:52px;display:flex;flex-direction:column;background:#525659;z-index:5}#lgOv{position:fixed}
+#lgPdf .lgPb{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;background:#323639;color:#fff;font-weight:800}#lgPdf .lgPb span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lgPdf .lgPb button{background:#c62828;color:#fff;border:0;border-radius:10px;padding:10px 18px;font-size:18px;font-weight:900}#lgPdf .lgPb button.ok{background:#2f9e44}
+#lgPdf iframe{background:#525659}
 @media (max-width:700px){#lgOv .lgBar small{display:none}}
 @media (max-width:700px){.setBar{display:none}}
 .ltSet b{font:700 20px "Bricolage Grotesque",serif;color:#f1f4f7}.ltTabs{display:flex;flex-wrap:wrap;gap:5px}.ltTabs .tb{padding:7px 9px;font-size:13px}.ltRes{color:#dfe5ea;font-size:12px}
@@ -1590,6 +1594,37 @@ const leitAberto = () => { const o = document.getElementById('lgOv'); return !!(
 // e ficam carregados escondidos desde o arranque, para imprimirem também os talões dos leitões que vêm dos telemóveis
 function leitPCcaixa() { try { return !EH_MOVEL() && !FILA_IMP && modoImp() === 'ficheiro'; } catch (e) { return false; } }
 function prepararLeitoes() { if (!leitPCcaixa()) return; try { localStorage.setItem('cda_txt', '1'); if (!localStorage.getItem('cda_txtc')) localStorage.setItem('cda_txtc', String(COLS())); } catch (e) {} if (!document.getElementById('lgOv')) abrirLeitoes(true); }
+// os talões dos leitões saem como transferência (cda-imprimir-*.txt): no PC da caixa vão direto para o imprimir-talao
+// pela porta 8765 (o mesmo caminho da caixa), sem aparecer a barra de transferências do Chrome em baixo
+function ligarImpLeitoes(w) {
+  try {
+    const P = w.HTMLAnchorElement.prototype, orig = P.click; if (P.__cxImp) return; P.__cxImp = true;
+    const wo = w.open;
+    w.open = function (u) { if (typeof u === 'string' && /^blob:/.test(u)) { w.fetch(u).then(r => r.blob()).then(b => { if (/pdf/i.test(b.type)) mostrarPdfLeit(b, 'cozinha-do-ave.pdf'); else wo.apply(w, [u, '_blank']); }).catch(() => {}); return {closed: false, close() {}, focus() {}}; } return wo.apply(w, arguments); };
+    P.click = function () {
+      const nome = this.download || '', href = this.href || '';
+      if (/\.pdf$/i.test(nome) && /^blob:/.test(href)) { w.fetch(href).then(r => r.blob()).then(b => mostrarPdfLeit(b, nome)).catch(() => orig.apply(this, arguments)); return; }
+      if (!/^cda-imprimir-/.test(nome) || !/^blob:/.test(href) || !leitPCcaixa()) return orig.apply(this, arguments);
+      const pt = nome.replace(/\.txt$/, '').split('-'), dest = pt.length >= 4 && /^[a-z0-9]+$/.test(pt[2]) ? pt[2] : 'caixa', el = this, args = arguments;
+      w.fetch(href).then(r => r.blob()).then(b => fetch('http://127.0.0.1:8765/imprimir/' + dest, {method: 'POST', mode: 'no-cors', body: b, cache: 'no-store'})).catch(() => orig.apply(el, args));
+    };
+  } catch (e) {}
+}
+// os PDFs dos leitões (Guardar PDF, listas, mapas) abrem dentro da caixa, com Imprimir e Fechar PDF (no quiosque não há separadores)
+function mostrarPdfLeit(blob, nome) {
+  const o = document.getElementById('lgOv'); if (!o) return;
+  let v = document.getElementById('lgPdf'); if (v) { try { URL.revokeObjectURL(v.dataset.u); } catch (e) {} v.remove(); }
+  const u = URL.createObjectURL(blob.type === 'application/pdf' ? blob : new Blob([blob], {type: 'application/pdf'}));
+  v = document.createElement('div'); v.id = 'lgPdf'; v.dataset.u = u;
+  v.innerHTML = '<div class="lgPb"><span>📄 ' + esc(nome || 'documento.pdf') + '</span><span style="display:flex;gap:10px"><button class="ok" id="lgPi">🖨️ Imprimir</button><button id="lgPf">✕ Fechar PDF</button></span></div><iframe id="lgPv" title="PDF"></iframe>';
+  o.appendChild(v); const bar = o.querySelector('.lgBar'); if (bar) v.style.top = bar.offsetHeight + 'px'; const f = v.querySelector('#lgPv'); f.src = u;
+  const fechar = () => { try { URL.revokeObjectURL(u); } catch (e) {} v.remove(); };
+  v.querySelector('#lgPf').onclick = fechar;
+  v.querySelector('#lgPi').onclick = () => {
+    if (EH_MOVEL()) { try { const fl = new File([blob], nome || 'documento.pdf', {type: 'application/pdf'}); if (navigator.canShare && navigator.canShare({files: [fl]})) { navigator.share({files: [fl], title: 'Cozinha do Ave'}).catch(() => {}); return; } } catch (e) {} }
+    try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { toast('Use o botão de imprimir do próprio PDF.'); }
+  };
+}
 function abrirLeitoes(escondido) {
   if (escondido !== true && leitPCcaixa()) try { localStorage.setItem('cda_txt', '1'); } catch (e) {}
   let o = document.getElementById('lgOv');
@@ -1599,13 +1634,13 @@ function abrirLeitoes(escondido) {
     document.body.appendChild(o);
     o.querySelector('#lgVolta').onclick = fecharLeitoes;
     const fr = o.querySelector('#lgFr');
-    fr.onload = () => { try { fr.contentWindow.addEventListener('keydown', e => { if (e.key === 'F9') { e.preventDefault(); fecharLeitoes(); } }, true); } catch (e) {} };
+    fr.onload = () => { try { fr.contentWindow.addEventListener('keydown', e => { if (e.key === 'F9') { e.preventDefault(); fecharLeitoes(); } }, true); } catch (e) {} ligarImpLeitoes(fr.contentWindow); };
     fr.src = LEIT_URL;
   }
   if (escondido === true) { o.hidden = true; return; }
   o.hidden = false; registo('pedido', 'Abriu o programa dos leitões');
 }
-function fecharLeitoes() { const o = document.getElementById('lgOv'); if (o) o.hidden = true; ultimoToque = Date.now(); try { window.focus(); } catch (e) {} }
+function fecharLeitoes() { const o = document.getElementById('lgOv'); const pv = document.getElementById('lgPdf'); if (pv) pv.remove(); if (o) o.hidden = true; ultimoToque = Date.now(); try { window.focus(); } catch (e) {} }
 // com os leitões abertos: as teclas não vão para a caixa (só o F9, que volta) e a caixa não sai sozinha por inatividade
 window.addEventListener('keydown', e => { if (!leitAberto()) return; if (e.key === 'F9') { e.preventDefault(); fecharLeitoes(); } e.stopImmediatePropagation(); }, true);
 setInterval(() => { if (leitAberto()) ultimoToque = Date.now(); }, 5000);
