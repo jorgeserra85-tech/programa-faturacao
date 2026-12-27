@@ -3247,6 +3247,7 @@ function txtAnulacao(m, itens, tw) {
   if (tw) { const tt = 'TAKE AWAY', pad = Math.max(0, h - tt.length); out.push('\x06' + ' '.repeat(Math.floor(pad / 2)) + tt + ' '.repeat(Math.ceil(pad / 2))); }
   wrapT(String(da.titulo || 'ANULACAO PEDIDO').toUpperCase(), h).forEach(x => out.push(B + x)); out.push(P + '-'.repeat(C));
   out.push(B + nm.slice(0, h - hr.length - 1).padEnd(h - hr.length) + hr);
+  { const cl = m.cli || (S.mesas[m.id] || {}).cli; if (cl) out.push(B + ascii(cl).slice(0, h)); }
   out.push(P + '-'.repeat(C));
   itens.forEach(({l, q}) => out.push(B + umaLinha(qtdNomeCoz(l, q), h)));   // o artigo cabe sempre numa só linha
   if (da.func && opAtual()) { out.push(P + '-'.repeat(C)); out.push(P + ascii(opAtual())); }
@@ -3257,6 +3258,7 @@ function txtAnulacao(m, itens, tw) {
 const ANUL_BUF = {};
 function anularEnviados(mid, itens) {
   const b = ANUL_BUF[mid] = ANUL_BUF[mid] || {itens: [], t: null};
+  b.cli = (S.mesas[mid] || {}).cli || b.cli; // guarda o nome do cliente (a conta pode já não existir quando o talão sai)
   itens.filter(x => x.q > 0.0001).forEach(x => { const j = b.itens.find(y => y.l.id === x.l.id && y.l.preco === x.l.preco); if (j) j.q = r2(j.q + x.q); else b.itens.push({l: {...x.l}, q: x.q}); });
   clearTimeout(b.t); b.t = setTimeout(() => anularAgora(mid), 1500);
 }
@@ -3265,7 +3267,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) anula
 function anularAgora(mid) {
   const b = ANUL_BUF[mid]; if (!b) return; clearTimeout(b.t); delete ANUL_BUF[mid];
   const itens = b.itens;
-  const m = {id: mid}, grupos = {};
+  const m = {id: mid, cli: b.cli}, grupos = {};
   itens.filter(x => x.q > 0.0001).forEach(x => destinos(x.l).forEach(d => (grupos[d] = grupos[d] || []).push(x)));
   if (!docCfg('anulacao').on) return;
   Object.keys(grupos).forEach(d => { const tl = grupos[d].filter(x => ehTake(m, x.l)), nl = grupos[d].filter(x => !ehTake(m, x.l));
