@@ -301,7 +301,7 @@ body.tPainel .top .sairF{display:none}
 .deco{position:absolute;pointer-events:none;filter:drop-shadow(0 3px 3px rgba(0,0,0,.35))}.deco svg{width:100%;height:100%;display:block}
 .pm .pn{position:absolute;left:-.55em;top:-.55em;background:#a6db6a;color:#1d3a0c;border-radius:99px;min-width:2.1em;height:2.1em;padding:0 .45em;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:calc(var(--u,8px)*1.25);box-shadow:0 1px 3px rgba(0,0,0,.45);white-space:nowrap}
 .pm.aberta{background:#e2382c;border-color:#9e1d14;color:#fff}.pm.aberta.cp{background:#f5d327;border-color:#b89a00;color:#1a1208}.pm.aberta .pn{background:#fff3e0;color:#7a3c00}
-.pm .pv{font-weight:800}.pm .pt{font-size:.8em;opacity:.75}
+.pm .pv{font-weight:800}.pm .pt{font-size:.8em;opacity:.75}.pm .pt.ptN{opacity:1;font-weight:700;max-width:96%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .salaW.escolher .pm:not(.aberta){opacity:.55}
 .salaW.transf .pm,.salaW.transf .mm,.salaW.transf .mesa{opacity:1!important;animation:none!important}
 .txOrig{outline:5px dashed #f28c28!important;outline-offset:2px}
@@ -332,7 +332,7 @@ body.tPainel .top .sairF{display:none}
   .lb{flex:0 0 auto;border-bottom:0;border-right:1px solid #3a424d;flex-direction:column;gap:3px;font-size:11px;padding:8px 10px;text-align:center;min-width:86px}
   .lb .li{font-size:22px}
   .salaC{overflow:hidden;display:flex;flex-direction:column}.planoW{display:flex;flex:1;min-height:0;padding:4px 0 6px}.listaM{display:none}
-  .pm .pn{position:static;font-size:16px;min-width:0;height:auto;padding:1px 6px;margin:0 0 1px}.pm .pv{font-size:11px;line-height:1.1;text-align:center}.pm .pt{display:none}
+  .pm .pn{position:static;font-size:16px;min-width:0;height:auto;padding:1px 6px;margin:0 0 1px}.pm .pv{font-size:11px;line-height:1.1;text-align:center}.pm .pt{display:none}.pm .pt.ptN{display:block;font-size:10px}
   .pm .lkT{font-size:9px;padding:1px 3px;margin:1px 0 0}
   .edW{grid-template-columns:1fr}
   .edW .planoW{display:flex!important;height:46vh!important}
@@ -1279,7 +1279,7 @@ function nomeMesa(id) {
 function todasMesas() { return MESAS_ESP.map(e => e.id).concat(sala().mesas.map(m => m.id)); }
 const aberta = id => { const m = S.mesas[id]; return !!(m && m.linhas.length); };
 function mesa(id, criar) {
-  if (!S.mesas[id] && criar) S.mesas[id] = {id, linhas: [], desc: null, t0: Date.now()};
+  if (!S.mesas[id] && criar) { S.mesas[id] = {id, linhas: [], desc: null, t0: Date.now()}; if (V.cliPend && V.cliPend.id === id) { S.mesas[id].cli = V.cliPend.nome; V.cliPend = null; } }
   return S.mesas[id];
 }
 // contas separadas na mesma mesa (até 8)
@@ -1340,6 +1340,7 @@ const BOTOES = [
   {id: 'pagar', ic: '💶', t: 'Pagar mesa', d: 'Escolha a mesa e passa logo ao pagamento da conta toda.', mesa: true},
   {id: 'parcial', ic: '✂️', t: 'Pagamento parcial', d: 'Separar a conta por artigos (contas 1 a 8) ou dividir por número de refeições.', mesa: true},
   {id: 'transferir', ic: '⇄', t: 'Transferir', d: 'Passa a conta toda, ou só alguns artigos, para outra mesa.', mesa: true},
+  {id: 'nome', ic: '👤', t: 'Nome do cliente', d: 'Escreve ou muda o nome do cliente de uma conta.', mesa: true},
   {id: 'cozinha', ic: '📤', t: 'Enviar pedido', d: 'Imprime o que falta enviar dessa mesa: comida na cozinha, bebidas no bar.', mesa: true},
   {id: 'limpar', ic: '🗑️', t: 'Limpar mesa', d: 'Tira todos os artigos da mesa sem registar venda (pede PIN).', mesa: true},
   {id: 'gaveta', ic: '💰', t: 'Abrir gaveta', d: 'Abre a gaveta do dinheiro ligada à impressora da caixa.'},
@@ -1357,6 +1358,8 @@ function botoesAtivos(fid) {
   let l = f && Array.isArray(f.botoes) ? f.botoes : Array.isArray(S.cat.botoes) ? S.cat.botoes : BOT_PADRAO;
   // se o Balcão / Take-away ainda tiver conta aberta, o botão aparece até a conta ser fechada
   ['take', 'balcao'].forEach(id => { if (!l.includes(id) && S.mesas[id] && S.mesas[id].linhas.length) l = [id, ...l]; });
+  // botão do nome do cliente logo a seguir a Transferir (ou no fim)
+  if (!l.includes('nome')) { const i = l.indexOf('transferir'); l = i >= 0 ? [...l.slice(0, i + 1), 'nome', ...l.slice(i + 1)] : [...l, 'nome']; }
   return l.map(id => BOTOES.find(b => b.id === id)).filter(Boolean); }
 function escolherSetor() {
   const sl = sala(), d = $('#dlg'); d.className = '';
@@ -1541,6 +1544,7 @@ async function acaoMesa(id, mid) {
   else if (id === 'pagar') pagar(mid);
   else if (id === 'parcial') abrirPagto(mid);
   else if (id === 'transferir') transferir(mid);
+  else if (id === 'nome') { const r = await pedirNome('👤 Nome do cliente · ' + nomeMesa(mid), m.cli, 'Guardar', m.cli ? 'Tirar o nome' : 'Cancelar'); if (r.ok) { if (r.v) m.cli = r.v; else delete m.cli; } else if (m.cli && r.sem) delete m.cli; else return; Dados.guardarMesa(mid); render(); }
   else if (id === 'cozinha') enviarCozinha(mid);
   else if (id === 'limpar') limparMesa(mid);
 }
@@ -1894,7 +1898,7 @@ function telaMesas() {
   const bx0 = Math.min(...ms.map(m => m.x)), by0 = Math.min(...ms.map(m => m.y)), bx1 = Math.max(...ms.map(m => m.x + m.w)), by1 = Math.max(...ms.map(m => m.y + m.h));
   const MG = 2.5, sx = ms.length ? (100 - 2 * MG) / Math.max(1, bx1 - bx0) : 1, sy = ms.length ? (100 - 2 * MG) / Math.max(1, by1 - by0) : 1;
   const px_ = m => `left:${MG + (m.x - bx0) * sx}%;top:${MG + (m.y - by0) * sy}%;width:${m.w * sx}%;height:${m.h * sy}%`;
-  const plano = ms.map(m => { const c = S.mesas[m.id], ab = c && c.linhas.length, nc = ab ? nContas(c) : 1; return `<button class="pm ${m.forma === 'red' ? 'red' : ''} ${ab ? 'aberta' + (c.cp ? ' cp' : '') : ''} ${m.toalha ? 'toalha-' + m.toalha : ''}" data-mesa="${m.id}" style="${px_(m)}"><span class="pn">${esc(m.nome)}</span>${lkT(m.id)}${ab ? `<span class="pv">${eur(totalM(c))}</span><span class="pt">${nc > 1 ? nc + ' contas' : hhmm(c.t0)}</span>` : ''}</button>`; }).join('');
+  const plano = ms.map(m => { const c = S.mesas[m.id], ab = c && c.linhas.length, nc = ab ? nContas(c) : 1; return `<button class="pm ${m.forma === 'red' ? 'red' : ''} ${ab ? 'aberta' + (c.cp ? ' cp' : '') : ''} ${m.toalha ? 'toalha-' + m.toalha : ''}" data-mesa="${m.id}" style="${px_(m)}"><span class="pn">${esc(m.nome)}</span>${lkT(m.id)}${ab ? `<span class="pv">${eur(totalM(c))}</span><span class="pt${nc <= 1 && c.cli ? ' ptN' : ''}">${nc > 1 ? nc + ' contas' : c.cli ? esc(c.cli) : hhmm(c.t0)}</span>` : ''}</button>`; }).join('');
   const acao = V.acao && BOTOES.find(b => b.id === V.acao);
   const b = (id, esp) => { const m = S.mesas[id], ab = m && m.linhas.length; return `<button class="mesa ${esp ? 'esp' : ''} ${ab ? 'aberta' + (m.cp ? ' cp' : '') : ''}" data-mesa="${id}"><b>${esc(nomeMesa(id))}</b>${lkT(id)}${ab ? `<small>desde ${hhmm(m.t0)} · ${m.linhas.reduce((s, l) => s + (l.un === 'kg' ? 1 : l.qtd), 0)} art.</small><span class="v">${eur(totalM(m))}</span>` : '<small>livre</small><span></span>'}</button>`; };
   const stL = `<div class="setBar">${V.modo === 'front' ? `<button class="tb sairF sbSair ${''}" data-modo="sairF" title="Sair (tecla Esc)">🚪<span class="tl"> SAIR</span></button>` : ''}${sl.setores.length > 1 ? `<div class="sbTabs">${sl.setores.map(s => { const n = sl.mesas.filter(m => m.setor === s.id && aberta(m.id)).length; return `<button class="tb ${s.id === V.setor ? 'on' : ''}" data-setor="${s.id}">${esc(s.nome)}${n ? ' · ' + n : ''}</button>`; }).join('')}</div>` : ''}${V.modo === 'front' ? '<button class="tb sbLeit" data-leit title="Abrir o programa dos leitões (F9 volta à caixa)">🐷 ENCOMENDAS LEITÕES</button>' : ''}<div class="ltRes">${abertas.length ? abertas.length + ' conta(s) aberta(s)' : 'Todas as mesas livres'}</div></div>`;
@@ -2024,7 +2028,7 @@ function ligar() {
     else if (k === 'fila') { V.gTab = 'def'; irPara('gestao').then(() => setTimeout(() => { const c = document.getElementById('filaPend'); if (c) c.scrollIntoView({block: 'center'}); }, 60)); }
     else { V.gTab = k; irPara('gestao'); }
   });
-  document.querySelectorAll('[data-mesa]').forEach(b => b.onclick = () => { if (V.transf) fazerTransf(b.dataset.mesa); else if (V.acao) acaoMesa(V.acao, b.dataset.mesa); else abrirMesa(b.dataset.mesa); });
+  document.querySelectorAll('[data-mesa]').forEach(b => b.onclick = () => { if (V.transf) fazerTransf(b.dataset.mesa); else if (V.acao) acaoMesa(V.acao, b.dataset.mesa); else abrirMesaNome(b.dataset.mesa); });
   const txC = document.querySelector('[data-txcancel]'); if (txC) txC.onclick = () => { V.transf = null; render(); };
   if (V.transf) document.querySelectorAll('[data-mesa]').forEach(x => { if (x.dataset.mesa === V.transf.mid) x.classList.add('txOrig'); });
   document.querySelectorAll('[data-bt]').forEach(b => b.onclick = () => botao(b.dataset.bt));
@@ -2897,6 +2901,7 @@ function fazerTransf(dst) {
     sel.forEach(s => { const l = m.linhas.find(x => x.id === s.id); if (!l) return; const envP = Math.min(l.env || 0, s.qtd); o.linhas.push({...l, id: uid(), qtd: s.qtd, env: envP}); l.qtd = r2(l.qtd - s.qtd); l.env = Math.max(0, Math.min((l.env || 0) - envP, l.qtd)); });
     m.linhas = m.linhas.filter(l => l.qtd > 0.0001);
   } else { o.linhas = o.linhas.concat(m.linhas); if (!o.desc && m.desc) o.desc = m.desc; m.linhas = []; }
+  if (m.cli && !o.cli && !m.linhas.length) o.cli = m.cli;
   o.t0 = Math.min(o.t0 || Date.now(), m.t0 || Date.now());
   if (!m.linhas.length) delete S.mesas[mid];
   registo('transferir', (sel ? 'Alguns artigos' : 'Conta toda') + ' de ' + nomeMesa(mid) + ' para ' + nomeMesa(dst), {mesa: nomeMesa(mid)});
@@ -3009,7 +3014,7 @@ async function fecharTodasDinheiro() {
 async function fecharVenda(mid, m, st, ent, troco, sel, contaN, opts = {}) {
   const sub = subtotal(m), dv = descontoV(m), tot = r2(sub - dv), agora = Date.now();
   const id = uid();
-  const v = {id, num: 0, dia: hojeISO(), t: agora, mesa: mid, mesaNome: nomeMesa(mid) + (contaN ? ' - Conta ' + contaN : '') + (opts.parte != null ? ' - Parte ' + (opts.parte + 1) + '/' + ((mesa(mid) || {}).div || {}).n + ((((mesa(mid) || {}).div || {}).nomes || {})[opts.parte] ? ' - ' + mesa(mid).div.nomes[opts.parte] : '') : ''), conta: contaN || 0, parcial: !!sel || opts.parte != null, semDetalhe: !!opts.semDetalhe, linhas: m.linhas.map(l => ({pid: l.pid, fam: l.fam, nome: l.nome, qtd: l.qtd, preco: l.preco, iva: l.iva, un: l.un, nota: l.nota || ''})),
+  const v = {id, num: 0, dia: hojeISO(), t: agora, mesa: mid, ...((mesa(mid) || {}).cli ? {cli: mesa(mid).cli} : {}), mesaNome: nomeMesa(mid) + (contaN ? ' - Conta ' + contaN : '') + (opts.parte != null ? ' - Parte ' + (opts.parte + 1) + '/' + ((mesa(mid) || {}).div || {}).n + ((((mesa(mid) || {}).div || {}).nomes || {})[opts.parte] ? ' - ' + mesa(mid).div.nomes[opts.parte] : '') : ''), conta: contaN || 0, parcial: !!sel || opts.parte != null, semDetalhe: !!opts.semDetalhe, linhas: m.linhas.map(l => ({pid: l.pid, fam: l.fam, nome: l.nome, qtd: l.qtd, preco: l.preco, iva: l.iva, un: l.un, nota: l.nota || ''})),
     sub, desc: dv, total: tot, ivas: resumoIva(m.linhas, dv, sub), pag: {m: st.m, entregue: st.m === 'dinheiro' ? (ent || tot) : tot, troco}, nif: st.nif || '', nomeCli: st.nome || '', op: opAtual(), aberta: m.t0 || agora, anulada: false};
   if (opts.parte != null) {
     const real = mesa(mid);
@@ -3179,6 +3184,7 @@ function txtTalao(v, tipo) {
   L(ctr(tipo === 'consulta' ? (tit || 'CONSULTA DE MESA') : (tit || 'TALAO N.') + ' ' + v.num + (tipo === 'segunda' ? ' (2a via)' : ''), wT), dc.lTit);
   const quando = v.t || Date.now(), mn = v.mesaNome || nomeMesa(v.mesa);
   if (dc.data) L(lr(mn, new Date(quando).toLocaleDateString('pt-PT') + ' ' + hhmm(quando))); else L(A(mn));
+  { const cl = v.cli || (S.mesas[v.mesa] || {}).cli; if (cl) L(A('Cliente: ' + cl)); }
   L(pts);
   const W = Wd(dc.lArt), wq = dc.aQtd ? 4 : 0, wp = dc.aPUn ? 6 : 0, wt = dc.aTot ? 8 : 0, wa = Math.max(8, W - wq - (wp ? wp + 1 : 0) - (wt ? wt + 1 : 0));
   const row = (q, n, pu, t) => (wq ? String(q).slice(0, wq - 1).padEnd(wq) : '') + String(n).padEnd(wa).slice(0, wa) + (wp ? ' ' + String(pu).padStart(wp) : '') + (wt ? ' ' + String(t).padStart(wt) : '');
@@ -3275,6 +3281,7 @@ function txtMensagem(m, ls) {
   const dc = docCfg('pedido'), ml = Math.max(0, Math.min(12, +dc.margemEsq || 0)), C = Math.max(24, (+dc.colunas || COLS()) - ml), B = '\x01', P = '\x02', h = Math.floor(C / 2), out = [], L = t => out.push(t);
   const wM = dc.lMesa === 'grande' ? h : C, nm = ascii(nomeMesa(m.id || V.mesa)), hr = dc.hora ? hhmm(Date.now()) : '';
   L((LMARK[dc.lMesa] || B) + (hr ? nm.slice(0, wM - hr.length - 1).padEnd(wM - hr.length) + hr : nm.slice(0, wM)));
+  { const cl = (S.mesas[m.id || V.mesa] || {}).cli; if (cl) L((LMARK[dc.lMesa] || B) + ascii(cl).slice(0, wM)); }
   if (dc.func && opAtual()) L(P + ascii(opAtual()));
   L(P + '-'.repeat(C));
   const AL = LMARK[dc.lArt] || B, W = dc.lArt === 'grande' ? h : C;
@@ -3289,6 +3296,7 @@ function txtCozinha(m, novas, dest, reimp, tw) {
   if (tit) L(P + '*** ' + ascii(tit.toUpperCase()) + ' ***');
   const wM = dc.lMesa === 'grande' ? h : C, nm = ascii(nomeMesa(m.id || V.mesa)), hr = dc.hora ? hhmm(Date.now()) : '';
   L((LMARK[dc.lMesa] || B) + (hr ? nm.slice(0, wM - hr.length - 1).padEnd(wM - hr.length) + hr : nm.slice(0, wM)));
+  { const cl = (S.mesas[m.id || V.mesa] || {}).cli; if (cl) L((LMARK[dc.lMesa] || B) + ascii(cl).slice(0, wM)); }
   if (dc.func && opAtual()) L(P + ascii(opAtual()));
   L(P + '-'.repeat(C));
   const AL = LMARK[dc.lArt] || B, W = dc.lArt === 'grande' ? h : C;
@@ -4155,6 +4163,28 @@ function telaEditorSala() {
   <div class="edW"><div class="planoW" style="height:min(64vh,680px);background:#14181d;border-radius:12px"><div class="plano ed ${V.eDisp === 'tel' ? 'edTel' : ''}">${decos.map(d => `<div class="pm edDeco ${d.id === V.eDeco ? 'selm' : ''}" data-em="deco:${d.id}" style="left:${G(d).x}%;top:${G(d).y}%;width:${G(d).w}%;height:${G(d).h}%">${DECO_SVG[d.tipo] || ''}<span class="rz" data-rz="1"></span></div>`).join('')}${ms.map(m => `<div class="pm ${m.forma === 'red' ? 'red' : ''} ${m.toalha ? 'toalha-' + m.toalha : ''} ${m.id === V.eMesa ? 'selm' : ''}" data-em="${m.id}" style="left:${G(m).x}%;top:${G(m).y}%;width:${G(m).w}%;height:${G(m).h}%"><span class="pn">${esc(m.nome)}</span>${aberta(m.id) ? '<span class="pt">conta aberta</span>' : ''}<span class="rz" data-rz="1"></span></div>`).join('')}</div></div>
   <div><div class="card">${painel}</div>
   <div class="card"><h3>Mesas deste setor</h3><p class="muted" style="margin:0 0 8px;font-size:13px">Toque numa mesa para mudar o número.</p><div class="chips">${ms.slice().sort((a, b) => (parseInt(a.nome, 10) || 9999) - (parseInt(b.nome, 10) || 9999) || a.nome.localeCompare(b.nome)).map(m => `<button data-eml="${m.id}" style="min-width:52px;font-weight:800;font-size:16px;${m.id === V.eMesa ? 'background:var(--acc);color:#1a1208;border-color:var(--acc)' : ''}">${esc(m.nome)}</button>`).join('') || '<span class="muted">Sem mesas.</span>'}</div></div></div></div>`;
+}
+// Nome do cliente nas contas Para Fora: ao abrir um quadrado livre pede o nome (opcional)
+const ehParaFora = id => { try { const sl = sala(), sm = sl.mesas.find(x => x.id === id), st = sm && sl.setores.find(x => x.id === sm.setor); return !!(st && /fora/.test(norm(st.nome))); } catch (e) { return false; } };
+async function abrirMesaNome(id) {
+  const m = S.mesas[id];
+  if ((m && m.linhas && m.linhas.length) || !ehParaFora(id) || avisoLock(id) || (!caixaAberta() && V.modo === 'front')) return abrirMesa(id);
+  const r = await pedirNome('Conta ' + nomeMesa(id) + ' · Para Fora', '', 'Abrir conta', 'Sem nome', 'Nome do cliente (opcional)');
+  if (!r.ok && !r.sem) return; // fechou a janela
+  V.cliPend = r.ok && r.v ? {id, nome: r.v} : null;
+  abrirMesa(id);
+}
+function pedirNome(titulo, valor, okTxt, semTxt, sub) {
+  return new Promise(res => {
+    const d = $('#dlg2'); d.className = ''; let out = {ok: false, sem: false, v: null};
+    d.innerHTML = `<h2>${esc(titulo)}</h2>${sub ? `<p class="muted" style="margin:0 0 6px">${esc(sub)}</p>` : ''}<input id="tt" class="btn" style="width:100%;text-align:left;font-size:20px;color:var(--txt)" value="${esc(valor || '')}" maxlength="30" autocomplete="off" placeholder="ex.: Maria Areal"><div class="row" style="justify-content:flex-end;margin-top:12px;gap:8px"><button class="btn" id="tx" style="min-width:120px">${esc(semTxt)}</button><button class="btn pri" id="to" style="min-width:140px">${esc(okTxt)}</button></div>`;
+    const inp = d.querySelector('#tt');
+    d.querySelector('#tx').onclick = () => { out = {ok: false, sem: true, v: null}; d.close(); };
+    d.querySelector('#to').onclick = () => { out = {ok: true, sem: false, v: inp.value.trim() || null}; d.close(); };
+    inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); d.querySelector('#to').click(); } };
+    let fe = false; d.onclose = () => { if (d.open || fe) return; fe = true; d.onclose = null; res(out); };
+    abrirDlg(d); setTimeout(() => { inp.focus(); inp.select(); }, 50);
+  });
 }
 function pedirTexto(titulo, valor, max) {
   return new Promise(res => {
