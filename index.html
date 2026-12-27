@@ -301,7 +301,7 @@ body.tPainel .top .sairF{display:none}
 .deco{position:absolute;pointer-events:none;filter:drop-shadow(0 3px 3px rgba(0,0,0,.35))}.deco svg{width:100%;height:100%;display:block}
 .pm .pn{position:absolute;left:-.55em;top:-.55em;background:#a6db6a;color:#1d3a0c;border-radius:99px;min-width:2.1em;height:2.1em;padding:0 .45em;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:calc(var(--u,8px)*1.25);box-shadow:0 1px 3px rgba(0,0,0,.45);white-space:nowrap}
 .pm.aberta{background:#e2382c;border-color:#9e1d14;color:#fff}.pm.aberta.cp{background:#f5d327;border-color:#b89a00;color:#1a1208}.pm.aberta .pn{background:#fff3e0;color:#7a3c00}
-.pm .pv{font-weight:800}.pm .pt{font-size:.8em;opacity:.75}.pm .pt.ptN{opacity:1;font-weight:700;max-width:96%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pm .pv{font-weight:800}.pm .pt{font-size:.8em;opacity:.75}.pm .pfN{font-weight:800;font-size:.95em;max-width:94%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pm .pfN.sem{opacity:.55;font-weight:600}.pm .pfH{margin-top:.2em;font-size:1em}.pm .pfH.hl{background:#1d1d1d;color:#fff;border-radius:4px;padding:0 .45em;font-weight:900}.pm .pfH.ja{background:#1d1d1d;color:#fff;border-radius:4px;padding:0 .45em;font-weight:900}.pm .pfH.rg{opacity:.75}.pm .pt.ptN{opacity:1;font-weight:700;max-width:96%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .salaW.escolher .pm:not(.aberta){opacity:.55}
 .salaW.transf .pm,.salaW.transf .mm,.salaW.transf .mesa{opacity:1!important;animation:none!important}
 .txOrig{outline:5px dashed #f28c28!important;outline-offset:2px}
@@ -332,7 +332,7 @@ body.tPainel .top .sairF{display:none}
   .lb{flex:0 0 auto;border-bottom:0;border-right:1px solid #3a424d;flex-direction:column;gap:3px;font-size:11px;padding:8px 10px;text-align:center;min-width:86px}
   .lb .li{font-size:22px}
   .salaC{overflow:hidden;display:flex;flex-direction:column}.planoW{display:flex;flex:1;min-height:0;padding:4px 0 6px}.listaM{display:none}
-  .pm .pn{position:static;font-size:16px;min-width:0;height:auto;padding:1px 6px;margin:0 0 1px}.pm .pv{font-size:11px;line-height:1.1;text-align:center}.pm .pt{display:none}.pm .pt.ptN{display:block;font-size:10px}
+  .pm .pn{position:static;font-size:16px;min-width:0;height:auto;padding:1px 6px;margin:0 0 1px}.pm .pv{font-size:11px;line-height:1.1;text-align:center}.pm .pt{display:none}.pm .pt.ptN{display:block;font-size:10px}.pm .pfN{font-size:10px}.pm .pfH{font-size:10px;margin-top:1px}
   .pm .lkT{font-size:9px;padding:1px 3px;margin:1px 0 0}
   .edW{grid-template-columns:1fr}
   .edW .planoW{display:flex!important;height:46vh!important}
@@ -1279,7 +1279,7 @@ function nomeMesa(id) {
 function todasMesas() { return MESAS_ESP.map(e => e.id).concat(sala().mesas.map(m => m.id)); }
 const aberta = id => { const m = S.mesas[id]; return !!(m && m.linhas.length); };
 function mesa(id, criar) {
-  if (!S.mesas[id] && criar) { S.mesas[id] = {id, linhas: [], desc: null, t0: Date.now()}; if (V.cliPend && V.cliPend.id === id) { S.mesas[id].cli = V.cliPend.nome; V.cliPend = null; } }
+  if (!S.mesas[id] && criar) { S.mesas[id] = {id, linhas: [], desc: null, t0: Date.now()}; if (V.cliPend && V.cliPend.id === id) { if (V.cliPend.nome) S.mesas[id].cli = V.cliPend.nome; if (V.cliPend.hl) S.mesas[id].hl = V.cliPend.hl; V.cliPend = null; } }
   return S.mesas[id];
 }
 // contas separadas na mesma mesa (até 8)
@@ -1544,7 +1544,7 @@ async function acaoMesa(id, mid) {
   else if (id === 'pagar') pagar(mid);
   else if (id === 'parcial') abrirPagto(mid);
   else if (id === 'transferir') transferir(mid);
-  else if (id === 'nome') { const r = await pedirNome('👤 Nome do cliente · ' + nomeMesa(mid), m.cli, 'Guardar', m.cli ? 'Tirar o nome' : 'Cancelar'); if (r.ok) { if (r.v) m.cli = r.v; else delete m.cli; } else if (m.cli && r.sem) delete m.cli; else return; Dados.guardarMesa(mid); render(); }
+  else if (id === 'nome') { const r = await pedirNome('👤 Nome e hora · ' + nomeMesa(mid), m.cli, 'Guardar', 'Cancelar', '', m.hl || ''); if (!r.ok) return; if (r.v) m.cli = r.v; else delete m.cli; if (r.hl) m.hl = r.hl; else delete m.hl; Dados.guardarMesa(mid); render(); }
   else if (id === 'cozinha') enviarCozinha(mid);
   else if (id === 'limpar') limparMesa(mid);
 }
@@ -1898,7 +1898,7 @@ function telaMesas() {
   const bx0 = Math.min(...ms.map(m => m.x)), by0 = Math.min(...ms.map(m => m.y)), bx1 = Math.max(...ms.map(m => m.x + m.w)), by1 = Math.max(...ms.map(m => m.y + m.h));
   const MG = 2.5, sx = ms.length ? (100 - 2 * MG) / Math.max(1, bx1 - bx0) : 1, sy = ms.length ? (100 - 2 * MG) / Math.max(1, by1 - by0) : 1;
   const px_ = m => `left:${MG + (m.x - bx0) * sx}%;top:${MG + (m.y - by0) * sy}%;width:${m.w * sx}%;height:${m.h * sy}%`;
-  const plano = ms.map(m => { const c = S.mesas[m.id], ab = c && c.linhas.length, nc = ab ? nContas(c) : 1; return `<button class="pm ${m.forma === 'red' ? 'red' : ''} ${ab ? 'aberta' + (c.cp ? ' cp' : '') : ''} ${m.toalha ? 'toalha-' + m.toalha : ''}" data-mesa="${m.id}" style="${px_(m)}"><span class="pn">${esc(m.nome)}</span>${lkT(m.id)}${ab ? `<span class="pv">${eur(totalM(c))}</span><span class="pt${nc <= 1 && c.cli ? ' ptN' : ''}">${nc > 1 ? nc + ' contas' : c.cli ? esc(c.cli) : hhmm(c.t0)}</span>` : ''}</button>`; }).join('');
+  const plano = ms.map(m => { const c = S.mesas[m.id], ab = c && c.linhas.length, nc = ab ? nContas(c) : 1; return `<button class="pm ${m.forma === 'red' ? 'red' : ''} ${ab ? 'aberta' + (c.cp ? ' cp' : '') : ''} ${m.toalha ? 'toalha-' + m.toalha : ''}" data-mesa="${m.id}" style="${px_(m)}"><span class="pn">${esc(m.nome)}</span>${lkT(m.id)}${ab ? (ehParaFora(m.id) ? quadPF(c, nc) : `<span class="pv">${eur(totalM(c))}</span><span class="pt${nc <= 1 && c.cli ? ' ptN' : ''}">${nc > 1 ? nc + ' contas' : c.cli ? esc(c.cli) : hhmm(c.t0)}</span>`) : ''}</button>`; }).join('');
   const acao = V.acao && BOTOES.find(b => b.id === V.acao);
   const b = (id, esp) => { const m = S.mesas[id], ab = m && m.linhas.length; return `<button class="mesa ${esp ? 'esp' : ''} ${ab ? 'aberta' + (m.cp ? ' cp' : '') : ''}" data-mesa="${id}"><b>${esc(nomeMesa(id))}</b>${lkT(id)}${ab ? `<small>desde ${hhmm(m.t0)} · ${m.linhas.reduce((s, l) => s + (l.un === 'kg' ? 1 : l.qtd), 0)} art.</small><span class="v">${eur(totalM(m))}</span>` : '<small>livre</small><span></span>'}</button>`; };
   const stL = `<div class="setBar">${V.modo === 'front' ? `<button class="tb sairF sbSair ${''}" data-modo="sairF" title="Sair (tecla Esc)">🚪<span class="tl"> SAIR</span></button>` : ''}${sl.setores.length > 1 ? `<div class="sbTabs">${sl.setores.map(s => { const n = sl.mesas.filter(m => m.setor === s.id && aberta(m.id)).length; return `<button class="tb ${s.id === V.setor ? 'on' : ''}" data-setor="${s.id}">${esc(s.nome)}${n ? ' · ' + n : ''}</button>`; }).join('')}</div>` : ''}${V.modo === 'front' ? '<button class="tb sbLeit" data-leit title="Abrir o programa dos leitões (F9 volta à caixa)">🐷 ENCOMENDAS LEITÕES</button>' : ''}<div class="ltRes">${abertas.length ? abertas.length + ' conta(s) aberta(s)' : 'Todas as mesas livres'}</div></div>`;
@@ -2902,6 +2902,7 @@ function fazerTransf(dst) {
     m.linhas = m.linhas.filter(l => l.qtd > 0.0001);
   } else { o.linhas = o.linhas.concat(m.linhas); if (!o.desc && m.desc) o.desc = m.desc; m.linhas = []; }
   if (m.cli && !o.cli && !m.linhas.length) o.cli = m.cli;
+  if (m.hl && !o.hl && !m.linhas.length) o.hl = m.hl;
   o.t0 = Math.min(o.t0 || Date.now(), m.t0 || Date.now());
   if (!m.linhas.length) delete S.mesas[mid];
   registo('transferir', (sel ? 'Alguns artigos' : 'Conta toda') + ' de ' + nomeMesa(mid) + ' para ' + nomeMesa(dst), {mesa: nomeMesa(mid)});
@@ -3014,7 +3015,7 @@ async function fecharTodasDinheiro() {
 async function fecharVenda(mid, m, st, ent, troco, sel, contaN, opts = {}) {
   const sub = subtotal(m), dv = descontoV(m), tot = r2(sub - dv), agora = Date.now();
   const id = uid();
-  const v = {id, num: 0, dia: hojeISO(), t: agora, mesa: mid, ...((mesa(mid) || {}).cli ? {cli: mesa(mid).cli} : {}), mesaNome: nomeMesa(mid) + (contaN ? ' - Conta ' + contaN : '') + (opts.parte != null ? ' - Parte ' + (opts.parte + 1) + '/' + ((mesa(mid) || {}).div || {}).n + ((((mesa(mid) || {}).div || {}).nomes || {})[opts.parte] ? ' - ' + mesa(mid).div.nomes[opts.parte] : '') : ''), conta: contaN || 0, parcial: !!sel || opts.parte != null, semDetalhe: !!opts.semDetalhe, linhas: m.linhas.map(l => ({pid: l.pid, fam: l.fam, nome: l.nome, qtd: l.qtd, preco: l.preco, iva: l.iva, un: l.un, nota: l.nota || ''})),
+  const v = {id, num: 0, dia: hojeISO(), t: agora, mesa: mid, ...((mesa(mid) || {}).cli ? {cli: mesa(mid).cli} : {}), ...((mesa(mid) || {}).hl ? {hl: mesa(mid).hl} : {}), mesaNome: nomeMesa(mid) + (contaN ? ' - Conta ' + contaN : '') + (opts.parte != null ? ' - Parte ' + (opts.parte + 1) + '/' + ((mesa(mid) || {}).div || {}).n + ((((mesa(mid) || {}).div || {}).nomes || {})[opts.parte] ? ' - ' + mesa(mid).div.nomes[opts.parte] : '') : ''), conta: contaN || 0, parcial: !!sel || opts.parte != null, semDetalhe: !!opts.semDetalhe, linhas: m.linhas.map(l => ({pid: l.pid, fam: l.fam, nome: l.nome, qtd: l.qtd, preco: l.preco, iva: l.iva, un: l.un, nota: l.nota || ''})),
     sub, desc: dv, total: tot, ivas: resumoIva(m.linhas, dv, sub), pag: {m: st.m, entregue: st.m === 'dinheiro' ? (ent || tot) : tot, troco}, nif: st.nif || '', nomeCli: st.nome || '', op: opAtual(), aberta: m.t0 || agora, anulada: false};
   if (opts.parte != null) {
     const real = mesa(mid);
@@ -3184,7 +3185,7 @@ function txtTalao(v, tipo) {
   L(ctr(tipo === 'consulta' ? (tit || 'CONSULTA DE MESA') : (tit || 'TALAO N.') + ' ' + v.num + (tipo === 'segunda' ? ' (2a via)' : ''), wT), dc.lTit);
   const quando = v.t || Date.now(), mn = v.mesaNome || nomeMesa(v.mesa);
   if (dc.data) L(lr(mn, new Date(quando).toLocaleDateString('pt-PT') + ' ' + hhmm(quando))); else L(A(mn));
-  { const cl = v.cli || (S.mesas[v.mesa] || {}).cli; if (cl) L(A('Cliente: ' + cl)); }
+  { const mo_ = S.mesas[v.mesa] || {}, cl = v.cli || mo_.cli, hl = v.hl || mo_.hl; if (cl || hl) L(A('Cliente: ' + (cl || '') + (hl ? (cl ? ' - ' : '') + 'levanta ' + hlTxt(hl) : ''))); }
   L(pts);
   const W = Wd(dc.lArt), wq = dc.aQtd ? 4 : 0, wp = dc.aPUn ? 6 : 0, wt = dc.aTot ? 8 : 0, wa = Math.max(8, W - wq - (wp ? wp + 1 : 0) - (wt ? wt + 1 : 0));
   const row = (q, n, pu, t) => (wq ? String(q).slice(0, wq - 1).padEnd(wq) : '') + String(n).padEnd(wa).slice(0, wa) + (wp ? ' ' + String(pu).padStart(wp) : '') + (wt ? ' ' + String(t).padStart(wt) : '');
@@ -3241,13 +3242,20 @@ function qtdNomeCoz(l, q) {
 }
 function nomeCoz(l) { if (l.nc) l = {...l, nome: l.nc}; const b = meiaDe(l); return (b ? '(1/2) ' + b : String(l.nome)).replace(/\s*\bdoses?\b/gi, '').replace(/\s{2,}/g, ' ').trim(); }
 // Talão de ANULAÇÃO para a cozinha / bar: artigos que já tinham ido e foram retirados
+// linha do nome + hora de levantamento (letras brancas em fundo preto: \x0E ... \x0F)
+function linhaCliHora(L, cli, hl, mk, w) {
+  const n = ascii(cli || ''), t = hl ? ' ' + ascii(hlTxt(hl)) + ' ' : '';
+  if (!t) { L(mk + n.slice(0, w)); return; }
+  L(mk + n.slice(0, Math.max(0, w - t.length - 1)).padEnd(w - t.length) + '\x0E' + t + '\x0F');
+}
 function txtAnulacao(m, itens, tw) {
   const dc = docCfg('pedido'), da = docCfg('anulacao'), ml = Math.max(0, Math.min(12, +dc.margemEsq || 0)), C = Math.max(24, (+dc.colunas || COLS()) - ml), h = Math.floor(C / 2), out = [], B = '\x01', P = '\x02';
-  const nm = ascii('Mesa : ' + String(nomeMesa(m.id)).replace(/^Mesa /, '')), hr = hhmm(Date.now());
+  const mo_ = S.mesas[m.id] || {}, cli_ = m.cli || mo_.cli, hl_ = m.hl || mo_.hl, temCH = !!(cli_ || hl_);
+  const nm = ascii('Mesa : ' + String(nomeMesa(m.id)).replace(/^Mesa /, '')), hr = temCH ? '' : hhmm(Date.now());
   if (tw) { const tt = 'TAKE AWAY', pad = Math.max(0, h - tt.length); out.push('\x06' + ' '.repeat(Math.floor(pad / 2)) + tt + ' '.repeat(Math.ceil(pad / 2))); }
   wrapT(String(da.titulo || 'ANULACAO PEDIDO').toUpperCase(), h).forEach(x => out.push(B + x)); out.push(P + '-'.repeat(C));
-  out.push(B + nm.slice(0, h - hr.length - 1).padEnd(h - hr.length) + hr);
-  { const cl = m.cli || (S.mesas[m.id] || {}).cli; if (cl) out.push(B + ascii(cl).slice(0, h)); }
+  out.push(B + (hr ? nm.slice(0, h - hr.length - 1).padEnd(h - hr.length) + hr : nm.slice(0, h)));
+  if (temCH) { linhaCliHora(x => out.push(x), cli_, hl_, B, h); out.push(P + ('registo ' + hhmm(Date.now())).padStart(C)); }
   out.push(P + '-'.repeat(C));
   itens.forEach(({l, q}) => out.push(B + umaLinha(qtdNomeCoz(l, q), h)));   // o artigo cabe sempre numa só linha
   if (da.func && opAtual()) { out.push(P + '-'.repeat(C)); out.push(P + ascii(opAtual())); }
@@ -3258,7 +3266,7 @@ function txtAnulacao(m, itens, tw) {
 const ANUL_BUF = {};
 function anularEnviados(mid, itens) {
   const b = ANUL_BUF[mid] = ANUL_BUF[mid] || {itens: [], t: null};
-  b.cli = (S.mesas[mid] || {}).cli || b.cli; // guarda o nome do cliente (a conta pode já não existir quando o talão sai)
+  b.cli = (S.mesas[mid] || {}).cli || b.cli; b.hl = (S.mesas[mid] || {}).hl || b.hl; // guarda o nome do cliente (a conta pode já não existir quando o talão sai)
   itens.filter(x => x.q > 0.0001).forEach(x => { const j = b.itens.find(y => y.l.id === x.l.id && y.l.preco === x.l.preco); if (j) j.q = r2(j.q + x.q); else b.itens.push({l: {...x.l}, q: x.q}); });
   clearTimeout(b.t); b.t = setTimeout(() => anularAgora(mid), 1500);
 }
@@ -3267,7 +3275,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) anula
 function anularAgora(mid) {
   const b = ANUL_BUF[mid]; if (!b) return; clearTimeout(b.t); delete ANUL_BUF[mid];
   const itens = b.itens;
-  const m = {id: mid, cli: b.cli}, grupos = {};
+  const m = {id: mid, cli: b.cli, hl: b.hl}, grupos = {};
   itens.filter(x => x.q > 0.0001).forEach(x => destinos(x.l).forEach(d => (grupos[d] = grupos[d] || []).push(x)));
   if (!docCfg('anulacao').on) return;
   Object.keys(grupos).forEach(d => { const tl = grupos[d].filter(x => ehTake(m, x.l)), nl = grupos[d].filter(x => !ehTake(m, x.l));
@@ -3281,10 +3289,11 @@ const ehTake = (m, l) => !!(l && l.tw) || mesaFora(m && (m.id || V.mesa));
 // talão só com a mensagem (artigo já enviado): mesa, funcionário e as mensagens — sem o artigo
 function txtMensagem(m, ls) {
   const dc = docCfg('pedido'), ml = Math.max(0, Math.min(12, +dc.margemEsq || 0)), C = Math.max(24, (+dc.colunas || COLS()) - ml), B = '\x01', P = '\x02', h = Math.floor(C / 2), out = [], L = t => out.push(t);
-  const wM = dc.lMesa === 'grande' ? h : C, nm = ascii(nomeMesa(m.id || V.mesa)), hr = dc.hora ? hhmm(Date.now()) : '';
+  const wM = dc.lMesa === 'grande' ? h : C, nm = ascii(nomeMesa(m.id || V.mesa)), mo_ = S.mesas[m.id || V.mesa] || {}, temCH = !!(mo_.cli || mo_.hl), hr = dc.hora && !temCH ? hhmm(Date.now()) : '';
   L((LMARK[dc.lMesa] || B) + (hr ? nm.slice(0, wM - hr.length - 1).padEnd(wM - hr.length) + hr : nm.slice(0, wM)));
-  { const cl = (S.mesas[m.id || V.mesa] || {}).cli; if (cl) L((LMARK[dc.lMesa] || B) + ascii(cl).slice(0, wM)); }
-  if (dc.func && opAtual()) L(P + ascii(opAtual()));
+  if (temCH) linhaCliHora(L, mo_.cli, mo_.hl, LMARK[dc.lMesa] || B, wM);
+  if (temCH) { const fu = dc.func && opAtual() ? ascii(opAtual()) : '', rg = 'registo ' + hhmm(Date.now()); L(P + fu.slice(0, C - rg.length - 1).padEnd(C - rg.length) + rg); }
+  else if (dc.func && opAtual()) L(P + ascii(opAtual()));
   L(P + '-'.repeat(C));
   const AL = LMARK[dc.lArt] || B, W = dc.lArt === 'grande' ? h : C;
   ls.forEach(l => (l.msgP || []).forEach(nt => wrapT('>> ' + nt, W).forEach(x => L(AL + x))));
@@ -3296,10 +3305,11 @@ function txtCozinha(m, novas, dest, reimp, tw) {
   if (String(dc.msgTopo || '').trim()) { wrapT(String(dc.msgTopo).trim(), C).forEach(x => L(P + x)); L(P); }
   const tit = String(dc.titulo || '').trim();
   if (tit) L(P + '*** ' + ascii(tit.toUpperCase()) + ' ***');
-  const wM = dc.lMesa === 'grande' ? h : C, nm = ascii(nomeMesa(m.id || V.mesa)), hr = dc.hora ? hhmm(Date.now()) : '';
+  const wM = dc.lMesa === 'grande' ? h : C, nm = ascii(nomeMesa(m.id || V.mesa)), mo_ = S.mesas[m.id || V.mesa] || {}, temCH = !!(mo_.cli || mo_.hl), hr = dc.hora && !temCH ? hhmm(Date.now()) : '';
   L((LMARK[dc.lMesa] || B) + (hr ? nm.slice(0, wM - hr.length - 1).padEnd(wM - hr.length) + hr : nm.slice(0, wM)));
-  { const cl = (S.mesas[m.id || V.mesa] || {}).cli; if (cl) L((LMARK[dc.lMesa] || B) + ascii(cl).slice(0, wM)); }
-  if (dc.func && opAtual()) L(P + ascii(opAtual()));
+  if (temCH) linhaCliHora(L, mo_.cli, mo_.hl, LMARK[dc.lMesa] || B, wM);
+  if (temCH) { const fu = dc.func && opAtual() ? ascii(opAtual()) : '', rg = 'registo ' + hhmm(Date.now()); L(P + fu.slice(0, C - rg.length - 1).padEnd(C - rg.length) + rg); }
+  else if (dc.func && opAtual()) L(P + ascii(opAtual()));
   L(P + '-'.repeat(C));
   const AL = LMARK[dc.lArt] || B, W = dc.lArt === 'grande' ? h : C;
   // agrupado por família, pela ordem dos separadores
@@ -3351,7 +3361,7 @@ function imprimir(txt, dest, grande, calado) {
   }
   if (m === 'ficheiro') { escposFicheiro(txt, dest); if (!calado) toast('🖨️ Enviado para a impressora: ' + nomeImp(dest || 'caixa') + '.'); return; }
   const a = $('#printArea');
-  a.innerHTML = '<pre>' + String(txt).split('\n').map(l => { const c = l.charCodeAt(0); const t = esc(l.replace(/^[\x01-\x06]/, '')); return c === 1 ? '<b style="font-size:1.4em">' + t + '</b>' : c === 3 ? '<span style="font-size:1.25em">' + t + '</span>' : c === 4 ? '<b>' + t + '</b>' : t; }).join('\n') + '</pre>';
+  a.innerHTML = '<pre>' + String(txt).split('\n').map(l => { const c = l.charCodeAt(0); const t = esc(l.replace(/^[\x01-\x06]/, '')).replace(/\x0E/g, '<span style="background:#000;color:#fff">').replace(/\x0F/g, '</span>'); return c === 1 ? '<b style="font-size:1.4em">' + t + '</b>' : c === 3 ? '<span style="font-size:1.25em">' + t + '</span>' : c === 4 ? '<b>' + t + '</b>' : t; }).join('\n') + '</pre>';
   setTimeout(() => { try { window.print(); } catch (e) {} setTimeout(() => { a.innerHTML = ''; }, 1500); }, 60);
 }
 let filaUnsub = null; const filaVista = new Set();
@@ -3401,7 +3411,9 @@ function escposFicheiro(txt, dest, area) {
     const pre = m === 1 ? [0x1D, 0x21, 0x11, 0x1B, 0x45, 0x01] : m === 2 ? [0x1D, 0x21, 0x00, 0x1B, 0x45, 0x00] : m === 3 ? [0x1D, 0x21, 0x01, 0x1B, 0x45, 0x01] : m === 4 ? [0x1D, 0x21, 0x00, 0x1B, 0x45, 0x01] : [];
     if (pre.length) l = l.slice(1);
     // depois da barra centrada, volta a alinhar à esquerda (o alinhamento só muda no início de uma linha)
-    parts.push(new Uint8Array((k ? [0x0D, 0x0A] : []).concat(centrou ? [0x1B, 0x61, 0x00] : [], pre))); centrou = false; if (l) parts.push(E.encode(ascii(l)));
+    parts.push(new Uint8Array((k ? [0x0D, 0x0A] : []).concat(centrou ? [0x1B, 0x61, 0x00] : [], pre))); centrou = false;
+    // \x0E ... \x0F = letras brancas em fundo preto dentro da linha (ex.: hora de levantamento)
+    if (l) String(l).split(/([\x0E\x0F])/).forEach(x => { if (x === '\x0E') parts.push(new Uint8Array([0x1D, 0x42, 0x01])); else if (x === '\x0F') parts.push(new Uint8Array([0x1D, 0x42, 0x00])); else if (x) parts.push(E.encode(ascii(x))); });
   });
   parts.push(new Uint8Array([0x1B, 0x45, 0x00, 0x1D, 0x21, 0x00, 0x0D, 0x0A, 0x0A, 0x0A, 0x0A, 0x1D, 0x56, 0x42, 0x03]));
   if (toca) parts.push(new Uint8Array(pulsoDe(dest)));
@@ -4004,7 +4016,7 @@ function previaDoc(k) {
   if (k === 'talao') { const sub = r2(ls_.reduce((a, l) => a + l.qtd * l.preco, 0)); return txtTalao({num: 123, t: Date.now(), mesa: mid, mesaNome: nomeMesa(mid), linhas: ls_, desc: 0, total: sub, pag: {m: 'dinheiro', entregue: Math.ceil(sub / 10) * 10, troco: r2(Math.ceil(sub / 10) * 10 - sub)}, op: opAtual() || 'Jorge'}, 'talao'); }
   return txtFecho(true);
 }
-const htmlTalao = txt => String(txt).split('\n').map(l => { const c = l.charCodeAt(0), t = esc(l.replace(/^[\x01-\x06]/, '')); return c === 6 ? '<b class="tg" style="display:block;background:#000;color:#fff;text-align:center">' + t + '</b>' : c === 1 ? '<b class="tg">' + t + '</b>' : c === 3 ? '<b class="ta">' + t + '</b>' : c === 4 ? '<b>' + t + '</b>' : t; }).join('\n');
+const htmlTalao = txt => String(txt).split('\n').map(l => { const c = l.charCodeAt(0), t = esc(l.replace(/^[\x01-\x06]/, '')).replace(/\x0E/g, '<span style="background:#000;color:#fff">').replace(/\x0F/g, '</span>'); return c === 6 ? '<b class="tg" style="display:block;background:#000;color:#fff;text-align:center">' + t + '</b>' : c === 1 ? '<b class="tg">' + t + '</b>' : c === 3 ? '<b class="ta">' + t + '</b>' : c === 4 ? '<b>' + t + '</b>' : t; }).join('\n');
 function telaDocs() {
   V.dDoc = V.dDoc || 'pedido';
   const d = DOCS.find(x => x[0] === V.dDoc), c = docCfg(V.dDoc), imps = [['caixa', 'Caixa']].concat(impressoras().filter(i => i.id !== 'caixa').map(i => [i.id, i.nome]));
@@ -4171,18 +4183,43 @@ const ehParaFora = id => { try { const sl = sala(), sm = sl.mesas.find(x => x.id
 async function abrirMesaNome(id) {
   const m = S.mesas[id];
   if ((m && m.linhas && m.linhas.length) || !ehParaFora(id) || avisoLock(id) || (!caixaAberta() && V.modo === 'front')) return abrirMesa(id);
-  const r = await pedirNome('Conta ' + nomeMesa(id) + ' · Para Fora', '', 'Abrir conta', 'Sem nome', 'Nome do cliente (opcional)');
+  const r = await pedirNome('Conta ' + nomeMesa(id) + ' · Para Fora', '', 'Abrir conta', 'Sem nome', 'Nome do cliente (opcional)', '');
   if (!r.ok && !r.sem) return; // fechou a janela
-  V.cliPend = r.ok && r.v ? {id, nome: r.v} : null;
+  V.cliPend = r.ok && (r.v || r.hl) ? {id, nome: r.v, hl: r.hl} : null;
   abrirMesa(id);
 }
-function pedirNome(titulo, valor, okTxt, semTxt, sub) {
+// hora de levantamento: 'ja' ou 'HH:MM'
+const hlTxt = h => h === 'ja' ? 'JÁ' : h || '';
+const hmMais = mn => { const d = new Date(Math.ceil((Date.now() + mn * 60000) / 300000) * 300000); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+// quadrado das contas Para Fora: sem preço; 1.ª linha o nome, 2.ª a hora de levantamento
+function quadPF(c, nc) {
+  const nmL = c.cli ? `<span class="pfN">${esc(c.cli)}</span>` : `<span class="pfN sem">sem nome</span>`;
+  let h2;
+  if (nc > 1) h2 = `<span class="pfH rg">${nc} contas</span>`;
+  else if (c.hl === 'ja') h2 = `<span class="pfH ja">JÁ</span>`;
+  else if (c.hl) h2 = `<span class="pfH hl">${esc(c.hl)}</span>`;
+  else h2 = c.cli ? `<span class="pfH rg">sem hora</span>` : `<span class="pfH rg">${hhmm(c.t0)}</span>`;
+  return nmL + h2;
+}
+function pedirNome(titulo, valor, okTxt, semTxt, sub, hl0) {
   return new Promise(res => {
-    const d = $('#dlg2'); d.className = ''; let out = {ok: false, sem: false, v: null};
-    d.innerHTML = `<h2>${esc(titulo)}</h2>${sub ? `<p class="muted" style="margin:0 0 6px">${esc(sub)}</p>` : ''}<input id="tt" class="btn" style="width:100%;text-align:left;font-size:20px;color:var(--txt)" value="${esc(valor || '')}" maxlength="30" autocomplete="off" placeholder="ex.: Maria Areal"><div class="row" style="justify-content:flex-end;margin-top:12px;gap:8px"><button class="btn" id="tx" style="min-width:120px">${esc(semTxt)}</button><button class="btn pri" id="to" style="min-width:140px">${esc(okTxt)}</button></div>`;
-    const inp = d.querySelector('#tt');
-    d.querySelector('#tx').onclick = () => { out = {ok: false, sem: true, v: null}; d.close(); };
-    d.querySelector('#to').onclick = () => { out = {ok: true, sem: false, v: inp.value.trim() || null}; d.close(); };
+    const d = $('#dlg2'); d.className = ''; let out = {ok: false, sem: false, v: null, hl: null}, hl = hl0 || '';
+    const hb = (k, t) => `<button class="btn hlB" data-hl="${k}" style="min-height:46px;font-size:16px">${t}</button>`;
+    d.innerHTML = `<h2>${esc(titulo)}</h2><p class="muted" style="margin:0 0 6px">${esc(sub || 'Nome do cliente')}</p><input id="tt" class="btn" style="width:100%;text-align:left;font-size:20px;color:var(--txt)" value="${esc(valor || '')}" maxlength="30" autocomplete="off" placeholder="ex.: Maria Areal">
+      <p class="muted" style="margin:12px 0 6px">Hora de levantamento</p>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">${hb('ja', 'JÁ')}${hb('+15', '+15 min')}${hb('+30', '+30 min')}${hb('+60', '+1 hora')}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px"><label class="btn" style="display:flex;align-items:center;gap:8px;justify-content:center;min-height:46px;font-size:16px">Outra hora <input id="hh" type="time" step="300" style="font-size:18px;padding:2px 4px;border-radius:6px;border:0"></label>${hb('', 'Sem hora')}</div>
+      <p id="hlV" style="margin:8px 0 0;font-size:17px;font-weight:800;min-height:22px"></p>
+      <div class="row" style="justify-content:flex-end;margin-top:10px;gap:8px"><button class="btn" id="tx" style="min-width:120px">${esc(semTxt)}</button><button class="btn pri" id="to" style="min-width:140px">${esc(okTxt)}</button></div>`;
+    const inp = d.querySelector('#tt'), hh = d.querySelector('#hh'), hv = d.querySelector('#hlV');
+    const pinta = () => { d.querySelectorAll('[data-hl]').forEach(b => { const k = b.dataset.hl, on = k === 'ja' ? hl === 'ja' : k === '' ? !hl : false; b.style.background = on ? (k === 'ja' ? '#111' : '#1f8a63') : ''; b.style.color = on ? '#fff' : ''; });
+      hv.innerHTML = hl ? 'Levantamento: <span style="background:' + '#111' + ';color:#fff;padding:1px 8px;border-radius:4px">' + esc(hlTxt(hl)) + '</span>' : '<span class="muted" style="font-weight:400">Sem hora de levantamento</span>'; };
+    if (hl && hl !== 'ja') hh.value = hl;
+    d.querySelectorAll('[data-hl]').forEach(b => b.onclick = () => { const k = b.dataset.hl; hl = k[0] === '+' ? hmMais(+k.slice(1)) : k; if (hl && hl !== 'ja') hh.value = hl; else hh.value = ''; pinta(); });
+    hh.oninput = () => { if (hh.value) { hl = hh.value.slice(0, 5); pinta(); } };
+    pinta();
+    d.querySelector('#tx').onclick = () => { out = {ok: false, sem: true, v: null, hl: null}; d.close(); };
+    d.querySelector('#to').onclick = () => { out = {ok: true, sem: false, v: inp.value.trim() || null, hl: hl || null}; d.close(); };
     inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); d.querySelector('#to').click(); } };
     let fe = false; d.onclose = () => { if (d.open || fe) return; fe = true; d.onclose = null; res(out); };
     abrirDlg(d); setTimeout(() => { inp.focus(); inp.select(); }, 50);
@@ -4527,7 +4564,7 @@ function mostrarContaEcra(txt, mid) {
   let d = document.getElementById('ceW');
   if (!d) { d = document.createElement('dialog'); d.id = 'ceW'; d.className = 'ceW'; document.body.appendChild(d); }
   const ls = String(txt).split('\n'), cls = {1: 'g', 3: 'a', 4: 'b', 6: 'i'};
-  let cols = 0; const linhas = ls.map(l => { let k = ''; const c = l.charCodeAt(0); if (c >= 1 && c <= 6) { k = cls[c] || ''; l = l.slice(1); } l = l.replace(/[\x01-\x06]/g, ''); cols = Math.max(cols, k === 'g' || k === 'a' ? l.length * 2 : l.length); return '<div class="' + k + '">' + esc(l) + '</div>'; });
+  let cols = 0; const linhas = ls.map(l => { let k = ''; const c = l.charCodeAt(0); if (c >= 1 && c <= 6) { k = cls[c] || ''; l = l.slice(1); } l = l.replace(/[\x01-\x06\x0E\x0F]/g, ''); cols = Math.max(cols, k === 'g' || k === 'a' ? l.length * 2 : l.length); return '<div class="' + k + '">' + esc(l) + '</div>'; });
   d.innerHTML = '<div class="ceC"><div class="ceP">' + linhas.join('') + '</div><div class="ceB"><button class="ceI">🖨️ IMPRIMIR</button><button class="ceF">✕ FECHAR</button></div></div>';
   const p = d.querySelector('.ceP'), fit = () => { const w = p.clientWidth - 12; p.style.fontSize = Math.max(8, Math.min(18, w / (Math.max(cols, 24) * 0.6))) + 'px'; };
   d.querySelector('.ceF').onclick = () => d.close();
