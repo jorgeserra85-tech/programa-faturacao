@@ -301,7 +301,7 @@ body.tPainel .top .sairF{display:none}
 .deco{position:absolute;pointer-events:none;filter:drop-shadow(0 3px 3px rgba(0,0,0,.35))}.deco svg{width:100%;height:100%;display:block}
 .pm .pn{position:absolute;left:-.55em;top:-.55em;background:#a6db6a;color:#1d3a0c;border-radius:99px;min-width:2.1em;height:2.1em;padding:0 .45em;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:calc(var(--u,8px)*1.25);box-shadow:0 1px 3px rgba(0,0,0,.45);white-space:nowrap}
 .pm.aberta{background:#e2382c;border-color:#9e1d14;color:#fff}.pm.aberta.cp{background:#f5d327;border-color:#b89a00;color:#1a1208}.pm.aberta .pn{background:#fff3e0;color:#7a3c00}
-.pm .pv{font-weight:800}.pm .pt{font-size:.8em;opacity:.75}.pm .pfN{font-weight:800;font-size:.95em;max-width:94%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pm .pfN.sem{opacity:.55;font-weight:600}.pm .pfH{margin-top:.2em;font-size:1em}.pm .pfH.hl{background:#1d1d1d;color:#fff;border-radius:4px;padding:0 .45em;font-weight:900}.pm .pfH.ja{background:#1d1d1d;color:#fff;border-radius:4px;padding:0 .45em;font-weight:900}.pm .pfH.rg{opacity:.75}.pm .pt.ptN{opacity:1;font-weight:700;max-width:96%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pm .pv{font-weight:800}.pm .pt{font-size:.8em;opacity:.75}.pm .pfN{font-weight:800;font-size:.95em;max-width:94%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pm .pfN.sem{opacity:.55;font-weight:600}.pm .pfH{margin-bottom:.25em;font-size:1em}.pm .pfH.hl{background:#1d1d1d;color:#fff;border-radius:4px;padding:0 .45em;font-weight:900}.pm .pfH.ja{background:#1d1d1d;color:#fff;border-radius:4px;padding:0 .45em;font-weight:900}.pm .pfH.rg{opacity:.75}.pm .pt.ptN{opacity:1;font-weight:700;max-width:96%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .salaW.escolher .pm:not(.aberta){opacity:.55}
 .salaW.transf .pm,.salaW.transf .mm,.salaW.transf .mesa{opacity:1!important;animation:none!important}
 .txOrig{outline:5px dashed #f28c28!important;outline-offset:2px}
@@ -332,7 +332,7 @@ body.tPainel .top .sairF{display:none}
   .lb{flex:0 0 auto;border-bottom:0;border-right:1px solid #3a424d;flex-direction:column;gap:3px;font-size:11px;padding:8px 10px;text-align:center;min-width:86px}
   .lb .li{font-size:22px}
   .salaC{overflow:hidden;display:flex;flex-direction:column}.planoW{display:flex;flex:1;min-height:0;padding:4px 0 6px}.listaM{display:none}
-  .pm .pn{position:static;font-size:16px;min-width:0;height:auto;padding:1px 6px;margin:0 0 1px}.pm .pv{font-size:11px;line-height:1.1;text-align:center}.pm .pt{display:none}.pm .pt.ptN{display:block;font-size:10px}.pm .pfN{font-size:10px}.pm .pfH{font-size:10px;margin-top:1px}
+  .pm .pn{position:static;font-size:16px;min-width:0;height:auto;padding:1px 6px;margin:0 0 1px}.pm .pv{font-size:11px;line-height:1.1;text-align:center}.pm .pt{display:none}.pm .pt.ptN{display:block;font-size:10px}.pm .pfN{font-size:10px}.pm .pfH{font-size:10px;margin-bottom:1px}
   .pm .lkT{font-size:9px;padding:1px 3px;margin:1px 0 0}
   .edW{grid-template-columns:1fr}
   .edW .planoW{display:flex!important;height:46vh!important}
@@ -4199,7 +4199,7 @@ function quadPF(c, nc) {
   else if (c.hl === 'ja') h2 = `<span class="pfH ja">JÁ</span>`;
   else if (c.hl) h2 = `<span class="pfH hl">${esc(c.hl)}</span>`;
   else h2 = c.cli ? `<span class="pfH rg">sem hora</span>` : `<span class="pfH rg">${hhmm(c.t0)}</span>`;
-  return nmL + h2;
+  return h2 + nmL; // hora em cima, nome em baixo
 }
 function pedirNome(titulo, valor, okTxt, semTxt, sub, hl0) {
   return new Promise(res => {
